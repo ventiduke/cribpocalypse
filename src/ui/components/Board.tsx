@@ -32,6 +32,7 @@ function holeAt(team: number, teams: number, score: number, height: number): Poi
 interface Props {
   scores: number[];
   backPegs: number[];
+  /** Each team's colour, as a CSS value: a theme token such as var(--you). */
   colors: string[];
 }
 
@@ -51,13 +52,13 @@ export function Board({ scores, backPegs, colors }: Props) {
       aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
       <defs>
         <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6b4423" />
-          <stop offset="0.5" stopColor="#54331a" />
-          <stop offset="1" stopColor="#3d2411" />
+          <stop offset="0" className="board-wood-1" />
+          <stop offset="0.5" className="board-wood-2" />
+          <stop offset="1" className="board-wood-3" />
         </linearGradient>
         <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f0d58a" />
-          <stop offset="1" stopColor="#a17c2c" />
+          <stop offset="0" className="board-trim-1" />
+          <stop offset="1" className="board-trim-2" />
         </linearGradient>
       </defs>
       <rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" fill="url(#wood)" stroke="url(#brass)" strokeWidth="1.6" />
@@ -80,8 +81,8 @@ export function Board({ scores, backPegs, colors }: Props) {
         const reached = Math.min(score, 121);
         const trail = Array.from({ length: reached + 1 }, (_, n) => holeAt(team, teams, n, height));
         return (
-          <g key={team} fill={colors[team]}>
-            <polyline className="board-trail" stroke={colors[team]}
+          <g key={team} style={{ fill: colors[team] }}>
+            <polyline className="board-trail" style={{ stroke: colors[team] }}
               points={trail.map((p) => `${p.x},${p.y}`).join(' ')} />
             <g className="peg back" style={{ transform: `translate(${back.x}px, ${back.y + home(backPegs[team])}px)` }}>
               <circle r="3.6" />

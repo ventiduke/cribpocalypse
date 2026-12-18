@@ -26,6 +26,7 @@ Update this table whenever a milestone lands.
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 | M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry, two-phone play and leaderboards are in |
+| M11 | Themes: the look and sound as swappable data | The system is in with the current look as its one theme; no second theme yet |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -74,15 +75,17 @@ src/practice/            Practice drills: dealing, grading and scoring (M9)
 src/cloud/               Firebase: sign-in, the outbox and what gets sent (M10)
 src/stats/               Game tallies and summaries, shared by the simulator and the game (M10)
 src/online/              Two-phone play: table codes, moves as text, who may make which move (M10)
+src/theme/               What a theme is made of, checking one, working out a look (M11)
 src/ui/                  React app
 firestore.rules          What the game may do with the database (M10)
 data/augments/           One JSON file per augment (M7)
+data/themes/             One JSON file per theme (M11)
 sim/                     Headless simulation CLI
 tests/                   Vitest suites
 ```
 
 Import rule, checked by a test: `engine` imports nothing; `ai` imports `engine`; `augments` imports
-`engine`; `practice` imports `engine` and `ai`; `cloud` imports nothing of ours; `ui` and `sim`
+`engine`; `practice` imports `engine` and `ai`; `cloud` and `theme` import nothing of ours; `ui` and `sim`
 import anything; nothing imports `ui`.
 
 ## Engine design
@@ -192,7 +195,7 @@ checked by an automated browser run and screenshots in both orientations.
 - [x] Settings: AI difficulty, animation speed.
 - [x] Round summary and end-of-game stats.
 - [x] A provisional theme. Visual direction is still open in the product plan; the prototype uses
-      the suggested mix (casino felt, brass board) through CSS variables so it is cheap to change.
+      the suggested mix (casino felt, brass board). Since M11 it is one theme file among any number.
 
 **Done when** Phase 1's exit test in the product plan holds: a full game against medium AI plays
 smoothly on a phone.
@@ -505,12 +508,62 @@ their own seat, for a day after the table is opened; after that they may delete 
 plan a score reported by a browser cannot be verified, so a leaderboard is for friends, not for
 the public.
 
+### M11 — Themes
+
+The look and the sound of the game are data, so that a new visual direction, and later cosmetics
+a player can choose, are files to add and not code to change.
+
+- [x] **Five slots.** A theme fills up to five: the table (page, panels, buttons, pop-ups, type),
+      the cards, the board, the effects and the sounds. A whole theme fills all five. A theme
+      that fills one, such as a card pack, can be mixed into any look. `src/theme/slots.ts` lists
+      everything a slot can change, with what each value is for: 45 for the table, 8 for the
+      cards, 10 for the board, 7 effects and 10 sounds.
+- [x] **Themes are files.** One JSON file per theme in `data/themes/`; adding a file adds the
+      theme. A theme may `extend` another and give only what differs. `classic.json` is the look
+      the game had before, and the one every slot falls back to.
+- [x] **The stylesheet names no colour and no font.** Every one is a token the theme supplies as
+      a CSS custom property, set on the page before anything is drawn. A colour can be used at
+      any opacity. A fill (the table, a card back, a pop-up) can be a colour, a gradient or one of
+      the theme's own image files, kept in `public/themes/<theme>/`. A test fails if a colour or
+      font is written into the stylesheet or a component, if the sheet reads a value no theme
+      supplies, or if a token is never used.
+- [x] **Effects by name.** Seven effects (the card hint, a changed number, the call-out, an
+      augment arriving, ready and played, the starter) each run a set of keyframes the theme picks
+      by name. A new style is new keyframes plus its name in the list. How long an effect lasts
+      is not a theme's to change, because the game's pacing waits on it.
+- [x] **Sounds as recipes.** Each of the ten sounds is a wave shape, a list of pitches, spacing,
+      length and loudness, read from the theme. Audio files are not supported yet.
+- [x] **The choice.** A player's look is five theme names, one per slot, saved with the settings.
+      A choice that cannot be met (a theme removed, a slot it never filled) falls back to the
+      default for that slot alone. "Theme" and "Mix and match" appear under More settings on
+      the title screen only when there is more than one thing to choose, so today they do not.
+- [x] **Checked before it ships.** Every theme file is checked when the tests run: unknown or
+      missing values, a colour that is not a plain hex colour, a fill that is not one CSS value
+      or points anywhere but the theme's own files, an effect style that does not exist, a sound
+      outside its limits, themes that extend each other in a circle.
+- [ ] **A second theme**, which is the visual direction itself.
+- [ ] Not built: card faces and the board as images (they are drawn by code, in theme colours),
+      audio files, a theme travelling with a shared table, and anything to do with earning or
+      buying a cosmetic.
+
+A theme cannot move or resize anything, so the layout that keeps the table on one phone screen is
+out of its reach. It can make text unreadable or two players' colours alike; nothing checks
+contrast yet.
+
+**How the move was checked.** The rewritten stylesheet, with the classic values put back in, is
+the old stylesheet declaration for declaration (2,462 of them; the only edit is that three ways
+of writing the same two font lists became one). Screenshots of 28 screens before and after are
+identical pixel for pixel. A throwaway second theme and card pack, not kept, were used to see
+the picker, a whole theme, a mixed look, an image file, the sound set and a saved choice whose
+theme had gone.
+
 ## What to do next
 
 1. **Playtest the reworked augment flow on a phone.** Things only a person can judge: whether the
    clock is too short or too long, whether the dock is noticed, and whether the mini-games are fun
    for more than one run.
-2. **Decide the open calls** in the decisions table at the end, and the visual direction.
+2. **Decide the open calls** in the decisions table at the end, and the visual direction, which
+   is now a second file in `data/themes/` (M11).
 3. **Tune the fourteen augments** using the numbers under M7: I'm the Captain Now and Suit Up first, then Shoot
    the Moon. The AI's sense of when to play Mitosis and Double Trouble rests on rough constants.
 4. **M8:** the prepared-deck delivery model and simulation config files.
@@ -528,6 +581,7 @@ the public.
 | Layering | A test that fails if `engine` imports from outside itself |
 | Cloud | The outbox, note and game-record shaping against a fake server; the form in a browser against the real project. The rules themselves are not tested automatically |
 | Two phones | Two simulated devices playing whole games through one move list: same final state, refused writes, a device coming back, unreadable and out-of-turn moves, rematch. In a browser, two windows playing a full game against a stand-in for the table service (`window.__cribRooms`). The real service is checked by hand after the rules are published |
+| Themes | Each kind of mistake in a theme file, extending, mixing and falling back, the classic sounds note for note, and that the stylesheet and components name no colour or font of their own |
 | Stats | The live tally against the simulator's, a round trip through the stored record, junk records, and the summaries. The stats page in a browser against stand-in records |
 | Boards | Each board's arithmetic and entry rule, ties, the reader's own row, both sides of a shared-table game, records with missing or junk counts, the profile document and its replacement in the outbox. In a browser against stand-in records and profiles: the three tabs at four screen sizes, saving a name, the names read being refused, and the save being refused then accepted |
 

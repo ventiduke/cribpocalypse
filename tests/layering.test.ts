@@ -11,6 +11,7 @@ const ALLOWED: Record<string, string[]> = {
   cloud: ['cloud'],
   stats: ['stats', 'engine', 'augments'],
   online: ['online', 'engine', 'augments'],
+  theme: ['theme'],
 };
 
 function files(dir: string): string[] {

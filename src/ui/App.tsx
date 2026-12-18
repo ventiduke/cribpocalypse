@@ -5,6 +5,7 @@ import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
 import { Lobby } from './components/Lobby';
 import { Stats } from './components/Stats';
 import { TableGame } from './components/TableGame';
+import { applyLook } from './look';
 import { syncProfile } from './profile';
 import { gameReport } from './report';
 import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
@@ -47,6 +48,8 @@ export function App() {
   const [best, setBest] = useState(loadBest);
 
   useEffect(() => saveApp(state), [state]);
+  const look = state.settings.look;
+  useEffect(() => { applyLook(look); }, [look]);
 
   // Notes written without a connection go out when the game next opens, or comes back online.
   useEffect(() => {

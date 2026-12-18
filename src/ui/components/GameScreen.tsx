@@ -26,7 +26,8 @@ import {
 function wheelSideways(e: WheelEvent<HTMLDivElement>) {
   if (e.deltaY !== 0 && e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY;
 }
-const PEG_COLORS = ['#f0683c', '#4fb3e8'];
+/** Each seat's colour, from the theme. */
+const PEG_COLORS = ['var(--you)', 'var(--opp)'];
 
 /** The link to a table shared with another phone. Without one, the opponent is the AI. */
 export interface TableLink {

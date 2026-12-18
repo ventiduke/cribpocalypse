@@ -6,6 +6,7 @@ import { GameState, skunkLevel } from '../../engine/game';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
+import { LookFields } from './LookFields';
 
 export function Sheet({ children, className, onClose, label }: {
   children: ReactNode; className?: string; onClose?: () => void; label: string;
@@ -314,7 +315,7 @@ export function SettingsFields({ settings, onChange, newGame, online }: {
       {level}
       <details className="more-settings">
         <summary>More settings</summary>
-        <div className="more-fields">{comfort}</div>
+        <div className="more-fields">{comfort}<LookFields look={settings.look} onChange={(look) => onChange({ look })} /></div>
       </details>
     </>
   );

@@ -1,3 +1,4 @@
+import { DEFAULT_THEME, Look, cleanLook, lookOf } from '../theme';
 import { AiLevel } from '../ai';
 import { tableClosed } from '../online';
 import { Session } from './session';
@@ -16,6 +17,8 @@ export interface Settings {
   augmentTimer: boolean;
   /** Send an anonymous record of each finished game, for balance numbers. */
   shareStats: boolean;
+  /** Which theme fills each part of the look: table, cards, board, effects, sounds. */
+  look: Look;
 }
 
 /** Seconds allowed for an augment decision at each game speed. */
@@ -23,6 +26,7 @@ export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fa
 
 export const DEFAULT_SETTINGS: Settings = {
   level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, augmentTimer: true, shareStats: true,
+  look: lookOf(DEFAULT_THEME),
 };
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };
@@ -42,6 +46,8 @@ export function loadApp(): AppState {
     if (raw) {
       const saved = JSON.parse(raw) as { v: number } & AppState;
       const settings = { ...DEFAULT_SETTINGS, ...saved.settings };
+      // A look saved by an older build, or naming a theme since removed, still loads: see resolveLook.
+      settings.look = cleanLook(saved.settings?.look, DEFAULT_THEME);
       const session = saved.v === VERSION && saved.session?.game?.config && saved.session.aug ? saved.session : null;
       if (session) {
         session.callouts = [null, null];

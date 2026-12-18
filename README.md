@@ -33,8 +33,29 @@ npm run check      # types, tests and build; run before pushing to main
 ```
 
 GitHub Pages serves the `main` branch from the repo root, so the built site (`index.html` and
-`assets/`) is committed. `npm run build` regenerates it. Do not edit those files by hand; the page
+`assets/`, plus `themes/` when a theme has files of its own) is committed. `npm run build` regenerates it. Do not edit those files by hand; the page
 source is `src/index.html`.
+
+## Themes
+
+How the game looks and sounds is data. A theme is one file in `data/themes/`, and fills up to
+five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` and `sounds`.
+`src/theme/slots.ts` lists every value a slot takes and what it is for.
+
+- **A new theme.** Add `data/themes/<id>.json` with an `id`, a `name` and the slots it changes.
+  Give `"extends": "classic"` and only the values that differ; a slot left as `{}` is taken whole
+  from the theme it extends, and a slot left out is not offered at all. A theme with all five
+  slots can be chosen as a whole; one with fewer (a card pack, a sound set) can be mixed in.
+- **Values.** A colour is a hex colour. A fill (`backdrop`, `card-back`, `panel-fill` and the
+  like) is any CSS background: a colour, a gradient, or an image of the theme's own, written
+  `url(themes/<id>/<file>)` with the file in `public/themes/<id>/`. A font is a CSS font list.
+- **Checking.** `npm test` checks every theme file and says what is wrong with it. It also fails
+  if a colour or font is written into `src/ui/styles.css` or a component instead of a token.
+- **Choosing.** "Theme" and "Mix and match" appear under More settings on the title screen once
+  there is more than one theme. `classic` is the default and what any missing choice falls back to.
+
+A theme changes colours, fills, fonts, effect styles and sounds. It cannot move or resize
+anything, or change how long an effect lasts.
 
 ## Playtest services
 
