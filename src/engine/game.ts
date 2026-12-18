@@ -1,0 +1,450 @@
+// The cribbage state machine.
+//
+// applyAction(state, action) returns the next state and the events that
+// happened. State is plain JSON. Nothing here touches the DOM, the clock or
+// Math.random: all randomness comes from the seeded generator in state.rng.
+
+import { Card, fullDeck } from './cards';
+import { canPlay, scorePegPlay } from './pegging';
+import { RngState, nextInt, seedRng, shuffle } from './rng';
+import { ScoreBreakdown, ScoreItem, scoreHand, totalOf } from './scoring';
+
+// ---------------------------------------------------------------- config
+
+export interface GameConfig {
+  /** Four players play as two teams: seats 0 and 2 against 1 and 3. */
+  players: 2 | 3 | 4;
+  /** Points needed to win. */
+  target: number;
+  seed: number;
+}
+
+export const DEFAULT_CONFIG: GameConfig = { players: 2, target: 121, seed: 1 };
+
+export function teamCount(config: GameConfig): number {
+  return config.players === 4 ? 2 : config.players;
+}
+
+export function teamOf(config: GameConfig, player: number): number {
+  return config.players === 4 ? player % 2 : player;
+}
+
+/** Cards dealt to each player. */
+export function dealSize(config: GameConfig): number {
+  return config.players === 2 ? 6 : 5;
+}
+
+/** Cards each player gives to the crib. */
+export function discardCount(config: GameConfig): number {
+  return config.players === 2 ? 2 : 1;
+}
+
+export const HAND_SIZE = 4;
+
+// ---------------------------------------------------------------- state
+
+export type Phase =
+  | 'cutForDeal' | 'deal' | 'discard' | 'cut' | 'pegging' | 'count' | 'roundEnd' | 'gameOver';
+
+export interface PlayedCard {
+  player: number;
+  card: Card;
+  /** Which count this card belongs to: 0 for the first run to 31, and so on. */
+  seq: number;
+}
+
+export interface PegState {
+  count: number;
+  seq: number;
+  /** Every card played this round, in order. */
+  played: PlayedCard[];
+  /** Whose turn it is, or -1 while a finished count waits to be cleared. */
+  turn: number;
+  /** Players who have said go in the current count. */
+  go: boolean[];
+  /** True after a count ends (31, go or last card) until nextSequence. */
+  awaitingReset: boolean;
+  lastPlayer: number;
+}
+
+export interface GameState {
+  config: GameConfig;
+  rng: RngState;
+  phase: Phase;
+  /** 0 before the first deal, then 1, 2, 3... */
+  round: number;
+  dealer: number;
+  /** The cards cut to decide the first dealer, by seat. */
+  cutCards: Card[] | null;
+  /** Cards each player still holds. Shrinks during pegging. */
+  hands: Card[][];
+  /** The four cards each player kept, for the count. */
+  kept: Card[][];
+  crib: Card[];
+  /** Undealt cards. The starter is cut from here. */
+  deck: Card[];
+  starter: Card | null;
+  peg: PegState;
+  /** Next thing to count: 0..players-1 are hands in order, players is the crib. */
+  countIndex: number;
+  /** Front pegs, by team. */
+  scores: number[];
+  /** Back pegs: each team's score before its latest points. */
+  backPegs: number[];
+  /** Winning team, once the game is over. */
+  winner: number | null;
+}
+
+// ---------------------------------------------------------------- actions
+
+export type Action =
+  | { type: 'cutForDeal' }
+  | { type: 'deal' }
+  | { type: 'discard'; player: number; cards: string[] }
+  | { type: 'cut' }
+  | { type: 'play'; player: number; card: string }
+  | { type: 'nextSequence' }
+  | { type: 'count' }
+  | { type: 'nextRound' };
+
+export type ScoreSource = 'heels' | 'pegging' | 'hand' | 'crib';
+
+export type GameEvent =
+  | { type: 'cutForDeal'; cuts: Card[]; dealer: number }
+  | { type: 'dealt'; round: number; dealer: number }
+  | { type: 'discarded'; player: number; cards: Card[] }
+  | { type: 'starter'; card: Card }
+  | { type: 'played'; player: number; card: Card; count: number }
+  | { type: 'go'; player: number }
+  | { type: 'sequenceEnd'; count: number }
+  | { type: 'counted'; what: 'hand' | 'crib'; player: number; cards: Card[]; starter: Card; breakdown: ScoreBreakdown }
+  | { type: 'score'; player: number; team: number; points: number; source: ScoreSource; items: ScoreItem[]; total: number }
+  | { type: 'roundEnd'; round: number }
+  | { type: 'gameOver'; winner: number; scores: number[]; skunks: number[] };
+
+export interface StepResult {
+  state: GameState;
+  events: GameEvent[];
+}
+
+// ---------------------------------------------------------------- helpers
+
+function emptyPeg(players: number): PegState {
+  return {
+    count: 0, seq: 0, played: [], turn: -1,
+    go: new Array(players).fill(false), awaitingReset: false, lastPlayer: -1,
+  };
+}
+
+export function createGame(config: Partial<GameConfig> = {}): GameState {
+  const full: GameConfig = { ...DEFAULT_CONFIG, ...config };
+  const teams = teamCount(full);
+  return {
+    config: full,
+    rng: seedRng(full.seed),
+    phase: 'cutForDeal',
+    round: 0,
+    dealer: 0,
+    cutCards: null,
+    hands: Array.from({ length: full.players }, () => []),
+    kept: Array.from({ length: full.players }, () => []),
+    crib: [],
+    deck: [],
+    starter: null,
+    peg: emptyPeg(full.players),
+    countIndex: 0,
+    scores: new Array(teams).fill(0),
+    backPegs: new Array(teams).fill(0),
+    winner: null,
+  };
+}
+
+/** Cards are immutable and shared; every container is copied. */
+function clone(state: GameState): GameState {
+  return {
+    ...state,
+    cutCards: state.cutCards ? [...state.cutCards] : null,
+    hands: state.hands.map((h) => [...h]),
+    kept: state.kept.map((h) => [...h]),
+    crib: [...state.crib],
+    deck: [...state.deck],
+    peg: { ...state.peg, played: [...state.peg.played], go: [...state.peg.go] },
+    scores: [...state.scores],
+    backPegs: [...state.backPegs],
+  };
+}
+
+function fail(message: string): never {
+  throw new Error(`Illegal action: ${message}`);
+}
+
+/** Seats in playing order, starting left of the dealer and ending with the dealer. */
+export function seatsFromDealer(state: GameState): number[] {
+  const n = state.config.players;
+  return Array.from({ length: n }, (_, i) => (state.dealer + 1 + i) % n);
+}
+
+/** The cards in the count that is currently running, oldest first. */
+export function currentSequence(state: GameState): Card[] {
+  return state.peg.played.filter((p) => p.seq === state.peg.seq).map((p) => p.card);
+}
+
+export function legalPlays(state: GameState, player: number): Card[] {
+  if (state.phase !== 'pegging' || state.peg.awaitingReset) return [];
+  return state.hands[player].filter((c) => canPlay(state.peg.count, c));
+}
+
+/** Players who must make a decision before the game can move on. */
+export function pendingPlayers(state: GameState): number[] {
+  if (state.phase === 'discard') {
+    return state.hands
+      .map((hand, player) => (hand.length > HAND_SIZE ? player : -1))
+      .filter((p) => p >= 0);
+  }
+  if (state.phase === 'pegging' && !state.peg.awaitingReset) return [state.peg.turn];
+  return [];
+}
+
+/**
+ * The automatic step that is due, or null when a player has to decide or the
+ * game is over. The UI paces these for animation; the simulation runs them
+ * straight through.
+ */
+export function nextAutoAction(state: GameState): Action | null {
+  switch (state.phase) {
+    case 'cutForDeal': return { type: 'cutForDeal' };
+    case 'deal': return { type: 'deal' };
+    case 'cut': return { type: 'cut' };
+    case 'pegging': return state.peg.awaitingReset ? { type: 'nextSequence' } : null;
+    case 'count': return { type: 'count' };
+    case 'roundEnd': return { type: 'nextRound' };
+    default: return null;
+  }
+}
+
+/** 0 = no skunk, 1 = skunk (under 91), 2 = double skunk (under 61). Scaled to the target. */
+export function skunkLevel(score: number, target: number): number {
+  if (score < Math.ceil((target * 61) / 121)) return 2;
+  if (score < Math.ceil((target * 91) / 121)) return 1;
+  return 0;
+}
+
+/** Adds points for a player's team. Ends the game if the team reaches the target. */
+function award(
+  s: GameState, events: GameEvent[], player: number, items: ScoreItem[], source: ScoreSource,
+): void {
+  const points = totalOf(items);
+  if (points <= 0 || s.phase === 'gameOver') return;
+  const team = teamOf(s.config, player);
+  s.backPegs[team] = s.scores[team];
+  s.scores[team] = Math.min(s.config.target, s.scores[team] + points);
+  events.push({ type: 'score', player, team, points, source, items, total: s.scores[team] });
+  if (s.scores[team] >= s.config.target) {
+    s.phase = 'gameOver';
+    s.winner = team;
+    events.push({
+      type: 'gameOver',
+      winner: team,
+      scores: [...s.scores],
+      skunks: s.scores.map((score, t) => (t === team ? 0 : skunkLevel(score, s.config.target))),
+    });
+  }
+}
+
+// ---------------------------------------------------------------- steps
+
+function cutForDeal(s: GameState, events: GameEvent[]): void {
+  if (s.phase !== 'cutForDeal') fail('not cutting for deal');
+  const n = s.config.players;
+  // Low card deals. Cut again while the lowest rank is tied.
+  for (;;) {
+    let deck: Card[];
+    [deck, s.rng] = shuffle(fullDeck(), s.rng);
+    const cuts = deck.slice(0, n);
+    const low = Math.min(...cuts.map((c) => c.rank));
+    const lowSeats = cuts.map((c, i) => (c.rank === low ? i : -1)).filter((i) => i >= 0);
+    if (lowSeats.length === 1) {
+      s.cutCards = cuts;
+      s.dealer = lowSeats[0];
+      break;
+    }
+  }
+  s.phase = 'deal';
+  events.push({ type: 'cutForDeal', cuts: s.cutCards!, dealer: s.dealer });
+}
+
+function deal(s: GameState, events: GameEvent[]): void {
+  if (s.phase !== 'deal') fail('not time to deal');
+  const n = s.config.players;
+  let deck: Card[];
+  [deck, s.rng] = shuffle(fullDeck(), s.rng);
+  s.round += 1;
+  s.hands = Array.from({ length: n }, () => []);
+  s.kept = Array.from({ length: n }, () => []);
+  s.crib = [];
+  s.starter = null;
+  s.peg = emptyPeg(n);
+  s.countIndex = 0;
+  const order = seatsFromDealer(s);
+  for (let i = 0; i < dealSize(s.config); i++) {
+    for (const seat of order) s.hands[seat].push(deck.shift()!);
+  }
+  // With three players the crib gets one card straight from the deck.
+  if (n === 3) s.crib.push(deck.shift()!);
+  s.deck = deck;
+  s.phase = 'discard';
+  events.push({ type: 'dealt', round: s.round, dealer: s.dealer });
+}
+
+function discard(s: GameState, events: GameEvent[], player: number, ids: string[]): void {
+  if (s.phase !== 'discard') fail('not time to discard');
+  const hand = s.hands[player];
+  if (!hand) fail(`no player ${player}`);
+  if (hand.length <= HAND_SIZE) fail(`player ${player} has already discarded`);
+  const need = discardCount(s.config);
+  if (ids.length !== need || new Set(ids).size !== need) fail(`discard exactly ${need} cards`);
+  const thrown = ids.map((id) => hand.find((c) => c.id === id) ?? fail(`${id} is not in hand`));
+  s.hands[player] = hand.filter((c) => !ids.includes(c.id));
+  s.kept[player] = [...s.hands[player]];
+  s.crib.push(...thrown);
+  events.push({ type: 'discarded', player, cards: thrown });
+  if (s.hands.every((h) => h.length === HAND_SIZE)) s.phase = 'cut';
+}
+
+function cut(s: GameState, events: GameEvent[]): void {
+  if (s.phase !== 'cut') fail('not time to cut');
+  let index: number;
+  [index, s.rng] = nextInt(s.rng, s.deck.length);
+  const starter = s.deck[index];
+  s.deck.splice(index, 1);
+  s.starter = starter;
+  s.phase = 'pegging';
+  s.peg = emptyPeg(s.config.players);
+  s.peg.turn = (s.dealer + 1) % s.config.players;
+  events.push({ type: 'starter', card: starter });
+  if (starter.rank === 11) {
+    award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [starter], label: 'His heels' }], 'heels');
+  }
+}
+
+function play(s: GameState, events: GameEvent[], player: number, id: string): void {
+  if (s.phase !== 'pegging') fail('not pegging');
+  const peg = s.peg;
+  if (peg.awaitingReset) fail('the count has ended; clear it first');
+  if (peg.turn !== player) fail(`it is player ${peg.turn}'s turn`);
+  const card = s.hands[player].find((c) => c.id === id) ?? fail(`${id} is not in hand`);
+  if (!canPlay(peg.count, card)) fail(`${id} would take the count past 31`);
+
+  const items = scorePegPlay(currentSequence(s), card);
+  s.hands[player] = s.hands[player].filter((c) => c.id !== id);
+  peg.played.push({ player, card, seq: peg.seq });
+  peg.count += Math.min(card.rank, 10);
+  peg.lastPlayer = player;
+  events.push({ type: 'played', player, card, count: peg.count });
+
+  const n = s.config.players;
+  let ended = peg.count === 31;
+  if (!ended) {
+    // Find the next player who can play, going round the table and ending
+    // with the player who just played. Anyone skipped has said go.
+    let next = -1;
+    for (let i = 1; i <= n; i++) {
+      const seat = (player + i) % n;
+      if (s.hands[seat].some((c) => canPlay(peg.count, c))) {
+        next = seat;
+        break;
+      }
+      if (!peg.go[seat]) {
+        peg.go[seat] = true;
+        // A player with no cards left has nothing to say, and the player who
+        // just played does not call go on themselves.
+        if (seat !== player && s.hands[seat].length > 0) events.push({ type: 'go', player: seat });
+      }
+    }
+    if (next >= 0) {
+      peg.turn = next;
+    } else {
+      ended = true;
+      const lastCard = s.hands.every((h) => h.length === 0);
+      items.push(
+        lastCard
+          ? { kind: 'lastCard', points: 1, cards: [], label: 'Last card' }
+          : { kind: 'go', points: 1, cards: [], label: 'Go' },
+      );
+    }
+  }
+
+  if (ended) {
+    peg.turn = -1;
+    peg.awaitingReset = true;
+    events.push({ type: 'sequenceEnd', count: peg.count });
+  }
+  award(s, events, player, items, 'pegging');
+}
+
+function nextSequence(s: GameState): void {
+  if (s.phase !== 'pegging' || !s.peg.awaitingReset) fail('no finished count to clear');
+  const peg = s.peg;
+  const n = s.config.players;
+  peg.awaitingReset = false;
+  peg.count = 0;
+  peg.go = new Array(n).fill(false);
+  if (s.hands.every((h) => h.length === 0)) {
+    s.phase = 'count';
+    s.countIndex = 0;
+    return;
+  }
+  peg.seq += 1;
+  for (let i = 1; i <= n; i++) {
+    const seat = (peg.lastPlayer + i) % n;
+    if (s.hands[seat].length > 0) {
+      peg.turn = seat;
+      return;
+    }
+  }
+}
+
+function count(s: GameState, events: GameEvent[]): void {
+  if (s.phase !== 'count') fail('not counting');
+  const n = s.config.players;
+  const starter = s.starter!;
+  if (s.countIndex < n) {
+    const player = seatsFromDealer(s)[s.countIndex];
+    const breakdown = scoreHand(s.kept[player], starter, false);
+    events.push({ type: 'counted', what: 'hand', player, cards: s.kept[player], starter, breakdown });
+    s.countIndex += 1;
+    award(s, events, player, breakdown.items, 'hand');
+  } else {
+    const breakdown = scoreHand(s.crib, starter, true);
+    events.push({ type: 'counted', what: 'crib', player: s.dealer, cards: s.crib, starter, breakdown });
+    s.countIndex += 1;
+    award(s, events, s.dealer, breakdown.items, 'crib');
+    if (s.phase === 'count') {
+      s.phase = 'roundEnd';
+      events.push({ type: 'roundEnd', round: s.round });
+    }
+  }
+}
+
+function nextRound(s: GameState): void {
+  if (s.phase !== 'roundEnd') fail('the round is not over');
+  s.dealer = (s.dealer + 1) % s.config.players;
+  s.phase = 'deal';
+}
+
+/** Applies one action. Throws on an illegal action and leaves `state` untouched. */
+export function applyAction(state: GameState, action: Action): StepResult {
+  const s = clone(state);
+  const events: GameEvent[] = [];
+  switch (action.type) {
+    case 'cutForDeal': cutForDeal(s, events); break;
+    case 'deal': deal(s, events); break;
+    case 'discard': discard(s, events, action.player, action.cards); break;
+    case 'cut': cut(s, events); break;
+    case 'play': play(s, events, action.player, action.card); break;
+    case 'nextSequence': nextSequence(s); break;
+    case 'count': count(s, events); break;
+    case 'nextRound': nextRound(s); break;
+  }
+  return { state: s, events };
+}
