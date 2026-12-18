@@ -27,7 +27,7 @@ export interface PlayResult {
 
 export interface EffectHandler {
   /** Whether the augment can be played at all right now. Left out, it always can in its window. */
-  canPlay?(game: GameState, player: number, def: AugmentDef): boolean;
+  canPlay?(game: GameState, player: number, def: AugmentDef, active: readonly ActiveEffect[]): boolean;
   /** Runs once when the augment is played. Returns the new game state and what happened. */
   onPlay?(ctx: PlayContext): PlayResult;
   /** Rewrites a score while the effect is active. */
@@ -82,6 +82,11 @@ export const HANDLERS: Record<string, EffectHandler> = {
    * lasts for, which the match counts down).
    */
   multiplyPegging: {
+    // An augment does not stack with another copy of itself: one that doubles
+    // everyone is in force for everyone, and a player's own is in force for them.
+    // Different augments still multiply each other, since each costs a card.
+    canPlay: (_game, player, def, active) =>
+      !active.some((e) => e.id === def.id && (def.effect.everyone === true || e.player === player)),
     modifyScore(def, effect, award) {
       if (award.source !== 'pegging') return award.items;
       if (award.player !== effect.player && !def.effect.everyone) return award.items;

@@ -81,6 +81,23 @@ describe('play session', () => {
     expect(next(copy).game).toEqual(next(s).game);
   });
 
+  test('the log gives each augment its own amount in a pegging score, and the amounts add up', () => {
+    let doubled = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const entry of playOut(seed, true).log) {
+        const m = /pegs? (\d+): (.+) for (\d+), (.+)$/.exec(entry.text);
+        if (!m) continue;
+        doubled += 1;
+        const added = m[4].split(', ').map((part) => /^(Double Down|Double Trouble|Double Tap) \+(\d+)$/.exec(part));
+        expect(added.every(Boolean)).toBe(true);
+        expect(Number(m[3]) + added.reduce((sum, a) => sum + Number(a![2]), 0)).toBe(Number(m[1]));
+        // No augment appears twice on one score.
+        expect(new Set(added.map((a) => a![1])).size).toBe(added.length);
+      }
+    }
+    expect(doubled).toBeGreaterThan(5);
+  });
+
   test('a played augment is announced, and a recut says which card changed', () => {
     let recuts = 0;
     let others = 0;

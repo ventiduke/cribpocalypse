@@ -307,7 +307,7 @@ The eight, and the rulings made where the idea left room:
 
 | Augment | When | What it does | Rulings |
 | --- | --- | --- | --- |
-| Double Trouble | Your turn in pegging | Everyone's pegging points are doubled for the round | Stacks with Double Down (×4 for that player) |
+| Double Trouble | Your turn in pegging | Everyone's pegging points are doubled for the round | Stacks with Double Down and Double Tap (×4 with one of them), but never with a second Double Trouble: only one can be in force, whoever played it |
 | Double Tap | Your turn in pegging | Your next card scores double | Spent on the next card whatever it scores, go and last card included |
 | Skip the Line | Your turn in pegging | After your next card you play again at once | Only if you hold a card that fits. If the first card makes 31 you lead the next count instead |
 | I'm the Captain Now | After the throw, before pegging | The crib counts for you this round | Only the player without the crib can play it, so it can be taken back. His heels still go to the dealer |
@@ -350,6 +350,12 @@ and the AI plays it nearly every time: it needs a cost or a rarer place in the d
 almost never shoots the moon. With eleven kinds in the deck a player holds 1.7 unplayed augments
 at the end, down from 2.4. Games are a round and a half shorter than plain cribbage, and skunks
 are more common, which is the price of this many points entering the game.
+
+After the first notes from the feedback form (2,000 simulated games, medium against medium, before
+and after): Recut lost its crib option and went from 0.90 plays a game at +2.5 to 0.80 at +2.4;
+the doubles kept their numbers, because the AI already never added a second copy. What the
+rule stops is a person adding a second Double Trouble, Double Down or Double Tap on top of one
+in force.
 
 Three more augments followed the same playtest:
 
@@ -552,8 +558,9 @@ the public.
 | Theme for the prototype | Casino felt with a brass board, as a placeholder |
 | Shoot the Moon's payout | Paid in place of the hand's own points: a 2-point hand scores 5 in all, not 7. Changed after the second playtest |
 | Double Down and his heels | Heels are not pegging points, so they are not doubled |
-| Recut and his heels | A jack cut by Recut earns the dealer 2 as usual. The crib-only cut does not |
-| Recut at the crib count | The crib is turned face up on the table first, for both players, so everyone sees what is being changed |
+| Recut and his heels | A jack cut by Recut earns the dealer 2 as usual |
+| Recut at the crib count | Removed after playtest feedback: with the crib face up and both hands already counted it was a free reroll. Recut is played after the cut only. No augment uses the crib-count window now, so the count never waits there; the engine can still cut a crib-only starter if a later augment wants it |
+| Doubles in pegging | An augment never stacks with another copy of itself (Double Trouble: anyone's copy; Double Down and Double Tap: the player's own). Different doubles multiply, since each costs a card. The log gives each augment's share of a pegging score |
 | Two Double Downs in one round | Allowed, and they multiply. The AI never stacks them |
 | Shared deck size | Four copies of each augment; played cards are reshuffled when the pile runs out |
 | Time to decide on an augment | 12 seconds at normal speed (20 slow, 7 fast), then the game carries on. On by default, with a switch in the menu |

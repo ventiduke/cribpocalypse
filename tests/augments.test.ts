@@ -189,28 +189,24 @@ describe('Recut', () => {
     expect(() => applyMatchAction(m, { type: 'pass', player: 0 })).toThrow();
   });
 
-  test('before the crib count it cuts a starter for the crib alone', () => {
+  test('it cannot be kept for the crib: the crib is counted without waiting for its holder', () => {
     const game = peggingState(['2S 3S 4S 6H', '7H 8H 9H KD'], { dealer: 1, starter: 'QC' });
     game.phase = 'count';
     game.hands = [[], []];
     game.crib = parseCards('5S 5H JC KS');
     game.deck = parseCards('5D');
-    let m = matchWith(game, [[], ['recut']]);
-    // The hands count first, with the original starter and no interruption.
-    expect(nextMatchAuto(m)).toEqual({ type: 'count' });
-    let r = apply(m, [{ type: 'count' }, { type: 'count' }]);
+    let m = matchWith(game, [['recut'], ['recut']]);
+    const r = apply(m, [{ type: 'count' }, { type: 'count' }]);
     m = r.match;
-    expect(counted(r.events).every((c) => c.starters[0].id === 'QC')).toBe(true);
-    expect(blockingWindow(m.game)).toBe('cribCount');
-    expect(nextMatchAuto(m)).toBeNull();
-    m = apply(m, [{ type: 'augment', player: 1, uid: uidOf(m, 1, 'recut') }]).match;
-    expect(m.game.starter!.id).toBe('QC');
-    expect(m.game.cribStarter!.id).toBe('5D');
-    r = apply(m, [{ type: 'count' }]);
-    const crib = counted(r.events)[0];
-    expect(crib.starters[0].id).toBe('5D');
-    // 5 5 5 J K: three fives is 6, fifteens 5+J x3, 5+K x3, 5+5+5 = 14: 20 in all.
-    expect(crib.breakdown.total).toBe(20);
+    // The crib is next. Nobody is asked anything, and Recut cannot be played.
+    expect(windowBlockers(m)).toEqual([]);
+    expect(playableAugments(m, 0)).toEqual([]);
+    expect(playableAugments(m, 1)).toEqual([]);
+    expect(() => applyMatchAction(m, { type: 'augment', player: 1, uid: uidOf(m, 1, 'recut') })).toThrow();
+    expect(nextMatchAuto(m)).toEqual({ type: 'count' });
+    const crib = counted(apply(m, [{ type: 'count' }]).events)[0];
+    expect(crib.starters[0].id).toBe('QC');
+    expect(AUGMENTS.recut.window).toBe('afterCut');
   });
 });
 
@@ -227,6 +223,44 @@ describe('Double Trouble and Double Tap', () => {
     ]);
     expect(scores(r.events).map((e) => [e.player, e.points])).toEqual([[1, 4], [0, 2]]);
     expect(scores(r.events)[0].items.map((i) => i.augment)).toEqual([undefined, 'double-trouble']);
+  });
+
+  const pegging = (hands: string[][]) => matchWith(peggingState(['7S 2S KS QS', '8H 7H 3H 4H'], { dealer: 1 }), hands);
+  const play = (m: Match, player: number, id: string) => apply(m, [{ type: 'augment', player, uid: uidOf(m, player, id) }]).match;
+
+  test('a second Double Trouble cannot be played while one is in force, by either player', () => {
+    let m = pegging([['double-trouble', 'double-trouble'], ['double-trouble']]);
+    expect(playableAugments(m, 0)).toHaveLength(2);
+    m = play(m, 0, 'double-trouble');
+    expect(playableAugments(m, 0)).toEqual([]);
+    expect(() => applyMatchAction(m, { type: 'augment', player: 0, uid: uidOf(m, 0, 'double-trouble') })).toThrow();
+    m = apply(m, [{ type: 'play', player: 0, card: '7S' }]).match;
+    // The opponent's turn, with a copy of their own: still one Double Trouble at a time.
+    expect(playableAugments(m, 1)).toEqual([]);
+    const r = apply(m, [{ type: 'play', player: 1, card: '8H' }]);
+    expect(scores(r.events).map((e) => [e.player, e.points])).toEqual([[1, 4]]);
+  });
+
+  test('Double Down and Double Tap do not stack with a copy of their own, but the other player may play theirs', () => {
+    let m = pegging([['double-down', 'double-down', 'double-tap', 'double-tap'], ['double-down']]);
+    m = play(m, 0, 'double-down');
+    expect(playableAugments(m, 0).map((h) => h.id)).toEqual(['double-tap', 'double-tap']);
+    m = play(m, 0, 'double-tap');
+    expect(playableAugments(m, 0)).toEqual([]);
+    m = apply(m, [{ type: 'play', player: 0, card: '7S' }]).match;
+    expect(playableAugments(m, 1).map((h) => h.id)).toEqual(['double-down']);
+    // The tap was spent on that card, so the second one can be played on a later turn.
+    m = apply(m, [{ type: 'play', player: 1, card: '3H' }]).match;
+    expect(playableAugments(m, 0).map((h) => h.id)).toEqual(['double-tap']);
+  });
+
+  test('different doubles still multiply: Double Trouble and Double Tap make one card worth four times', () => {
+    let m = pegging([[], ['double-trouble', 'double-tap']]);
+    m = apply(m, [{ type: 'play', player: 0, card: '7S' }]).match;
+    m = play(play(m, 1, 'double-trouble'), 1, 'double-tap');
+    const score = scores(apply(m, [{ type: 'play', player: 1, card: '8H' }]).events)[0];
+    expect(score.points).toBe(8);
+    expect(score.items.map((i) => [i.label, i.points])).toEqual([['Fifteen', 2], ['Double Trouble', 2], ['Double Tap', 4]]);
   });
 
   const tapped = (first: [number, string][]) => {

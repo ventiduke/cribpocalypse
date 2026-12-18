@@ -1,12 +1,9 @@
 {
   "id": "recut",
   "name": "Recut",
-  "text": "Play after the cut to replace the starter. Or play before the crib is counted to cut a new starter for the crib only.",
+  "text": "Play after the cut to replace the starter.",
   "summary": "A new starter is cut.",
-  "window": [
-    "afterCut",
-    "cribCount"
-  ],
+  "window": "afterCut",
   "duration": "instant",
   "effect": {
     "handler": "redrawStarter"

@@ -104,7 +104,7 @@ export function playWindow(match: Match, player: number, held: HeldAugment): Win
   if (!match.aug.config.enabled || match.game.phase === 'gameOver' || match.aug.pending) return null;
   const def = augmentDef(held.id);
   const canPlay = handlerFor(def).canPlay;
-  if (canPlay && !canPlay(match.game, player, def)) return null;
+  if (canPlay && !canPlay(match.game, player, def, match.aug.active)) return null;
   const open = openWindows(match.game, player);
   return windowsOf(def).find((w) => open.includes(w)) ?? null;
 }
@@ -129,7 +129,7 @@ export function windowBlockers(match: Match): number[] {
     const canPlayHere = match.aug.hands[player].some((held) => {
       const def = augmentDef(held.id);
       const canPlay = handlerFor(def).canPlay;
-      return windowsOf(def).includes(window) && (!canPlay || canPlay(match.game, player, def));
+      return windowsOf(def).includes(window) && (!canPlay || canPlay(match.game, player, def, match.aug.active));
     });
     if (canPlayHere) out.push(player);
   }

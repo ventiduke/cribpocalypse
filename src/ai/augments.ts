@@ -97,8 +97,6 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
 
   switch (def.effect.handler) {
     case 'multiplyPegging': {
-      // A second copy is not stacked.
-      if (match.aug.active.some((e) => e.id === held.id)) return -Infinity;
       const factor = Number(def.effect.factor ?? 2);
       const view = viewFor(g, player);
       const now = Math.max(0, ...legalCards(view).map((c) => immediatePoints(view, c)));

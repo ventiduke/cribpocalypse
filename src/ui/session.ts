@@ -132,6 +132,15 @@ function describeItems(items: ScoreItem[]): string {
   return items.map((i) => i.label).join(' + ');
 }
 
+/** A pegging score for the log. What an augment added is given its own amount, so a doubled double can be followed. */
+function describePeg(items: ScoreItem[]): string {
+  const own = items.filter((i) => !i.augment);
+  const added = items.filter((i) => i.augment);
+  if (added.length === 0 || own.length === 0) return describeItems(items);
+  const base = own.reduce((sum, i) => sum + i.points, 0);
+  return `${describeItems(own)} for ${base}, ${added.map((i) => `${i.label} +${i.points}`).join(', ')}`;
+}
+
 /** A short call-out for a pegging score: what was made, how many times over, and the points. */
 function calloutText(items: ScoreItem[], points: number): string {
   const own = items.filter((i) => !i.augment);
@@ -285,7 +294,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
           };
           log({
             kind: 'score', player: e.player,
-            text: `${name(e.player)} ${verb(e.player, 'peg', 'pegs')} ${e.points}: ${describeItems(e.items)}`,
+            text: `${name(e.player)} ${verb(e.player, 'peg', 'pegs')} ${e.points}: ${describePeg(e.items)}`,
           });
         }
         break;
