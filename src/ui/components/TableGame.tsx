@@ -138,7 +138,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   const share = settings.shareStats;
   useEffect(() => {
     if (!over || !share || table.me !== 0 || !upToDate || wasReported(session.gameId)) return;
-    const report = gameReport(session, settings, Date.now(), 'online');
+    const report = gameReport(session, settings, Date.now(), 'online', table.opponentId);
     if (!report) return;
     markReported(session.gameId);
     void reportGame(session.gameId, report).catch(() => undefined);

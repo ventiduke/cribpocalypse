@@ -86,7 +86,7 @@ class Log {
   }
 }
 
-const table = (me: number, seed: number, augments = true): Table => ({ code: 'KQRT', me, seed, augments, opponent: '', openedAt: 0 });
+const table = (me: number, seed: number, augments = true): Table => ({ code: 'KQRT', me, seed, augments, opponent: '', opponentId: '', openedAt: 0 });
 
 /** Reads the log and shows everything in it, closing counts as a player would. */
 function catchUp(state: TableState, log: Log): TableState {

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
   CloudClient, CloudError, FEEDBACK_LIMITS, FeedbackInput, GAME_LIMITS, GameReport, MAX_AGE_MS, MAX_ITEMS,
-  MAX_REFUSALS, OutboxItem, OutboxStore, classify, clip, enqueue, feedbackDoc, flush, gameDoc, loadGames, newId,
-  reportGame, sendFeedback, storedGame,
+  MAX_REFUSALS, OWN_ID, OutboxItem, OutboxStore, PROFILE_LIMITS, classify, clip, enqueue, feedbackDoc, flush, gameDoc,
+  loadGames, loadPlayers, newId, profileDoc, reportGame, saveProfile, sendFeedback, storedGame, storedProfile,
 } from '../src/cloud';
 
 function memoryStore(items: OutboxItem[] = []): OutboxStore & { items: OutboxItem[] } {
@@ -217,5 +217,56 @@ describe('game records', () => {
 
     expect(storedGame({ v: 2, data: '{}' })).toBeNull();
     expect(storedGame({ v: 1, data: 'not json', seed: 'x', won: 'yes' })).toMatchObject({ data: null, seed: 0, won: false });
+  });
+});
+
+describe('player profiles', () => {
+  test('a profile is one small document, tidied to what the rules allow', () => {
+    expect(profileDoc({ name: '  Sam   the  Great ', count: 31, discard: 12 }))
+      .toEqual({ v: 1, name: 'Sam the Great', count: 31, discard: 12 });
+    const wild = profileDoc({ name: 'x'.repeat(80), count: 1e12, discard: -5 });
+    expect((wild.name as string).length).toBe(PROFILE_LIMITS.name);
+    expect(wild).toMatchObject({ count: PROFILE_LIMITS.score, discard: 0 });
+    expect(profileDoc({ name: '', count: 2.5, discard: Number.NaN })).toMatchObject({ name: '', count: 0, discard: 0 });
+  });
+
+  test('it is filed under the device that sends it, and a newer one replaces one still waiting', async () => {
+    const store = memoryStore();
+    let online = false;
+    const server = fakeServer(() => (online ? null : new CloudError('offline', 'no network')));
+    expect(await saveProfile({ name: 'Sam', count: 10, discard: 0 }, store, server.connect)).toBe('saved');
+    expect(await saveProfile({ name: 'Sam', count: 14, discard: 3 }, store, server.connect)).toBe('saved');
+    expect(store.items).toHaveLength(1);
+    expect(store.items[0]).toMatchObject({ id: OWN_ID, collection: 'players', data: { count: 14, discard: 3 } });
+    online = true;
+    expect(await saveProfile({ name: 'Sam', count: 15, discard: 3 }, store, server.connect)).toBe('sent');
+    expect(server.docs).toEqual([
+      { collection: 'players', id: 'device-1', data: { v: 1, name: 'Sam', count: 15, discard: 3 } },
+    ]);
+    expect(store.items).toEqual([]);
+  });
+
+  test('replacing is by collection as well as id, and plain items are still not queued twice', () => {
+    const store = memoryStore();
+    enqueue(store, { id: OWN_ID, collection: 'players', data: { n: 1 }, queuedAt: 1 }, true);
+    enqueue(store, { id: OWN_ID, collection: 'other', data: { n: 2 }, queuedAt: 2 }, true);
+    enqueue(store, { id: OWN_ID, collection: 'players', data: { n: 3 }, queuedAt: 3 }, true);
+    enqueue(store, { id: OWN_ID, collection: 'other', data: { n: 4 }, queuedAt: 4 });
+    expect(store.items.map((i) => [i.collection, i.data.n])).toEqual([['other', 2], ['players', 3]]);
+  });
+
+  test('profiles come back named by their document, and anything else is left out', async () => {
+    const store = memoryStore();
+    const server = fakeServer();
+    await saveProfile({ name: 'Sam', count: 10, discard: 4 }, store, server.connect);
+    expect(await loadPlayers(500, server.connect)).toEqual([{ uid: 'device-1', name: 'Sam', count: 10, discard: 4 }]);
+
+    expect(storedProfile({ v: 2, id: 'a' })).toBeNull();
+    expect(storedProfile({ v: 1 })).toBeNull();
+    // The uid field inside a document is not what names the player: the document's own name is.
+    expect(storedProfile({ v: 1, id: 'real', uid: 'someone-else', name: 7, count: '9', discard: 1e9 }))
+      .toEqual({ uid: 'real', name: '', count: 0, discard: PROFILE_LIMITS.score });
+    expect(storedProfile({ v: 1, id: 'a', name: `  ${'n'.repeat(60)}`, count: 3.6, discard: -1 }))
+      .toMatchObject({ name: 'n'.repeat(PROFILE_LIMITS.name), count: 4, discard: 0 });
   });
 });

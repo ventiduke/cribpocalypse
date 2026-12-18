@@ -44,10 +44,21 @@ export const deviceStore: OutboxStore = {
   },
 };
 
-/** Adds an item, dropping the oldest when the outbox is full. An id already waiting is not added twice. */
-export function enqueue(store: OutboxStore, item: Omit<OutboxItem, 'refusals'>): void {
-  const waiting = store.load();
-  if (waiting.some((other) => other.id === item.id)) return;
+/** An id that stands for this device's own: the document is filed under whoever is signed in when it is sent. */
+export const OWN_ID = '@me';
+
+/**
+ * Adds an item, dropping the oldest when the outbox is full. An id already
+ * waiting is not added twice, unless `replace` says the newer one should take
+ * its place: right for a document that is rewritten, such as a profile.
+ */
+export function enqueue(store: OutboxStore, item: Omit<OutboxItem, 'refusals'>, replace = false): void {
+  let waiting = store.load();
+  const same = (other: OutboxItem) => other.id === item.id && other.collection === item.collection;
+  if (waiting.some(same)) {
+    if (!replace) return;
+    waiting = waiting.filter((other) => !same(other));
+  }
   store.save([...waiting, { ...item, refusals: 0 }].slice(-MAX_ITEMS));
 }
 
@@ -82,11 +93,12 @@ export async function flush(
   for (const item of fresh) {
     /** The item leaves the outbox, or stays with one more refusal against it. */
     const settle = (keep: boolean) => store.save(store.load().flatMap((other) => {
-      if (other.id !== item.id) return [other];
+      // The very item that was tried: one put in its place meanwhile stays as it is.
+      if (other.id !== item.id || other.collection !== item.collection || other.queuedAt !== item.queuedAt) return [other];
       return keep ? [{ ...other, refusals: other.refusals + 1 }] : [];
     }));
     try {
-      await client.create(item.collection, item.id, item.data);
+      await client.create(item.collection, item.id === OWN_ID ? client.uid : item.id, item.data);
       sent.push(item.id);
       settle(false);
     } catch (error) {

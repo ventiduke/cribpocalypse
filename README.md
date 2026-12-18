@@ -47,9 +47,14 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
 - **Reading notes.** Firebase console → Firestore Database → Data → `feedback`. The game can add
   notes but cannot read them.
 - **Game records.** Each finished game adds one record to `games` (scores, rounds, and what every
-  augment was worth), unless the player turns off "Share stats". "Playtest stats" on the title
-  screen reads the latest 500 and summarises them. The counting lives in `src/stats/` and is the
-  same code `npm run sim` uses.
+  augment was worth), unless the player turns off "Share stats". "Stats and boards" on the title
+  screen reads the latest 500 and summarises them under its Balance tab. The counting lives in
+  `src/stats/` and is the same code `npm run sim` uses.
+- **Boards.** The same page works the leaderboards and each player's own numbers out of those
+  500 records, grouped by device; a game at a shared table counts for both players. A player
+  shows as "Player" and four characters of their id until they save a name under "You". The
+  name and practice bests are one document in `players`, which only that device may write.
+  Scores come from the browser and are not checked, so the boards are for friends.
 - **Two phones.** "Play a friend" opens a table (a document in `rooms`) with a four-letter code.
   Both phones replay the same numbered list of moves from the same seed; the rules in
   `firestore.rules` make that list append-only and readable only by the table's two players.

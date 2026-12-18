@@ -5,6 +5,7 @@ import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
 import { Lobby } from './components/Lobby';
 import { Stats } from './components/Stats';
 import { TableGame } from './components/TableGame';
+import { syncProfile } from './profile';
 import { gameReport } from './report';
 import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
 import { cleanCode, isCode } from '../online';
@@ -92,6 +93,8 @@ export function App() {
   const onCountBest = useCallback((score: number) => setBest((b) => (score > b.count ? { ...b, count: score } : b)), []);
   const onDiscardBest = useCallback((score: number) => setBest((b) => (score > b.discard ? { ...b, discard: score } : b)), []);
   useEffect(() => saveBest(best), [best]);
+  // A new practice best, or a new name, goes on the boards.
+  useEffect(() => { void syncProfile(best, share); }, [best, share, screen]);
 
   if (screen === 'count') {
     return <SpeedCount sound={state.settings.sound} best={best.count} onBest={onCountBest} onExit={goHome} />;
@@ -100,7 +103,7 @@ export function App() {
     return <DiscardTrainer sound={state.settings.sound} best={best.discard} onBest={onDiscardBest} onExit={goHome} />;
   }
 
-  if (screen === 'stats') return <Stats onExit={goHome} />;
+  if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
   if (screen === 'lobby') return <Lobby settings={state.settings} code={joinCode()} onSeated={sit} onExit={goHome} />;
   if (screen === 'table' && table) {
     return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;

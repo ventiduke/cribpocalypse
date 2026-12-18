@@ -74,6 +74,28 @@ service cloud.firestore {
       allow list: if request.auth != null && request.query.limit <= 500;
     }
 
+    // What a player shows on the boards beyond their games: a name they chose
+    // and their practice bests. One document for each device, named by its id;
+    // only that device may write it, and any signed-in device may read them,
+    // since the boards show everyone.
+    // Keep in step with src/cloud/profiles.ts.
+    match /players/{player} {
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && request.query.limit <= 500;
+      allow create, update: if request.auth != null
+        && player == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'v', 'name', 'count', 'discard', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'v', 'name', 'count', 'discard', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.v == 1
+        && text(request.resource.data.name, 0, 20)
+        && request.resource.data.count is int
+        && request.resource.data.count >= 0 && request.resource.data.count <= 100000
+        && request.resource.data.discard is int
+        && request.resource.data.discard >= 0 && request.resource.data.discard <= 100000
+        && request.resource.data.createdAt == request.time;
+    }
+
     // Tables for two phones. A table is named by its four-letter code. The
     // device that opens it is the host; one other device may take the empty
     // seat, and after that the table never changes. Anyone signed in may look

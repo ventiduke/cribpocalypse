@@ -16,6 +16,8 @@ export interface Table {
   augments: boolean;
   /** What the other player calls themselves, if anything. */
   opponent: string;
+  /** The other player's id, so a finished game counts on the boards for both. */
+  opponentId: string;
   /** When the table was opened, in milliseconds, or 0 if not known. Tables close a day after. */
   openedAt: number;
 }

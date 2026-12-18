@@ -3,7 +3,8 @@
 import { CloudClient, cloudClient } from './client';
 import { FeedbackInput, feedbackDoc, newId } from './feedback';
 import { GameReport, StoredGame, gameDoc, storedGame } from './games';
-import { FlushResult, OutboxStore, deviceStore, enqueue, flush } from './outbox';
+import { FlushResult, OWN_ID, OutboxStore, deviceStore, enqueue, flush } from './outbox';
+import { Profile, StoredProfile, profileDoc, storedProfile } from './profiles';
 
 export { FEEDBACK_KINDS, FEEDBACK_LIMITS, clip, feedbackDoc, newId } from './feedback';
 export type { FeedbackInput, FeedbackKind } from './feedback';
@@ -13,7 +14,9 @@ export { CloudError, classify } from './client';
 export { ROOM_VERSION, rooms } from './rooms';
 export type { RoomInfo, RoomMove, Rooms } from './rooms';
 export type { CloudClient, CloudFailure } from './client';
-export { MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, deviceStore, enqueue, flush } from './outbox';
+export { MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, OWN_ID, deviceStore, enqueue, flush } from './outbox';
+export { PROFILE_LIMITS, PROFILE_VERSION, profileDoc, storedProfile } from './profiles';
+export type { Profile, StoredProfile } from './profiles';
 export type { OutboxItem, OutboxStore } from './outbox';
 
 let flushing: Promise<FlushResult> | null = null;
@@ -74,4 +77,25 @@ export async function loadGames(most = 500, connect: () => Promise<CloudClient> 
   const client = await connect();
   const docs = await client.latest('games', most);
   return { uid: client.uid, games: docs.map(storedGame).filter((g): g is StoredGame => g !== null) };
+}
+
+/**
+ * Files this device's profile for the boards, in place of the one before.
+ * It goes through the outbox like a note.
+ */
+export async function saveProfile(
+  profile: Profile, store: OutboxStore = deviceStore, connect: () => Promise<CloudClient> = cloudClient,
+): Promise<'sent' | 'saved'> {
+  const busy = flushing;
+  enqueue(store, { id: OWN_ID, collection: 'players', data: profileDoc(profile), queuedAt: Date.now() }, true);
+  if (busy) await busy.catch(() => undefined);
+  const result = await flushOutbox(store, connect);
+  return result.sent.includes(OWN_ID) ? 'sent' : 'saved';
+}
+
+/** The profiles players have filed. Throws a CloudError when they cannot be read. */
+export async function loadPlayers(most = 500, connect: () => Promise<CloudClient> = cloudClient): Promise<StoredProfile[]> {
+  const client = await connect();
+  const docs = await client.latest('players', most);
+  return docs.map(storedProfile).filter((p): p is StoredProfile => p !== null);
 }

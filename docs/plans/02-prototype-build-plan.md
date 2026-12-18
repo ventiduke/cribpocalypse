@@ -25,7 +25,7 @@ Update this table whenever a milestone lands.
 | M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eleven more augments after the third |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
-| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry and two-phone play are in; leaderboards are not |
+| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry, two-phone play and leaderboards are in |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -433,7 +433,7 @@ and talks to one Firebase project from the browser, on the free plan, so there i
       and the simulator count the same way. A record is about 1.5 kB and is sent once; a game
       abandoned part-way sends nothing. "Share stats" in the settings turns it off, and the
       title screen says it is on.
-- [x] **Stats page.** "Playtest stats" on the title screen reads the latest 500 records and
+- [x] **Stats page.** "Stats and boards" on the title screen, under its Balance tab, reads the latest 500 records and
       shows games, win rate against the AI, rounds a game, skunks, dealer and non-dealer round
       scores, and a row for each augment: drawn, played, points a play, and the round score
       when it was played. It can be narrowed to this device, and switched between the player's
@@ -469,12 +469,31 @@ and talks to one Firebase project from the browser, on the free plan, so there i
       - Not built: seeing that the other player has stepped away, a time limit on a turn, more than
         two players, and any protection against a player reading the cards (both phones hold
         the whole deal, so this is for friends).
-- [ ] **Leaderboards and stats.** Personal stats can stay on the device; a shared board needs a
-      nickname and a collection.
+- [x] **Leaderboards and stats.** "Stats and boards" on the title screen opens on the boards,
+      with the player's own numbers under "You". How it works:
+      - Nothing new is kept for a board: each one is worked out on the phone from the same
+        latest 500 game records, grouped by the device that reported them (`src/stats/boards.ts`).
+        A game at a shared table counts for both players: the record carries the other
+        player's id, and what each seat counted.
+      - Boards: wins against the Hard AI, points per hand, pegging per round, biggest win
+        (the margin, with the score), best hand, and the best Speed count and Discard trainer
+        runs. Each shows the top five and the reader's own row with its place. The averages
+        wait for two games.
+      - "Best with each augment": for every augment, who gains the most points a play (after
+        two plays), beside the reader's own number.
+      - "You": games and wins, points per hand and per crib, pegging per round, biggest win,
+        best hand, practice bests, the record against each AI level and against friends, and
+        a row for each augment drawn or played.
+      - Names. A player is "Player" and the last four characters of their device's id until
+        they save a name under "You". That name, with the practice bests, is one document in
+        `players` named by the device's id, which only that device may write. It is separate
+        from the name on feedback notes and tables, and is sent only while "Share stats" is on.
+      - Limits: a board covers the latest 500 games, not all time; a device is a player, so
+        the same person on a phone and a laptop is two rows; and nothing is verified.
 
 The rules in `firestore.rules` are the only gate, because the browser writes to the database
 directly: a signed-in device may create a note or a game record whose every field is the right
-type and length, may read game records (at most 500 at a time), may open a table or take its
+type and length, may read game records (at most 500 at a time), may write its own entry in `players` and read everyone's, may open a table or take its
 empty seat, and, as one of a table's two players, may read its moves and add the next one under
 their own seat, for a day after the table is opened; after that they may delete it. Nothing else. Notes cannot be read from the game. Rules are published by pasting the file into the Firebase console. On the free
 plan a score reported by a browser cannot be verified, so a leaderboard is for friends, not for
@@ -504,6 +523,7 @@ the public.
 | Cloud | The outbox, note and game-record shaping against a fake server; the form in a browser against the real project. The rules themselves are not tested automatically |
 | Two phones | Two simulated devices playing whole games through one move list: same final state, refused writes, a device coming back, unreadable and out-of-turn moves, rematch. In a browser, two windows playing a full game against a stand-in for the table service (`window.__cribRooms`). The real service is checked by hand after the rules are published |
 | Stats | The live tally against the simulator's, a round trip through the stored record, junk records, and the summaries. The stats page in a browser against stand-in records |
+| Boards | Each board's arithmetic and entry rule, ties, the reader's own row, both sides of a shared-table game, records with missing or junk counts, the profile document and its replacement in the outbox. In a browser against stand-in records and profiles: the three tabs at four screen sizes, saving a name, the names read being refused, and the save being refused then accepted |
 
 ## Risks
 

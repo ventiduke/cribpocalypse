@@ -628,6 +628,31 @@ button.card:disabled { opacity: 1; }
 .stats > * { flex: none; width: 100%; max-width: 720px; }
 .stats .segmented button { min-height: 34px; padding: 0 12px; }
 .stats-filter { max-width: 320px; }
+.stats-tabs { max-width: 420px; }
+.ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; }
+.rank {
+  display: grid; gap: 6px; align-content: start; padding: 10px 12px; border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.rank h3 { margin: 0; font-family: Georgia, serif; font-size: 1rem; }
+.rank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.rank li {
+  display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto minmax(2.6em, auto); gap: 8px; align-items: baseline;
+  padding: 4px 6px; border-radius: 8px; font-size: 0.92rem;
+}
+.rank-place { color: var(--muted); font-size: 0.8rem; text-align: right; }
+.rank-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-note { color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
+.rank li b { text-align: right; font-size: 1.05rem; }
+/* The reader's own row: marked by a tint and a rule, not by colour alone. */
+.rank li.me, .stats tr.me > * { background: rgba(224, 184, 92, 0.13); }
+.rank li.me { box-shadow: inset 3px 0 0 var(--brass); }
+.rank li.me .rank-who { font-weight: 700; }
+.stats td { white-space: nowrap; }
+.stats td.name { max-width: min(9em, 27vw); overflow: hidden; text-overflow: ellipsis; }
+.stats td small { color: var(--muted); font-size: 0.72rem; }
+.board-name { text-align: left; gap: 8px; }
+.board-name .btn { min-height: 44px; padding: 0 18px; }
 .stats-state { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 28px 8px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(140px, 30%), 1fr)); gap: 8px; }
 .tile {

@@ -61,10 +61,10 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
         </section>
         <p className="muted small">
           Prototype build. Your game is saved on this device.
-          {settings.shareStats && ' Finished games send anonymous stats; you can turn that off under More settings.'}
+          {settings.shareStats && ' Finished games and practice bests go to the playtest stats and boards, without your name unless you add one there; you can turn that off under More settings.'}
         </p>
         <p className="home-links">
-          <button type="button" className="link" onClick={onStats}>Playtest stats</button>
+          <button type="button" className="link" onClick={onStats}>Stats and boards</button>
           <button type="button" className="link" onClick={() => setFeedback(true)}>Send feedback</button>
         </p>
       </div>

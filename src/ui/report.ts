@@ -2,7 +2,9 @@
 // game ends, and how a stored record is read back for the stats page.
 
 import { GameReport, StoredGame } from '../cloud';
-import { AugmentTally, GameRecord, PlayedOut, RoundTally, SourcePoints, gameRecord, sumAugments } from '../stats';
+import {
+  AugmentTally, GameRecord, PlayedOut, PlayerGame, RoundTally, SourcePoints, gameRecord, sumAugments,
+} from '../stats';
 import { BUILD } from './build';
 import { HUMAN, Session, matchOf } from './session';
 import { Settings } from './storage';
@@ -12,6 +14,8 @@ export function gameReport(
   session: Session, settings: Settings, now: number,
   /** Who the opponent was: the AI's level, or `online` for a person at a shared table. */
   level: string = settings.level,
+  /** At a shared table, the other player's id, so the game counts on the boards for them too. */
+  rival = '',
 ): GameReport | null {
   const { game, tally } = session;
   if (game.phase !== 'gameOver' || !tally || !session.gameId) return null;
@@ -24,6 +28,9 @@ export function gameReport(
     augments: record.augmentsBySeat,
     heldAtEnd: record.heldAtEnd,
     playedOut: record.playedOut,
+    // For the boards: what each seat counted, and who sat in the other one.
+    seats: session.stats.map((p) => ({ hands: p.handsCounted, cribs: p.cribsCounted, best: p.bestHand })),
+    ...(rival ? { rival } : {}),
   };
   return {
     build: BUILD,
@@ -98,4 +105,30 @@ export function recordOf(stored: StoredGame): GameRecord {
     heldAtEnd: Array.from({ length: SEATS }, (_, seat) => num(list(d.heldAtEnd)[seat])),
     playedOut,
   };
+}
+
+const PLAYER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * A stored game as the sides people played, for the boards: the player who
+ * reported it, and at a shared table the other player too. Read as
+ * defensively as the record itself.
+ */
+export function sidesOf(stored: StoredGame): PlayerGame[] {
+  if (!PLAYER_ID.test(stored.uid)) return [];
+  const record = recordOf(stored);
+  const d = obj(stored.data);
+  const counts = (seat: number) => {
+    const raw = list(d.seats)[seat];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { hands: null, cribs: null, bestHand: null };
+    const s = obj(raw);
+    const within = (v: unknown, most: number) => Math.max(0, Math.min(most, Math.round(num(v))));
+    return { hands: within(s.hands, 200), cribs: within(s.cribs, 200), bestHand: within(s.best, 200) };
+  };
+  const sides: PlayerGame[] = [{ player: stored.uid, seat: HUMAN, record, level: stored.level, ...counts(HUMAN) }];
+  const rival = typeof d.rival === 'string' && PLAYER_ID.test(d.rival) ? d.rival : '';
+  if (stored.level === 'online' && rival && rival !== stored.uid) {
+    sides.push({ player: rival, seat: 1 - HUMAN, record, level: stored.level, ...counts(1 - HUMAN) });
+  }
+  return sides;
 }

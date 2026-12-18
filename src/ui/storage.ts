@@ -187,3 +187,41 @@ export function markReported(gameId: string): void {
     // Without storage the outbox still refuses to queue the same game twice.
   }
 }
+
+/** The name a player has chosen to show on the boards. Kept apart from the tester name: it is public. */
+const BOARD_NAME_KEY = 'cribpocalypse:board-name';
+
+export function loadBoardName(): string {
+  try {
+    return localStorage.getItem(BOARD_NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveBoardName(name: string): void {
+  try {
+    localStorage.setItem(BOARD_NAME_KEY, name.replace(/\s+/g, ' ').trim());
+  } catch {
+    // The boards show the player without a name.
+  }
+}
+
+/** The profile last handed to the outbox, so it is sent again only when it changes. */
+const PROFILE_KEY = 'cribpocalypse:profile-sent';
+
+export function profileSent(): string {
+  try {
+    return localStorage.getItem(PROFILE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function markProfileSent(profile: string): void {
+  try {
+    localStorage.setItem(PROFILE_KEY, profile);
+  } catch {
+    // It is sent again next time, which does no harm.
+  }
+}

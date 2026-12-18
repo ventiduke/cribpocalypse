@@ -106,8 +106,8 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
       setError(`Table ${wanted} has closed. Open a new one.`);
       return;
     }
-    const seat = (me: number, opponent: string) => onSeated({
-      code: wanted, me, seed: room.seed, augments: room.augments, opponent, openedAt: room.createdAt,
+    const seat = (me: number, opponent: string, opponentId = me === 0 ? room.guest : room.host) => onSeated({
+      code: wanted, me, seed: room.seed, augments: room.augments, opponent, opponentId, openedAt: room.createdAt,
     });
     if (room.host === service.uid) {
       // This device opened it: back to the same seat.
@@ -138,7 +138,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
           if (room?.guest) {
             onSeated({
               code: waitingAt, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName,
-              openedAt: room.createdAt,
+              opponentId: room.guest, openedAt: room.createdAt,
             });
           }
         },
