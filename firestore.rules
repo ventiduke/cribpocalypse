@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// What the game may do with the database. The game runs in the player's
+// browser and talks to Firestore directly, so these rules are the only gate.
+// Anything not allowed here is refused.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function text(value, least, most) {
+      return value is string && value.size() >= least && value.size() <= most;
+    }
+
+    // Playtest notes. A signed-in device may add a note. Nobody can read,
+    // change or delete one from the game: read them in the Firebase console.
+    // Keep in step with src/cloud/feedback.ts.
+    match /feedback/{note} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+          'uid', 'kind', 'text', 'name', 'build', 'where', 'seed', 'round',
+          'scores', 'screen', 'agent', 'details', 'writtenAt', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+          'uid', 'kind', 'text', 'name', 'build', 'where', 'seed', 'round',
+          'scores', 'screen', 'agent', 'details', 'writtenAt', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind in ['bug', 'idea', 'balance', 'other']
+        && text(request.resource.data.text, 1, 2000)
+        && text(request.resource.data.name, 0, 40)
+        && text(request.resource.data.build, 0, 40)
+        && text(request.resource.data.where, 0, 40)
+        && text(request.resource.data.scores, 0, 20)
+        && text(request.resource.data.screen, 0, 20)
+        && text(request.resource.data.agent, 0, 300)
+        && text(request.resource.data.details, 0, 4000)
+        && request.resource.data.seed is int
+        && request.resource.data.round is int
+        && request.resource.data.writtenAt is int
+        && request.resource.data.createdAt == request.time;
+    }
+  }
+}

@@ -25,6 +25,7 @@ Update this table whenever a milestone lands.
 | M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eleven more augments after the third |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
+| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Started: feedback form is in |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -70,14 +71,17 @@ src/engine/              Pure rules engine
 src/ai/                  AI players
 src/augments/            Augment registry, effects, delivery (M7)
 src/practice/            Practice drills: dealing, grading and scoring (M9)
+src/cloud/               Firebase: sign-in, the outbox and what gets sent (M10)
 src/ui/                  React app
+firestore.rules          What the game may do with the database (M10)
 data/augments/           One JSON file per augment (M7)
 sim/                     Headless simulation CLI
 tests/                   Vitest suites
 ```
 
 Import rule, checked by a test: `engine` imports nothing; `ai` imports `engine`; `augments` imports
-`engine`; `practice` imports `engine` and `ai`; `ui` and `sim` import anything; nothing imports `ui`.
+`engine`; `practice` imports `engine` and `ai`; `cloud` imports nothing of ours; `ui` and `sim`
+import anything; nothing imports `ui`.
 
 ## Engine design
 
@@ -406,6 +410,33 @@ the first player to 121 lost, and the side that played the card won 70% of them.
 The drill logic is pure and seeded (`src/practice/practice.ts`), with tests; the screens only show
 what it returns.
 
+### M10 — Playtest services
+
+Opening the prototype to other testers needs four things a static site cannot do alone: notes to
+a tracker, telemetry, two people on two phones, and leaderboards. The site stays on GitHub Pages
+and talks to one Firebase project from the browser, on the free plan, so there is no server code.
+
+- [x] **Foundation.** Anonymous sign-in gives each device a stable id. The Firebase SDK loads only
+      when something is sent (about 88 kB gzipped, kept out of the main bundle). Everything sent
+      goes through an outbox saved on the device: it survives having no connection, is retried
+      when the game next opens, and gives up on an item after 14 days or 12 refusals.
+- [x] **Feedback form.** Title screen, in-game menu and game-over sheet. A note has a kind (bug,
+      idea, balance, other), up to 2,000 characters and an optional name. It carries the build,
+      where the player was, the seed, round, scores, held augments, the latest log lines, screen
+      size and browser, and the form says so. Notes land in the `feedback` collection.
+- [ ] **Telemetry.** One record per game: augments drawn and played, points per play, round
+      scores with and without augments. The simulator already computes these.
+- [ ] **Two phones.** Needs the Realtime Database, a lobby with a room code, and a table that
+      shows a human opponent.
+- [ ] **Leaderboards and stats.** Personal stats can stay on the device; a shared board needs a
+      nickname and a collection.
+
+The rules in `firestore.rules` are the only gate, because the browser writes to the database
+directly: a signed-in device may create a note whose every field is the right type and length,
+and nothing else. Rules are published by pasting the file into the Firebase console. On the free
+plan a score reported by a browser cannot be verified, so a leaderboard is for friends, not for
+the public.
+
 ## What to do next
 
 1. **Playtest the reworked augment flow on a phone.** Things only a person can judge: whether the
@@ -427,6 +458,7 @@ what it returns.
 | UI | Automated browser playthrough of a full game, the augment flow and both drills, and screenshots at phone sizes |
 | Practice drills | Seeded puzzle generation, grading order and point rules |
 | Layering | A test that fails if `engine` imports from outside itself |
+| Cloud | The outbox and note shaping against a fake server; the form in a browser against the real project. The rules themselves are not tested automatically |
 
 ## Risks
 
@@ -443,6 +475,8 @@ what it returns.
 | Question | Decision |
 | --- | --- |
 | How the site is deployed | Built output committed to the root of `main` |
+| Shared services | One Firebase project on the free plan, called from the browser. No server code |
+| Who can send a note | Any device, signed in anonymously. No account or name is needed |
 | Go during pegging | Called automatically for a player with no legal card, and shown on screen |
 | Cutting the starter | The non-dealer taps a card in a face-down spread; the AI cuts at random. The same for the cut for deal |
 | Pair and run display | Grouped: a pair is one item for 2, three of a kind one item for 6, and a run with a paired card is one item (double run for 8, triple run for 15, double double run for 16) |

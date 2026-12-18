@@ -14,6 +14,7 @@ import { AUGMENT_SECONDS, SPEED_FACTOR, Settings } from '../storage';
 import { Board } from './Board';
 import { CardView } from './Card';
 import { CountRing } from './CountRing';
+import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import {
   AugmentDock, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
@@ -43,6 +44,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   const [selected, setSelected] = useState<string[]>([]);
   const [showLog, setShowLog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [openAugment, setOpenAugment] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const match = useMemo(() => matchOf(session), [session.game, session.aug]);
@@ -55,7 +57,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   useEffect(() => setSelected([]), [game.phase, game.round]);
 
   // ---- Pacing: run automatic steps and AI turns on timers.
-  const paused = showMenu;
+  const paused = showMenu || showFeedback;
   useEffect(() => {
     if (counting || paused) return;
     let next: SessionAction | null = null;
@@ -421,7 +423,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
         <footer className="prompt docked">
           <AugmentDock key={`${game.round}:${myWindow}:${held.length}:${timed}`}
             title={dock.title} hint={dock.hint} playable={canPlay} skipLabel={dock.skip}
-            seconds={timed} paused={showMenu || showLog || opened !== null}
+            seconds={timed} paused={showMenu || showFeedback || showLog || opened !== null}
             onPlay={playAugment} onSkip={pass} />
         </footer>
       ) : (
@@ -447,7 +449,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
           pack={cutForDealPack(game).length}
           onPick={(index) => dispatch({ type: 'cutForDeal', index })} onDeal={() => engine({ type: 'deal' })} />
       )}
-      {cutting && !showMenu && !showLog && (
+      {cutting && !showMenu && !showFeedback && !showLog && (
         <StarterCut key={game.round} count={game.deck.length} onPick={(index) => engine({ type: 'cut', index })} />
       )}
       {counting && (
@@ -458,8 +460,9 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       {phase === 'roundEnd' && !counting && (
         <RoundSummary game={game} round={session.roundStats} onNext={() => engine({ type: 'nextRound' })} />
       )}
-      {phase === 'gameOver' && !counting && (
-        <GameOver game={game} stats={session.stats} augments={augmentsOn} onAgain={onNewGame} onHome={onHome} />
+      {phase === 'gameOver' && !counting && !showFeedback && (
+        <GameOver game={game} stats={session.stats} augments={augmentsOn} onAgain={onNewGame} onHome={onHome}
+          onFeedback={() => setShowFeedback(true)} />
       )}
       {opened && (
         <AugmentSheet held={opened} playable={playable.has(opened.uid)}
@@ -468,7 +471,11 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       {showLog && <LogDrawer log={session.log} onClose={() => setShowLog(false)} />}
       {showMenu && (
         <Menu settings={settings} onChange={onSettings} onClose={() => setShowMenu(false)}
-          onNew={() => { setShowMenu(false); onNewGame(); }} onHome={onHome} />
+          onNew={() => { setShowMenu(false); onNewGame(); }} onHome={onHome}
+          onFeedback={() => { setShowMenu(false); setShowFeedback(true); }} />
+      )}
+      {showFeedback && (
+        <FeedbackSheet where="game" session={session} settings={settings} onClose={() => setShowFeedback(false)} />
       )}
     </div>
   );

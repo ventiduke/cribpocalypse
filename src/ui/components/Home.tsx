@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Session } from '../session';
 import { PracticeBest, Settings } from '../storage';
+import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import { SettingsFields } from './panels';
 import { DRILL_NAMES, Drill } from './Practice';
@@ -21,6 +23,7 @@ interface Props {
 
 export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
+  const [feedback, setFeedback] = useState(false);
   return (
     <main className="home">
       <FullscreenButton className="home-fullscreen" />
@@ -51,8 +54,14 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
             ))}
           </div>
         </section>
-        <p className="muted small">Prototype build. Your game is saved on this device.</p>
+        <p className="muted small">
+          Prototype build. Your game is saved on this device.{' '}
+          <button type="button" className="link" onClick={() => setFeedback(true)}>Send feedback</button>
+        </p>
       </div>
+      {feedback && (
+        <FeedbackSheet where="home" session={null} settings={settings} onClose={() => setFeedback(false)} />
+      )}
     </main>
   );
 }

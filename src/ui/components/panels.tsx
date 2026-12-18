@@ -211,8 +211,9 @@ export function RoundSummary({ game, round, onNext }: {
 
 // ------------------------------------------------------------ game over
 
-export function GameOver({ game, stats, augments, onAgain, onHome }: {
-  game: GameState; stats: PlayerStats[]; augments: boolean; onAgain: () => void; onHome: () => void;
+export function GameOver({ game, stats, augments, onAgain, onHome, onFeedback }: {
+  game: GameState; stats: PlayerStats[]; augments: boolean;
+  onAgain: () => void; onHome: () => void; onFeedback: () => void;
 }) {
   const won = game.winner === HUMAN;
   const loser = won ? 1 : 0;
@@ -250,6 +251,7 @@ export function GameOver({ game, stats, augments, onAgain, onHome }: {
       </table>
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
+        <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
         <button type="button" className="btn primary" onClick={onAgain}>Play again</button>
       </div>
     </Sheet>
@@ -310,9 +312,9 @@ export function SettingsFields({ settings, onChange, newGame }: {
   );
 }
 
-export function Menu({ settings, onChange, onClose, onNew, onHome }: {
+export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback }: {
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
-  onClose: () => void; onNew: () => void; onHome: () => void;
+  onClose: () => void; onNew: () => void; onHome: () => void; onFeedback: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   return (
@@ -321,6 +323,7 @@ export function Menu({ settings, onChange, onClose, onNew, onHome }: {
       <SettingsFields settings={settings} onChange={onChange} />
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
+        <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
         {confirm
           ? <button type="button" className="btn danger" onClick={onNew}>Abandon this game?</button>
           : <button type="button" className="btn" onClick={() => setConfirm(true)}>New game</button>}

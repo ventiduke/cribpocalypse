@@ -13,6 +13,8 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 - You cut for the deal, and for the starter, by tapping a card in a face-down spread.
 - Two practice drills: Speed count and Discard trainer.
 - A headless simulator that runs the same rules, for balance numbers.
+- A feedback form (title screen, in-game menu, game-over sheet) that files playtest notes in a
+  Firebase project.
 
 ## Plans
 
@@ -33,3 +35,15 @@ npm run check      # types, tests and build; run before pushing to main
 GitHub Pages serves the `main` branch from the repo root, so the built site (`index.html` and
 `assets/`) is committed. `npm run build` regenerates it. Do not edit those files by hand; the page
 source is `src/index.html`.
+
+## Playtest services
+
+The game is still a static site. For anything that has to be shared between players it talks to
+a Firebase project (`cribpocalypse`) straight from the browser: anonymous sign-in and Firestore.
+The project's settings are in `src/cloud/config.ts`; they identify the project and are not secrets.
+
+- **Rules.** `firestore.rules` is the only gate on the database. After changing it, paste it into
+  the Firebase console (Firestore Database → Rules → Publish). Nothing deploys it automatically.
+- **Reading notes.** Firebase console → Firestore Database → Data → `feedback`. The game can add
+  notes but cannot read them.
+- **No connection.** Notes are saved on the device and sent the next time the game opens online.

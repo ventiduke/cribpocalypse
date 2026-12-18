@@ -588,6 +588,19 @@ button.card:disabled { opacity: 1; }
 .more-settings summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
 .more-fields { display: grid; gap: 12px; padding-top: 8px; }
 .menu { gap: 8px; }
+
+/* Feedback: a note to the people making the game. */
+.feedback { justify-items: stretch; }
+.feedback h2, .feedback p { text-align: center; }
+.note, .note-name {
+  width: 100%; font: inherit; font-size: 16px; color: var(--text);
+  background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 10px 12px;
+}
+.note { resize: none; min-height: 112px; line-height: 1.35; }
+.note:focus-visible, .note-name:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.note::placeholder, .note-name::placeholder { color: var(--muted); opacity: 0.8; }
+.link { background: none; border: 0; padding: 6px 2px; font: inherit; color: var(--brass); text-decoration: underline; cursor: pointer; }
+.link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
 .home-actions .btn { min-height: 50px; font-size: 1.05rem; }
 
 .home-practice { width: 100%; display: grid; gap: 8px; text-align: left; }
@@ -765,6 +778,16 @@ button.card:disabled { opacity: 1; }
   .count-panel.wide { --cw: clamp(28px, 12.5dvh, 52px); }
   .count-items { min-height: 56px; }
   .sheet th, .sheet td { padding: 1px 8px; }
+  .sheet.feedback.form {
+    max-width: 660px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px 14px; align-items: start;
+    grid-template-areas: "head head" "kind kind" "note name" "note fine" "note acts";
+  }
+  .feedback.form h2 { grid-area: head; }
+  .feedback.form .segmented { grid-area: kind; }
+  .feedback.form .note { grid-area: note; height: 100%; min-height: 96px; }
+  .feedback.form .note-name { grid-area: name; }
+  .feedback.form p { grid-area: fine; }
+  .feedback.form .row { grid-area: acts; }
   .sheet.gameover { max-width: 640px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
   .sheet.gameover table { grid-column: 2; grid-row: 1 / span 2; }
   .sheet.gameover .row { grid-column: 1; }

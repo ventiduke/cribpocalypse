@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
+import { flushOutbox, outboxWaiting } from '../cloud';
 import { SessionAction, newSession, reduceSession } from './session';
 import { AppState, Settings, loadApp, loadBest, randomSeed, saveApp, saveBest } from './storage';
 
@@ -32,6 +33,16 @@ export function App() {
   const [best, setBest] = useState(loadBest);
 
   useEffect(() => saveApp(state), [state]);
+
+  // Notes written without a connection go out when the game next opens, or comes back online.
+  useEffect(() => {
+    const send = () => {
+      if (outboxWaiting()) void flushOutbox().catch(() => undefined);
+    };
+    send();
+    window.addEventListener('online', send);
+    return () => window.removeEventListener('online', send);
+  }, []);
 
   // Lets automated browser tests read the game state.
   useEffect(() => {
