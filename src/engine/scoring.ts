@@ -147,3 +147,54 @@ export function scoreHand(hand: readonly Card[], starter: Card, isCrib = false):
 export function itemText(item: ScoreItem): string {
   return `${item.label} for ${item.points}`;
 }
+
+const rankCounts = new Int8Array(15);
+
+/**
+ * The same total as scoreHand, without building the breakdown. The AI scores
+ * hundreds of hands per decision, so this one avoids allocating.
+ */
+export function scoreHandTotal(hand: readonly Card[], starter: Card, isCrib = false): number {
+  const r0 = hand[0].rank, r1 = hand[1].rank, r2 = hand[2].rank, r3 = hand[3].rank, r4 = starter.rank;
+  const v0 = r0 > 10 ? 10 : r0, v1 = r1 > 10 ? 10 : r1, v2 = r2 > 10 ? 10 : r2;
+  const v3 = r3 > 10 ? 10 : r3, v4 = r4 > 10 ? 10 : r4;
+  let total = 0;
+
+  // Fifteens: every subset of the five values.
+  for (let mask = 3; mask < 32; mask++) {
+    const sum = (mask & 1 ? v0 : 0) + (mask & 2 ? v1 : 0) + (mask & 4 ? v2 : 0)
+      + (mask & 8 ? v3 : 0) + (mask & 16 ? v4 : 0);
+    if (sum === 15) total += 2;
+  }
+
+  // Pairs and runs from rank counts.
+  rankCounts.fill(0);
+  rankCounts[r0]++; rankCounts[r1]++; rankCounts[r2]++; rankCounts[r3]++; rankCounts[r4]++;
+  let runLength = 0;
+  let runWays = 1;
+  let bestRun = 0;
+  for (let rank = 1; rank <= 14; rank++) {
+    const n = rankCounts[rank];
+    if (n > 0) {
+      total += n * (n - 1);
+      runLength++;
+      runWays *= n;
+    } else {
+      if (runLength >= 3) bestRun = runLength * runWays;
+      runLength = 0;
+      runWays = 1;
+    }
+  }
+  total += bestRun;
+
+  // Flush and nobs.
+  const suit = hand[0].suit;
+  if (hand[1].suit === suit && hand[2].suit === suit && hand[3].suit === suit) {
+    if (starter.suit === suit) total += 5;
+    else if (!isCrib) total += 4;
+  }
+  for (let i = 0; i < 4; i++) {
+    if (hand[i].rank === 11 && hand[i].suit === starter.suit) total += 1;
+  }
+  return total;
+}

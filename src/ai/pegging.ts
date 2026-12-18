@@ -1,0 +1,106 @@
+// Choosing which card to play during pegging.
+
+import { Card, cardValue, fullDeck } from '../engine/cards';
+import { canPlay, scorePegPlay } from '../engine/pegging';
+import { totalOf } from '../engine/scoring';
+import { PlayerView } from '../engine/view';
+
+function sequenceOf(view: PlayerView): Card[] {
+  return view.peg.played.filter((p) => p.seq === view.peg.seq).map((p) => p.card);
+}
+
+export function legalCards(view: PlayerView): Card[] {
+  return view.hand.filter((c) => canPlay(view.peg.count, c));
+}
+
+/** Points the play scores at once. Go and last card are not included. */
+export function immediatePoints(view: PlayerView, card: Card): number {
+  return totalOf(scorePegPlay(sequenceOf(view), card));
+}
+
+/** Greedy: take the most points now; with nothing to score, play the highest card. */
+export function greedyPlay(view: PlayerView): Card {
+  let best: Card | null = null;
+  let bestScore = -1;
+  for (const card of legalCards(view)) {
+    const score = immediatePoints(view, card) * 100 + cardValue(card);
+    if (score > bestScore) {
+      best = card;
+      bestScore = score;
+    }
+  }
+  return best!;
+}
+
+/** Chance that none of `k` cards drawn from `total` are among `marked` of them. */
+function chanceNone(total: number, marked: number, k: number): number {
+  if (k <= 0 || marked <= 0) return 1;
+  if (marked >= total) return 0;
+  let p = 1;
+  for (let i = 0; i < k; i++) p *= Math.max(0, total - marked - i) / (total - i);
+  return p;
+}
+
+export interface PlayEstimate {
+  card: Card;
+  /** Points scored at once. */
+  now: number;
+  /** Expected points the next player takes in reply. */
+  risk: number;
+  /** Chance the next player cannot answer, which earns a go. */
+  goChance: number;
+  value: number;
+}
+
+/**
+ * Weighs points now against what the play gives away. The next player's hand
+ * is unknown, so every card this player has not seen is treated as equally
+ * likely to be in it.
+ */
+export function estimatePlays(view: PlayerView): PlayEstimate[] {
+  const seen = new Set<string>([
+    ...view.kept.map((c) => c.id),
+    ...view.thrown.map((c) => c.id),
+    ...view.peg.played.map((p) => p.card.id),
+    ...(view.starter ? [view.starter.id] : []),
+  ]);
+  const unseen = fullDeck().filter((c) => !seen.has(c.id));
+  const n = view.config.players;
+  // The next opponent still holding cards.
+  let opponentCards = 0;
+  for (let i = 1; i < n; i++) {
+    const seat = (view.player + i) % n;
+    const partner = n === 4 && seat % 2 === view.player % 2;
+    if (!partner && view.handSizes[seat] > 0) {
+      opponentCards = view.handSizes[seat];
+      break;
+    }
+  }
+
+  const sequence = sequenceOf(view);
+  return legalCards(view).map((card) => {
+    const now = immediatePoints(view, card);
+    const count = view.peg.count + cardValue(card);
+    const after = [...sequence, card];
+    let risk = 0;
+    let goChance = 0;
+    if (count < 31 && opponentCards > 0) {
+      // Group the unseen cards by rank: suits do not matter in pegging.
+      const byRank = new Map<number, Card[]>();
+      for (const c of unseen) byRank.set(c.rank, [...(byRank.get(c.rank) ?? []), c]);
+      let playable = 0;
+      for (const [, cards] of byRank) {
+        if (!canPlay(count, cards[0])) continue;
+        playable += cards.length;
+        const reply = totalOf(scorePegPlay(after, cards[0]));
+        if (reply > 0) {
+          risk += (1 - chanceNone(unseen.length, cards.length, opponentCards)) * reply;
+        }
+      }
+      goChance = chanceNone(unseen.length, playable, opponentCards);
+    }
+    // Small nudge to shed high cards first and keep low ones for the end of a count.
+    const value = now - risk + goChance + cardValue(card) * 0.02;
+    return { card, now, risk, goChance, value };
+  }).sort((a, b) => b.value - a.value);
+}

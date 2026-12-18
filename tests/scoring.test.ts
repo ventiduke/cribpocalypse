@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Card, cardValue, fullDeck, parseCard, parseCards } from '../src/engine/cards';
 import { seedRng, shuffle } from '../src/engine/rng';
-import { scoreHand } from '../src/engine/scoring';
+import { scoreHand, scoreHandTotal } from '../src/engine/scoring';
 
 function score(hand: string, starter: string, isCrib = false) {
   return scoreHand(parseCards(hand), parseCard(starter), isCrib);
@@ -156,6 +156,7 @@ describe('hand scoring: agreement with a second scorer', () => {
         expect(total, `${hand.map((c) => c.id).join(' ')} + ${starter.id}`).toBe(
           bruteForceTotal(hand, starter, isCrib),
         );
+        expect(scoreHandTotal(hand, starter, isCrib)).toBe(total);
         seen.add(total);
       }
     }

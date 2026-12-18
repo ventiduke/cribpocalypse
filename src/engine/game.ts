@@ -80,6 +80,8 @@ export interface GameState {
   hands: Card[][];
   /** The four cards each player kept, for the count. */
   kept: Card[][];
+  /** The cards each player gave to the crib. Only that player knows them. */
+  thrown: Card[][];
   crib: Card[];
   /** Undealt cards. The starter is cut from here. */
   deck: Card[];
@@ -148,6 +150,7 @@ export function createGame(config: Partial<GameConfig> = {}): GameState {
     cutCards: null,
     hands: Array.from({ length: full.players }, () => []),
     kept: Array.from({ length: full.players }, () => []),
+    thrown: Array.from({ length: full.players }, () => []),
     crib: [],
     deck: [],
     starter: null,
@@ -166,6 +169,7 @@ function clone(state: GameState): GameState {
     cutCards: state.cutCards ? [...state.cutCards] : null,
     hands: state.hands.map((h) => [...h]),
     kept: state.kept.map((h) => [...h]),
+    thrown: state.thrown.map((h) => [...h]),
     crib: [...state.crib],
     deck: [...state.deck],
     peg: { ...state.peg, played: [...state.peg.played], go: [...state.peg.go] },
@@ -281,6 +285,7 @@ function deal(s: GameState, events: GameEvent[]): void {
   s.round += 1;
   s.hands = Array.from({ length: n }, () => []);
   s.kept = Array.from({ length: n }, () => []);
+  s.thrown = Array.from({ length: n }, () => []);
   s.crib = [];
   s.starter = null;
   s.peg = emptyPeg(n);
@@ -306,6 +311,7 @@ function discard(s: GameState, events: GameEvent[], player: number, ids: string[
   const thrown = ids.map((id) => hand.find((c) => c.id === id) ?? fail(`${id} is not in hand`));
   s.hands[player] = hand.filter((c) => !ids.includes(c.id));
   s.kept[player] = [...s.hands[player]];
+  s.thrown[player] = thrown;
   s.crib.push(...thrown);
   events.push({ type: 'discarded', player, cards: thrown });
   if (s.hands.every((h) => h.length === HAND_SIZE)) s.phase = 'cut';

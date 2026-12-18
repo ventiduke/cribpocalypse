@@ -150,7 +150,8 @@ Each milestone ends with tests green and, from M0 on, a working build on the liv
       and non-dealer, game length and skunk rate.
 
 **Done when** hard beats medium and medium beats easy over 2,000 games each, and the vanilla
-numbers look like real cribbage (dealer ahead by about 3 points a round, about 9 rounds a game).
+numbers look like real cribbage (hands averaging a little under 8, the dealer ahead by 5 to 6
+points a round, about 9 rounds a game).
 
 ### M4 — Playable two-player game
 
