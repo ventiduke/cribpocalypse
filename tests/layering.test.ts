@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
@@ -19,6 +19,7 @@ function files(dir: string): string[] {
 
 test.each(Object.keys(ALLOWED))('src/%s only imports from the layers below it', (layer) => {
   const dir = join(__dirname, '..', 'src', layer);
+  if (!existsSync(dir)) return; // a layer that has not been started yet
   let checked = 0;
   for (const file of files(dir)) {
     const source = readFileSync(file, 'utf8');
