@@ -1,0 +1,246 @@
+// A play session: the engine state plus everything the screen needs that the
+// engine does not track (log, stats, callouts, what is being counted).
+// This file is pure. React state management lives in App.tsx.
+
+import { AiLevel, chooseAction } from '../ai';
+import { Card, cardText } from '../engine/cards';
+import { Action, GameEvent, GameState, applyAction, createGame, teamOf } from '../engine/game';
+import { RngState, seedRng } from '../engine/rng';
+import { ScoreItem, itemText } from '../engine/scoring';
+
+export const HUMAN = 0;
+export const NAMES = ['You', 'Opponent'];
+
+export type CountedEvent = Extract<GameEvent, { type: 'counted' }>;
+
+export interface LogEntry {
+  id: number;
+  kind: 'round' | 'info' | 'score' | 'result';
+  text: string;
+  /** Extra lines, such as the items of a counted hand. */
+  detail?: string[];
+  player?: number;
+}
+
+export interface Callout {
+  id: number;
+  text: string;
+  tone: 'score' | 'go';
+}
+
+export interface PlayerStats {
+  pegging: number;
+  hands: number;
+  cribs: number;
+  handsCounted: number;
+  cribsCounted: number;
+  bestHand: number;
+}
+
+export interface RoundStats {
+  pegging: number;
+  hand: number;
+  crib: number;
+}
+
+export interface Session {
+  game: GameState;
+  aiRng: RngState;
+  log: LogEntry[];
+  nextId: number;
+  /** Peg positions on the board. They lag the engine score while a hand is being counted. */
+  pegs: { front: number[]; back: number[] };
+  counting: { event: CountedEvent; revealed: boolean } | null;
+  callouts: (Callout | null)[];
+  stats: PlayerStats[];
+  roundStats: RoundStats[];
+  /** Events from the latest step, for sound. `step` changes on every step. */
+  lastEvents: GameEvent[];
+  step: number;
+}
+
+export type SessionAction =
+  | { type: 'engine'; action: Action }
+  | { type: 'ai'; player: number; level: AiLevel }
+  | { type: 'revealCount' }
+  | { type: 'ackCount' };
+
+const emptyStats = (): PlayerStats => ({
+  pegging: 0, hands: 0, cribs: 0, handsCounted: 0, cribsCounted: 0, bestHand: 0,
+});
+const emptyRound = (): RoundStats => ({ pegging: 0, hand: 0, crib: 0 });
+
+export function newSession(seed: number): Session {
+  const game = createGame({ players: 2, seed });
+  return {
+    game,
+    aiRng: seedRng(seed ^ 0x5eed),
+    log: [],
+    nextId: 1,
+    pegs: { front: [...game.scores], back: [...game.backPegs] },
+    counting: null,
+    callouts: [null, null],
+    stats: [emptyStats(), emptyStats()],
+    roundStats: [emptyRound(), emptyRound()],
+    lastEvents: [],
+    step: 0,
+  };
+}
+
+export const possessive = (player: number) => (player === HUMAN ? 'Your' : "Opponent's");
+const verb = (player: number, you: string, they: string) => (player === HUMAN ? you : they);
+
+function describeItems(items: ScoreItem[]): string {
+  return items.map((i) => i.label).join(' + ');
+}
+
+/** Folds one step's events into the log, stats and callouts. */
+function absorb(s: Session, events: GameEvent[]): void {
+  const log = (entry: Omit<LogEntry, 'id'>) => s.log.push({ id: s.nextId++, ...entry });
+  for (const e of events) {
+    switch (e.type) {
+      case 'cutForDeal':
+        log({
+          kind: 'info',
+          text: `Cut for deal: you ${cardText(e.cuts[HUMAN])}, opponent ${cardText(e.cuts[1])}. ${
+            e.dealer === HUMAN ? 'You deal' : 'Opponent deals'} first.`,
+        });
+        break;
+      case 'dealt':
+        s.roundStats = [emptyRound(), emptyRound()];
+        s.callouts = [null, null];
+        log({ kind: 'round', text: `Round ${e.round} · ${possessive(e.dealer).toLowerCase()} crib` });
+        break;
+      case 'discarded':
+        log({
+          kind: 'info', player: e.player,
+          text: e.player === HUMAN
+            ? `You threw ${e.cards.map(cardText).join(' ')} to the crib.`
+            : `Opponent threw ${e.cards.length} cards to the crib.`,
+        });
+        break;
+      case 'starter':
+        log({ kind: 'info', text: `Starter: ${cardText(e.card)}` });
+        break;
+      case 'played':
+        log({
+          kind: 'info', player: e.player,
+          text: `${NAMES[e.player]} ${verb(e.player, 'play', 'plays')} ${cardText(e.card)} · count ${e.count}`,
+        });
+        break;
+      case 'go':
+        s.callouts[e.player] = { id: s.nextId++, text: 'Go', tone: 'go' };
+        log({ kind: 'info', player: e.player, text: `${NAMES[e.player]} ${verb(e.player, 'say', 'says')} go.` });
+        break;
+      case 'counted':
+        s.counting = { event: e, revealed: false };
+        break;
+      case 'score': {
+        const stats = s.stats[e.player];
+        const round = s.roundStats[e.player];
+        if (e.source === 'hand') {
+          stats.hands += e.points;
+          round.hand += e.points;
+        } else if (e.source === 'crib') {
+          stats.cribs += e.points;
+          round.crib += e.points;
+        } else {
+          stats.pegging += e.points;
+          round.pegging += e.points;
+          s.callouts[e.player] = {
+            id: s.nextId++, text: `${describeItems(e.items)} for ${e.points}`, tone: 'score',
+          };
+          log({
+            kind: 'score', player: e.player,
+            text: `${NAMES[e.player]} ${verb(e.player, 'peg', 'pegs')} ${e.points}: ${describeItems(e.items)}`,
+          });
+        }
+        break;
+      }
+      case 'gameOver': {
+        const won = e.winner === teamOf(s.game.config, HUMAN);
+        const skunk = Math.max(...e.skunks);
+        const margin = skunk === 2 ? ' A double skunk.' : skunk === 1 ? ' A skunk.' : '';
+        log({
+          kind: 'result',
+          text: `${won ? 'You win' : 'Opponent wins'} ${Math.max(...e.scores)}–${Math.min(...e.scores)}.${margin}`,
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  // Counted hands are logged after scoring so the stats above are settled.
+  for (const e of events) {
+    if (e.type !== 'counted') continue;
+    const stats = s.stats[e.player];
+    if (e.what === 'hand') {
+      stats.handsCounted += 1;
+      stats.bestHand = Math.max(stats.bestHand, e.breakdown.total);
+    } else {
+      stats.cribsCounted += 1;
+    }
+    log({
+      kind: 'score', player: e.player,
+      text: `${possessive(e.player)} ${e.what} scores ${e.breakdown.total} (${e.cards.map(cardText).join(' ')})`,
+      detail: e.breakdown.items.map(itemText),
+    });
+  }
+}
+
+function step(session: Session, action: Action, aiRng: RngState): Session {
+  let result;
+  try {
+    result = applyAction(session.game, action);
+  } catch {
+    return session; // An illegal tap changes nothing.
+  }
+  const s: Session = {
+    ...session,
+    game: result.state,
+    aiRng,
+    log: [...session.log],
+    callouts: [...session.callouts],
+    stats: session.stats.map((p) => ({ ...p })),
+    roundStats: session.roundStats.map((r) => ({ ...r })),
+    lastEvents: result.events,
+    step: session.step + 1,
+  };
+  absorb(s, result.events);
+  if (s.log.length > 400) s.log = s.log.slice(-400);
+  // While a hand is being counted the pegs wait for the count to be shown.
+  if (!s.counting) s.pegs = { front: [...s.game.scores], back: [...s.game.backPegs] };
+  return s;
+}
+
+export function reduceSession(session: Session, a: SessionAction): Session {
+  switch (a.type) {
+    case 'engine':
+      return step(session, a.action, session.aiRng);
+    case 'ai': {
+      const [action, rng] = chooseAction(session.game, a.player, a.level, session.aiRng);
+      return step(session, action, rng);
+    }
+    case 'revealCount':
+      if (!session.counting || session.counting.revealed) return session;
+      return {
+        ...session,
+        counting: { ...session.counting, revealed: true },
+        pegs: { front: [...session.game.scores], back: [...session.game.backPegs] },
+      };
+    case 'ackCount':
+      if (!session.counting) return session;
+      return {
+        ...session,
+        counting: null,
+        pegs: { front: [...session.game.scores], back: [...session.game.backPegs] },
+      };
+  }
+}
+
+/** Card ids on show in the count panel, which the table must not draw a second time. */
+export function countingIds(session: Session): Set<string> {
+  return new Set(session.counting ? session.counting.event.cards.map((c: Card) => c.id) : []);
+}

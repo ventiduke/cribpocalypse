@@ -15,13 +15,13 @@ Update this table whenever a milestone lands.
 
 | Milestone | What it delivers | Status |
 | --- | --- | --- |
-| M0 | Scaffold, tests, Pages publishing | Not started |
-| M1 | Cards, seeded deck, hand scoring | Not started |
-| M2 | Pegging and the game state machine | Not started |
-| M3 | AI players and the baseline simulation | Not started |
-| M4 | Playable two-player game in the browser | Not started |
-| M5 | Polish: animation, sound, settings, summaries | Not started |
-| M6 | Three- and four-player games | Not started |
+| M0 | Scaffold, tests, Pages publishing | Done |
+| M1 | Cards, seeded deck, hand scoring | Done |
+| M2 | Pegging and the game state machine | Done |
+| M3 | AI players and the baseline simulation | Done |
+| M4 | Playable two-player game in the browser | Done |
+| M5 | Polish: animation, sound, settings, summaries | Done, pending a playtest on real phones |
+| M6 | Three- and four-player games | Engine and simulation done; table UI not started |
 | M7 | Augment system with the three starter augments | Not started |
 | M8 | Delivery experiments and simulation metrics | Not started |
 | M9 | Stretch: mini-games | Not started |
@@ -110,19 +110,19 @@ Each milestone ends with tests green and, from M0 on, a working build on the liv
 
 ### M0 — Scaffold and publishing
 
-- [ ] Vite + React + TypeScript project, with the Vite root at `src/`.
-- [ ] Vitest running from `tests/`; `npm run typecheck`; `npm run check` runs all three steps.
-- [ ] `npm run build` publishes to the repo root; `.nojekyll` added.
-- [ ] Placeholder page live on the Pages link.
+- [x] Vite + React + TypeScript project, with the Vite root at `src/`.
+- [x] Vitest running from `tests/`; `npm run typecheck`; `npm run check` runs all three steps.
+- [x] `npm run build` publishes to the repo root; `.nojekyll` added.
+- [x] Placeholder page live on the Pages link.
 
 **Done when** the live link shows the placeholder page.
 
 ### M1 — Cards, deck and hand scoring
 
-- [ ] `cards.ts`: ranks, suits, card ids, pegging values, a full deck.
-- [ ] `rng.ts`: seeded generator and shuffle that return the next generator state.
-- [ ] `scoring.ts`: `scoreHand(hand, starter, isCrib)` returning the itemized breakdown.
-- [ ] Table-driven tests: the 29 hand, zero hands, double, triple and double-double runs, four- and
+- [x] `cards.ts`: ranks, suits, card ids, pegging values, a full deck.
+- [x] `rng.ts`: seeded generator and shuffle that return the next generator state.
+- [x] `scoring.ts`: `scoreHand(hand, starter, isCrib)` returning the itemized breakdown.
+- [x] Table-driven tests: the 29 hand, zero hands, double, triple and double-double runs, four- and
       five-card flushes, the crib flush rule, nobs, and totals for every hand checked against a
       second, brute-force implementation.
 
@@ -130,10 +130,10 @@ Each milestone ends with tests green and, from M0 on, a working build on the liv
 
 ### M2 — Pegging and the state machine
 
-- [ ] `pegging.ts`: score a play (fifteen, thirty-one, pairs, runs in any order), legal plays.
-- [ ] `game.ts`: every phase and action above, go and last card, his heels, game end at 121 from
+- [x] `pegging.ts`: score a play (fifteen, thirty-one, pairs, runs in any order), legal plays.
+- [x] `game.ts`: every phase and action above, go and last card, his heels, game end at 121 from
       any scoring step, skunk and double skunk.
-- [ ] Tests: scripted pegging sequences, go handling, a win during pegging, a win during the count
+- [x] Tests: scripted pegging sequences, go handling, a win during pegging, a win during the count
       that stops later hands from scoring, and seeded replay (same seed and actions give the same
       state).
 
@@ -141,38 +141,49 @@ Each milestone ends with tests green and, from M0 on, a working build on the liv
 
 ### M3 — AI and baseline simulation
 
-- [ ] Easy: random legal discards and plays.
-- [ ] Medium: discards by expected hand value over all 46 starters, plus or minus an expected crib
+- [x] Easy: random legal discards and plays.
+- [x] Medium: discards by expected hand value over all 46 starters, plus or minus an expected crib
       value from a generated discard table; greedy pegging.
-- [ ] Hard: medium discards, plus pegging that weighs points now against the points it gives away,
+- [x] Hard: medium discards, plus pegging that weighs points now against the points it gives away,
       using the cards it has not seen.
-- [ ] `npm run sim`: AI-vs-AI games with win rate by seat and level, points per round for dealer
+- [x] `npm run sim`: AI-vs-AI games with win rate by seat and level, points per round for dealer
       and non-dealer, game length and skunk rate.
 
 **Done when** hard beats medium and medium beats easy over 2,000 games each, and the vanilla
 numbers look like real cribbage (hands averaging a little under 8, the dealer ahead by 5 to 6
 points a round, about 9 rounds a game).
 
+Measured on Dec 18, 2026, over 2,000 games per matchup (`npm run sim -- --games 2000 --levels a,b`):
+
+| Matchup | Seat 0 wins | Rounds per game | Dealer / non-dealer points per round |
+| --- | --- | --- | --- |
+| Medium vs medium | 51.4% | 8.8 | 15.8 / 10.3 |
+| Medium vs easy | 99.3% | 9.2 | 13.8 / 8.3 |
+| Hard vs medium | 56.2% | 8.9 | 15.4 / 10.2 |
+
+Easy is very weak because its discards are random. That matches the product plan, but it may be
+worth a "casual" level between easy and medium once people have played it.
+
 ### M4 — Playable two-player game
 
-- [ ] Table layout for both orientations: opponent's hand, crib, starter, pegging pile, your hand,
+- [x] Table layout for both orientations: opponent's hand, crib, starter, pegging pile, your hand,
       and the board.
-- [ ] Tap to pick two discards and confirm; tap to play in pegging, with unplayable cards dimmed.
-- [ ] Pegging count ring from 0 to 31, with cards that would score shaking in your hand.
-- [ ] Board with moving pegs, and the reason for each score shown ("fifteen for 2").
-- [ ] Step-by-step counting that highlights the cards in each combination.
-- [ ] Game log, and local save so a reload resumes the game.
+- [x] Tap to pick two discards and confirm; tap to play in pegging, with unplayable cards dimmed.
+- [x] Pegging count ring from 0 to 31, with cards that would score shaking in your hand.
+- [x] Board with moving pegs, and the reason for each score shown ("fifteen for 2").
+- [x] Step-by-step counting that highlights the cards in each combination.
+- [x] Game log, and local save so a reload resumes the game.
 
 **Done when** a full game against medium AI can be played start to finish on a phone-sized screen,
 checked by an automated browser run and screenshots in both orientations.
 
 ### M5 — Polish
 
-- [ ] Cards that travel between hand, pile and crib rather than jumping.
-- [ ] Sound effects, with a mute setting.
-- [ ] Settings: AI difficulty, animation speed.
-- [ ] Round summary and end-of-game stats.
-- [ ] A provisional theme. Visual direction is still open in the product plan; the prototype uses
+- [x] Cards that travel between hand, pile and crib rather than jumping.
+- [x] Sound effects, with a mute setting.
+- [x] Settings: AI difficulty, animation speed.
+- [x] Round summary and end-of-game stats.
+- [x] A provisional theme. Visual direction is still open in the product plan; the prototype uses
       the suggested mix (casino felt, brass board) through CSS variables so it is cheap to change.
 
 **Done when** Phase 1's exit test in the product plan holds: a full game against medium AI plays
@@ -181,8 +192,8 @@ smoothly on a phone.
 ### M6 — Three- and four-player
 
 - [ ] Table layouts for three and four seats; partners share a peg in four-player.
-- [ ] AI discards for one-card throws.
-- [ ] Simulation runs for both player counts.
+- [x] AI discards for one-card throws.
+- [x] Simulation runs for both player counts.
 
 ### M7 — Augment system
 

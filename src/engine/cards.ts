@@ -18,7 +18,11 @@ const RANK_NAMES = [
   '', 'ace', 'two', 'three', 'four', 'five', 'six', 'seven',
   'eight', 'nine', 'ten', 'jack', 'queen', 'king',
 ];
-export const SUIT_SYMBOLS: Record<Suit, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
+// U+FE0E asks for the text glyph. Without it some phones draw hearts and
+// spades as colour emoji.
+export const SUIT_SYMBOLS: Record<Suit, string> = {
+  S: '♠\uFE0E', H: '♥\uFE0E', D: '♦\uFE0E', C: '♣\uFE0E',
+};
 export const SUIT_NAMES: Record<Suit, string> = {
   S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs',
 };

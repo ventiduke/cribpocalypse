@@ -1,0 +1,91 @@
+// The cribbage board: three streets of 40 holes, one track per team, and a
+// finish hole. Each team has two pegs that leapfrog.
+
+const HOLE = 10;
+const GROUP_GAP = 5;
+const TRACK_GAP = 10;
+const STREET_GAP = 33;
+const LEFT = 34;
+const TOP = 14;
+
+const along = (i: number) => i * HOLE + Math.floor(i / 5) * GROUP_GAP;
+const STREET_LENGTH = along(39);
+const WIDTH = LEFT + STREET_LENGTH + 30;
+
+interface Point { x: number; y: number }
+
+function holeAt(team: number, teams: number, score: number, height: number): Point {
+  if (score >= 121) return { x: LEFT + STREET_LENGTH + 16, y: height - TOP - ((teams - 1) * TRACK_GAP) / 2 };
+  if (score <= 0) return { x: LEFT - 12 + score * 10, y: TOP + team * TRACK_GAP };
+  const street = Math.floor((score - 1) / 40);
+  const i = (score - 1) % 40;
+  const forward = street % 2 === 0;
+  // The track order flips on the middle street so each lane runs unbroken round the bends.
+  const lane = forward ? team : teams - 1 - team;
+  return {
+    x: forward ? LEFT + along(i) : LEFT + STREET_LENGTH - along(i),
+    y: TOP + street * STREET_GAP + lane * TRACK_GAP,
+  };
+}
+
+interface Props {
+  scores: number[];
+  backPegs: number[];
+  colors: string[];
+}
+
+export function Board({ scores, backPegs, colors }: Props) {
+  const teams = scores.length;
+  const height = TOP * 2 + STREET_GAP * 2 + TRACK_GAP * (teams - 1);
+  const holes: Point[] = [];
+  for (let team = 0; team < teams; team++) {
+    for (let score = -1; score <= 120; score++) holes.push(holeAt(team, teams, score, height));
+  }
+  const finish = holeAt(0, teams, 121, height);
+  const skunk = holeAt(0, teams, 91, height);
+  const doubleSkunk = holeAt(teams - 1, teams, 61, height);
+
+  return (
+    <svg className="board" viewBox={`0 0 ${WIDTH} ${height}`} role="img"
+      aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
+      <defs>
+        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#6b4423" />
+          <stop offset="0.5" stopColor="#54331a" />
+          <stop offset="1" stopColor="#3d2411" />
+        </linearGradient>
+        <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f0d58a" />
+          <stop offset="1" stopColor="#a17c2c" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" fill="url(#wood)" stroke="url(#brass)" strokeWidth="1.6" />
+      {[0, 1, 2].map((street) => (
+        <rect key={street} x={LEFT - 5} y={TOP + street * STREET_GAP - 5}
+          width={STREET_LENGTH + 10} height={TRACK_GAP * (teams - 1) + 10} rx="5" className="board-street" />
+      ))}
+      {/* Skunk lines: 61 and 91. */}
+      <line x1={skunk.x - 5} x2={skunk.x - 5} y1={2 * STREET_GAP + TOP - 6} y2={2 * STREET_GAP + TOP + TRACK_GAP * (teams - 1) + 6} className="board-line" />
+      <line x1={doubleSkunk.x + 5} x2={doubleSkunk.x + 5} y1={STREET_GAP + TOP - 6} y2={STREET_GAP + TOP + TRACK_GAP * (teams - 1) + 6} className="board-line" />
+      {holes.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.5" className="board-hole" />)}
+      <circle cx={finish.x} cy={finish.y} r="3.8" className="board-hole finish" />
+      {scores.map((score, team) => {
+        const front = holeAt(team, teams, score, height);
+        // Before the first points both pegs sit in the two starting holes.
+        const back = holeAt(team, teams, score === backPegs[team] ? score - 1 : backPegs[team], height);
+        return (
+          <g key={team} fill={colors[team]}>
+            <g className="peg back" style={{ transform: `translate(${back.x}px, ${back.y}px)` }}>
+              <circle r="3.8" />
+            </g>
+            <g className="peg front" style={{ transform: `translate(${front.x}px, ${front.y}px)` }}>
+              <circle r="5.4" className="peg-glow" />
+              <circle r="4" />
+              <circle r="1.3" cx="-1.1" cy="-1.1" fill="#fff" opacity="0.7" />
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
