@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { Rooms, reportGame, rooms } from '../../cloud';
-import { TableAction, allowedFrom, encodeAction } from '../../online';
+import { TableAction, allowedFrom, encodeAction, tableClosed } from '../../online';
 import { gameReport } from '../report';
 import { SessionAction, matchOf } from '../session';
-import { Settings, markReported, randomSeed, wasReported } from '../storage';
+import { Settings, loadTables, markReported, randomSeed, saveTables, wasReported, withEnded } from '../storage';
 import { Table, nextMove, openTable, reduceTable } from '../table';
 import { GameScreen, TableLink } from './GameScreen';
 
@@ -27,6 +27,10 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   /** A move number the table refused: someone else got there first, and their move is on its way. */
   const [refused, setRefused] = useState(-1);
   const [slow, setSlow] = useState(false);
+  /** This player has asked to end play at the table. */
+  const [ending, setEnding] = useState(false);
+  /** A table runs out of time a day after it is opened. */
+  const [closed, setClosed] = useState(() => tableClosed(table.openedAt, Date.now()));
 
   useEffect(() => {
     let stop = () => {};
@@ -51,13 +55,36 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
     (window as unknown as { __crib?: unknown }).__crib = state.session;
   }, [state.session]);
 
-  const { session, shown } = state;
+  const { session, shown, ended } = state;
   const upToDate = state.live && shown === state.moves.length;
+  const finished = ended !== null || closed;
+
+  // Ending is written straight after the last move known, whatever this screen has got to.
+  const known = state.moves.length;
+  useEffect(() => {
+    if (!service || !ending || finished || !state.live) return;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const write = () => {
+      service.move(table.code, { n: known, seat: table.me, action: encodeAction({ type: 'end' }) })
+        // If it did not take, another move got in first: this runs again when that move is read.
+        .catch(() => { again = setTimeout(write, 3000); });
+    };
+    write();
+    return () => clearTimeout(again);
+  }, [service, ending, finished, known, state.live, table]);
+
+  // An ended table is not offered again in the lobby.
+  useEffect(() => {
+    if (finished) saveTables(withEnded(loadTables(), table.code));
+  }, [finished, table.code]);
+  useEffect(() => {
+    if (slow && tableClosed(table.openedAt, Date.now())) setClosed(true);
+  }, [slow, table.openedAt]);
 
   // Write the waiting move as the next in the table's list. If the table has
   // moved on since the player chose it, check that it still makes sense first.
   useEffect(() => {
-    if (!service || !outgoing || writing || !upToDate || written >= shown || refused === shown) return;
+    if (!service || !outgoing || writing || finished || !upToDate || written >= shown || refused === shown) return;
     if (!allowedFrom(matchOf(session), table.me, outgoing)) {
       setOutgoing(null);
       return;
@@ -83,18 +110,28 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
       clearTimeout(dragging);
       setWriting(false);
     });
-  }, [service, outgoing, writing, upToDate, written, refused, shown, session, table]);
+  }, [service, outgoing, writing, finished, upToDate, written, refused, shown, session, table]);
 
   const send = useCallback((action: TableAction) => setOutgoing((waiting) => waiting ?? action), []);
   const advance = useCallback(() => dispatch({ type: 'advance', now: Date.now() }), []);
   const local = useCallback((action: SessionAction) => dispatch({ type: 'local', action }), []);
   const rematch = useCallback(() => send({ type: 'newGame', seed: randomSeed() }), [send]);
+  const end = useCallback(() => setEnding(true), []);
+  // Walking away from a finished game closes the table, so the other player is not left waiting for a rematch.
+  const leave = () => {
+    if (session.game.phase === 'gameOver' && !finished && service && upToDate) {
+      void service.move(table.code, { n: known, seat: table.me, action: encodeAction({ type: 'end' }) }).catch(() => undefined);
+      saveTables(withEnded(loadTables(), table.code));
+    }
+    onHome();
+  };
 
   const waiting = nextMove(state);
   const busy = outgoing !== null || writing || written >= shown;
   const net = useMemo((): TableLink => ({
-    code: table.code, opponent: table.opponent, next: waiting, advance, send, busy, slow, asked: outgoing?.type ?? null,
-  }), [table, waiting, advance, send, busy, slow, outgoing]);
+    code: table.code, opponent: table.opponent, next: waiting, advance, send, busy, slow: slow && !finished,
+    asked: outgoing?.type ?? null, end, ending, ended, closed,
+  }), [table, waiting, advance, send, busy, slow, finished, outgoing, end, ending, ended, closed]);
 
   // The player who opened the table reports each finished game, once.
   const over = session.game.phase === 'gameOver';
@@ -125,6 +162,6 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   }
   return (
     <GameScreen net={net} session={session} settings={settings} dispatch={local}
-      onSettings={onSettings} onNewGame={rematch} onHome={onHome} />
+      onSettings={onSettings} onNewGame={rematch} onHome={leave} />
   );
 }

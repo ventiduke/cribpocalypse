@@ -19,7 +19,7 @@ import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import {
   AugmentDock, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
-  StarterCut, distinctAugments, windowsShort,
+  StarterCut, TableOver, distinctAugments, windowsShort,
 } from './panels';
 
 /** Lets a mouse wheel move a row that scrolls sideways. */
@@ -45,6 +45,14 @@ export interface TableLink {
   asked: TableAction['type'] | null;
   /** True when a move is taking long to send. */
   slow: boolean;
+  /** Ends play at the table for both players. */
+  end: () => void;
+  /** True once this player has asked for that. */
+  ending: boolean;
+  /** The seat that ended play, or null while the table is open. */
+  ended: number | null;
+  /** True when the table has run out of time. */
+  closed: boolean;
 }
 
 /** How long a move from the other phone waits after the last change on screen, so nothing flashes past. */
@@ -73,6 +81,11 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   const [openAugment, setOpenAugment] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const match = useMemo(() => matchOf(session), [session.game, session.aug]);
+  /** Play at a shared table has stopped: someone ended it, or it ran out of time. */
+  const stopped = net ? net.ended !== null || net.closed : false;
+  const otherName = net?.opponent || 'Your opponent';
+  /** Stopped with the game unfinished. A finished game keeps its result on screen instead. */
+  const cutShort = stopped && !(game.phase === 'gameOver' && !counting);
 
   useFlip(root, game.round, 380 * Math.min(1, speed + 0.25));
 
@@ -308,6 +321,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   }
 
   if (net?.slow) prompt = 'Trouble reaching the table. Still trying…';
+  if (net?.ending && !stopped) prompt = 'Ending the game…';
 
   // ---- The augment dock: the moment the game waits on your augment decision.
   const DOCK = {
@@ -365,7 +379,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
       augment={session.announcement.augment} detail={session.announcement.detail} />
   );
 
-  const overlayOpen = phase === 'cutForDeal' || (phase === 'deal' && game.round === 0);
+  const overlayOpen = !cutShort && (phase === 'cutForDeal' || (phase === 'deal' && game.round === 0));
 
   return (
     <div className={`game phase-${phase} ${cribOpen ? 'crib-open' : ''}`} ref={root}>
@@ -515,20 +529,21 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           onPick={(index) => (net ? net.send(cutForDealAction(session, index)[0]) : dispatch({ type: 'cutForDeal', index }))}
           onDeal={() => engine({ type: 'deal' })} />
       )}
-      {cutting && !showMenu && !showFeedback && !showLog && (
+      {cutting && !cutShort && !showMenu && !showFeedback && !showLog && (
         <StarterCut key={game.round} count={game.deck.length} onPick={(index) => engine({ type: 'cut', index })} />
       )}
-      {counting && (
+      {counting && !cutShort && (
         <CountPanel me={me} key={`${game.round}-${game.countIndex}`} event={counting.event} stepMs={750 * speed}
           recut={counting.event.what === 'crib' && game.cribStarter !== null}
           onRevealed={onRevealed} onContinue={() => dispatch({ type: 'ackCount' })} />
       )}
-      {phase === 'roundEnd' && !counting && (
+      {phase === 'roundEnd' && !counting && !cutShort && (
         <RoundSummary me={me} game={game} round={session.roundStats}
           onNext={() => (waiting?.action?.type === 'nextRound' ? advance?.() : engine({ type: 'nextRound' }))} />
       )}
       {phase === 'gameOver' && !counting && !showFeedback && (
         <GameOver me={me} game={game} stats={session.stats} augments={augmentsOn} onHome={onHome}
+          left={!stopped ? undefined : net?.closed ? 'This table has closed.' : `${net?.ended === me ? 'You' : otherName} left the table.`}
           again={!net ? 'Play again' : waiting?.action?.type === 'newGame' ? 'Join the rematch' : net.busy ? 'Asking…' : 'Rematch'}
           onAgain={() => (waiting?.action?.type === 'newGame' ? advance?.() : onNewGame())}
           onFeedback={() => setShowFeedback(true)} />
@@ -540,8 +555,14 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
       {showLog && <LogDrawer log={session.log} onClose={() => setShowLog(false)} />}
       {showMenu && (
         <Menu settings={settings} onChange={onSettings} onClose={() => setShowMenu(false)} table={net?.code}
+          onEnd={net && !stopped ? () => { setShowMenu(false); net.end(); } : undefined}
           onNew={() => { setShowMenu(false); onNewGame(); }} onHome={onHome}
           onFeedback={() => { setShowMenu(false); setShowFeedback(true); }} />
+      )}
+      {cutShort && net && !showMenu && !showFeedback && !showLog && (
+        <TableOver code={net.code} scores={[game.scores[me], game.scores[them]]} round={game.round} onHome={onHome}
+          why={net.closed && net.ended === null ? 'Tables close a day after they are opened.'
+            : net.ended === me ? 'You ended the game.' : `${otherName} ended the game.`} />
       )}
       {showFeedback && (
         <FeedbackSheet where="game" session={session} settings={settings} onClose={() => setShowFeedback(false)} />

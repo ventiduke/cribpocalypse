@@ -14,7 +14,15 @@ import { cutterOf } from '../engine/game';
 export type TableAction =
   | MatchAction
   /** Starts the next game at the same table. Only once a game is over. */
-  | { type: 'newGame'; seed: number };
+  | { type: 'newGame'; seed: number }
+  /** Ends play at this table for both players, whatever the state of the game. Nothing after it counts. */
+  | { type: 'end' };
+
+/** How long a table stays open after it is opened. The database rules use the same figure. */
+export const TABLE_LIFE_MS = 24 * 60 * 60 * 1000;
+
+/** True if a table opened at `openedAt` has run out of time. An unknown opening time counts as just now. */
+export const tableClosed = (openedAt: number, now: number) => openedAt > 0 && now - openedAt >= TABLE_LIFE_MS;
 
 /** Letters for table codes: no vowels, so a code never spells a word, and nothing that reads like a digit. */
 export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -61,7 +69,7 @@ export function decodeAction(text: string): TableAction | null {
     return null;
   }
   switch (raw.type) {
-    case 'deal': case 'nextSequence': case 'count': case 'nextRound':
+    case 'deal': case 'nextSequence': case 'count': case 'nextRound': case 'end':
       return { type: raw.type };
     case 'cutForDeal': {
       const picks = raw.picks;
@@ -94,6 +102,7 @@ export function decodeAction(text: string): TableAction | null {
  * from either device, and whichever writes first is the one that counts.
  */
 export function allowedFrom(match: Match, from: number, action: TableAction): boolean {
+  if (action.type === 'end') return true;
   if (action.type === 'newGame') return match.game.phase === 'gameOver';
   if ('player' in action && action.player !== from) return false;
   // The starter is cut by the non-dealer, at the card they picked.

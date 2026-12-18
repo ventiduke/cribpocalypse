@@ -1,4 +1,5 @@
 import { AiLevel } from '../ai';
+import { tableClosed } from '../online';
 import { Session } from './session';
 
 export type Speed = 'slow' | 'normal' | 'fast';
@@ -118,21 +119,51 @@ export function saveName(name: string): void {
   }
 }
 
-/** The code of the table this device last sat at, so it can go back after a reload. */
-const TABLE_KEY = 'cribpocalypse:table';
+/** A table this device has sat at. */
+export interface KnownTable {
+  code: string;
+  /** When the table was opened, as far as this device knows. */
+  at: number;
+  /** True once someone has ended play there. */
+  ended: boolean;
+}
 
-export function loadTableCode(): string {
+/** Remembers a table, newest first. Twenty is plenty: older ones have long since closed. */
+export function withTable(known: KnownTable[], code: string, at: number): KnownTable[] {
+  return [{ code, at, ended: false }, ...known.filter((t) => t.code !== code)].slice(0, 20);
+}
+
+export function withEnded(known: KnownTable[], code: string): KnownTable[] {
+  return known.map((t) => (t.code === code ? { ...t, ended: true } : t));
+}
+
+/** The table to offer a way back to: the latest one that is still open. */
+export function openTableOf(known: KnownTable[], now: number): string {
+  return known.find((t) => !t.ended && !tableClosed(t.at, now))?.code ?? '';
+}
+
+/** Tables that have run out of time, whose records can be cleared away. An hour's grace covers a clock that is a little off. */
+export function closedTables(known: KnownTable[], now: number): string[] {
+  return known.filter((t) => tableClosed(t.at + 60 * 60 * 1000, now)).map((t) => t.code);
+}
+
+const TABLES_KEY = 'cribpocalypse:tables';
+
+export function loadTables(): KnownTable[] {
   try {
-    return localStorage.getItem(TABLE_KEY) ?? '';
+    const saved: unknown = JSON.parse(localStorage.getItem(TABLES_KEY) ?? '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((t): t is KnownTable => typeof t?.code === 'string' && typeof t?.at === 'number')
+      .map((t) => ({ code: t.code, at: t.at, ended: t.ended === true }));
   } catch {
-    return '';
+    return [];
   }
 }
 
-export function saveTableCode(code: string): void {
+export function saveTables(known: KnownTable[]): void {
   try {
-    if (code) localStorage.setItem(TABLE_KEY, code);
-    else localStorage.removeItem(TABLE_KEY);
+    localStorage.setItem(TABLES_KEY, JSON.stringify(known));
   } catch {
     // Without it the player types the code again.
   }

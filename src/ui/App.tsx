@@ -10,7 +10,7 @@ import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
 import { cleanCode, isCode } from '../online';
 import { SessionAction, newSession, reduceSession } from './session';
 import {
-  AppState, Settings, loadApp, loadBest, markReported, randomSeed, saveApp, saveBest, saveTableCode, wasReported,
+  AppState, Settings, loadApp, loadBest, markReported, randomSeed, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
 } from './storage';
 import { Table } from './table';
 
@@ -83,7 +83,7 @@ export function App() {
   }, []);
   const goHome = useCallback(() => setScreen('home'), []);
   const sit = useCallback((seated: Table) => {
-    saveTableCode(seated.code);
+    saveTables(withTable(loadTables(), seated.code, seated.openedAt || Date.now()));
     // The link has done its work: a reload should come back to the title screen.
     if (location.search.includes('join=')) history.replaceState(null, '', location.pathname);
     setTable(seated);

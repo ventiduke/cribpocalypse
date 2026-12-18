@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CloudError, RoomInfo, Rooms, rooms } from '../../cloud';
-import { CODE_LENGTH, NAME_LIMIT, cleanCode, cleanName, isCode, tableCode } from '../../online';
+import {
+  CODE_LENGTH, NAME_LIMIT, TABLE_LIFE_MS, cleanCode, cleanName, isCode, tableClosed, tableCode,
+} from '../../online';
 import { BUILD } from '../build';
-import { Settings, loadName, loadTableCode, randomSeed, saveName } from '../storage';
+import {
+  Settings, closedTables, loadName, loadTables, openTableOf, randomSeed, saveName, saveTables, withEnded,
+} from '../storage';
 import { Table } from '../table';
 import { FullscreenButton } from './Fullscreen';
 
@@ -34,10 +38,29 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
   /** The table this device opened and is waiting at. */
   const [hosting, setHosting] = useState<RoomInfo | null>(null);
   const [copied, setCopied] = useState(false);
-  const last = loadTableCode();
+  const last = openTableOf(loadTables(), Date.now());
   const alive = useRef(true);
   useEffect(() => () => {
     alive.current = false;
+  }, []);
+
+  // Tables this device sat at that have since closed are cleared out of the database, quietly.
+  useEffect(() => {
+    const old = closedTables(loadTables(), Date.now());
+    if (old.length === 0) return;
+    void (async () => {
+      try {
+        const service = await rooms();
+        for (const code of old) {
+          const result = await service.remove(code);
+          // One the database will not let go is tried again next time, for a few days, then forgotten.
+          const stale = loadTables().some((t) => t.code === code && tableClosed(t.at, Date.now() - 3 * TABLE_LIFE_MS));
+          if (result === 'gone' || stale) saveTables(loadTables().filter((t) => t.code !== code));
+        }
+      } catch {
+        // Tidying up can wait for the next visit.
+      }
+    })();
   }, []);
 
   const run = useCallback(async (label: string, work: (service: Rooms) => Promise<void>) => {
@@ -59,7 +82,10 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
       const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: BUILD };
       if (await service.create(fresh, room) === 'ok') {
         if (alive.current) {
-          setHosting({ code: fresh, host: service.uid, guest: '', hostName: room.hostName, guestName: '', seed: room.seed, augments: room.augments });
+          setHosting({
+            code: fresh, host: service.uid, guest: '', hostName: room.hostName, guestName: '', seed: room.seed,
+            augments: room.augments, createdAt: Date.now(),
+          });
         }
         return;
       }
@@ -75,9 +101,17 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
       setError(`No table has the code ${wanted}.`);
       return;
     }
+    if (tableClosed(room.createdAt, Date.now())) {
+      saveTables(withEnded(loadTables(), wanted));
+      setError(`Table ${wanted} has closed. Open a new one.`);
+      return;
+    }
+    const seat = (me: number, opponent: string) => onSeated({
+      code: wanted, me, seed: room.seed, augments: room.augments, opponent, openedAt: room.createdAt,
+    });
     if (room.host === service.uid) {
       // This device opened it: back to the same seat.
-      if (room.guest) onSeated({ code: wanted, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName });
+      if (room.guest) seat(0, room.guestName);
       else setHosting(room);
       return;
     }
@@ -87,7 +121,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
         return;
       }
     }
-    if (alive.current) onSeated({ code: wanted, me: 1, seed: room.seed, augments: room.augments, opponent: room.hostName });
+    if (alive.current) seat(1, room.hostName);
   });
 
   // While waiting at a table this device opened, watch for the other player sitting down.
@@ -101,7 +135,12 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
       stop = service.watchRoom(
         waitingAt,
         (room) => {
-          if (room?.guest) onSeated({ code: waitingAt, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName });
+          if (room?.guest) {
+            onSeated({
+              code: waitingAt, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName,
+              openedAt: room.createdAt,
+            });
+          }
         },
         (e) => setError(explain(e)),
       );
@@ -136,7 +175,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
               <button type="button" className="btn primary" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button>
               <button type="button" className="btn" onClick={() => setHosting(null)}>Back</button>
             </div>
-            <p className="muted small">Augments are {hosting.augments ? 'on' : 'off'} at this table.</p>
+            <p className="muted small">Augments are {hosting.augments ? 'on' : 'off'} at this table. It stays open for a day.</p>
           </>
         ) : (
           <>

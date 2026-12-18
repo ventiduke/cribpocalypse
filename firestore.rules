@@ -78,8 +78,17 @@ service cloud.firestore {
     // device that opens it is the host; one other device may take the empty
     // seat, and after that the table never changes. Anyone signed in may look
     // a table up by its code, which is how a friend finds it.
+    // A table lasts a day from when it is opened (TABLE_LIFE_MS in
+    // src/online/protocol.ts). After that nobody can sit down or move, and
+    // either of its players may delete it, moves first.
     // Keep in step with src/cloud/rooms.ts.
     match /rooms/{room} {
+      function closed(data) {
+        return request.time > data.createdAt + duration.value(1, 'd');
+      }
+      function player(data) {
+        return data.host == request.auth.uid || data.guest == request.auth.uid;
+      }
       allow get: if request.auth != null;
       allow create: if request.auth != null
         && room.matches('^[BCDFGHJKLMNPQRSTVWXZ]{4}$')
@@ -100,10 +109,12 @@ service cloud.firestore {
       // Sitting down: only into an empty seat, only as yourself, changing nothing else.
       allow update: if request.auth != null
         && resource.data.guest == ''
+        && !closed(resource.data)
         && resource.data.host != request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName'])
         && request.resource.data.guest == request.auth.uid
         && text(request.resource.data.guestName, 0, 20);
+      allow delete: if request.auth != null && player(resource.data) && closed(resource.data);
 
       // The moves of the games played at a table, numbered from 0. Only the
       // two players may read or add them. A move can only be added as the
@@ -114,13 +125,14 @@ service cloud.firestore {
         function table() {
           return get(/databases/$(database)/documents/rooms/$(room)).data;
         }
-        allow read: if request.auth != null
-          && (table().host == request.auth.uid || table().guest == request.auth.uid);
+        allow read: if request.auth != null && player(table());
+        allow delete: if request.auth != null && player(table()) && closed(table());
         allow create: if request.auth != null
           && request.resource.data.keys().hasOnly(['n', 'seat', 'uid', 'action', 'createdAt'])
           && request.resource.data.keys().hasAll(['n', 'seat', 'uid', 'action', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && table().guest != ''
+          && !closed(table())
           && ((request.resource.data.seat == 0 && table().host == request.auth.uid)
             || (request.resource.data.seat == 1 && table().guest == request.auth.uid))
           && request.resource.data.n is int

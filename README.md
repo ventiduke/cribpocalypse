@@ -53,7 +53,9 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
 - **Two phones.** "Play a friend" opens a table (a document in `rooms`) with a four-letter code.
   Both phones replay the same numbered list of moves from the same seed; the rules in
   `firestore.rules` make that list append-only and readable only by the table's two players.
-  The moves themselves are checked by the game (`src/online/`, `src/ui/table.ts`). Automated
+  The moves themselves are checked by the game (`src/online/`, `src/ui/table.ts`). A table closes a
+  day after it is opened; its players' phones then delete it when they next open the lobby, so
+  abandoned games do not pile up in the database. Automated
   browser tests stand in for the service by setting `window.__cribRooms`.
 - **No connection.** Notes and game records are saved on the device and sent the next time the
   game opens online.

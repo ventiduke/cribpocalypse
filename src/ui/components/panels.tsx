@@ -212,7 +212,9 @@ export function RoundSummary({ me, game, round, onNext }: {
 
 // ------------------------------------------------------------ game over
 
-export function GameOver({ me, game, stats, augments, again = 'Play again', onAgain, onHome, onFeedback }: {
+export function GameOver({ me, game, stats, augments, again = 'Play again', left, onAgain, onHome, onFeedback }: {
+  /** At a shared table that has closed: why. There is nobody to play again with. */
+  left?: string;
   me: number; again?: string; game: GameState; stats: PlayerStats[]; augments: boolean;
   onAgain: () => void; onHome: () => void; onFeedback: () => void;
 }) {
@@ -242,6 +244,7 @@ export function GameOver({ me, game, stats, augments, again = 'Play again', onAg
         )}
         {skunk > 0 && <p className="skunk">{skunk === 2 ? 'Double skunk' : 'Skunk'}: {won ? 'they' : 'you'} finished under {skunk === 2 ? 61 : 91}.</p>}
       </div>
+      {left !== undefined && <p className="muted small left-note" role="status">{left}</p>}
       <table>
         <thead><tr><th /><th>You</th><th>Opponent</th></tr></thead>
         <tbody>
@@ -253,7 +256,7 @@ export function GameOver({ me, game, stats, augments, again = 'Play again', onAg
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
-        <button type="button" className="btn primary" onClick={onAgain}>{again}</button>
+        {left === undefined && <button type="button" className="btn primary" onClick={onAgain}>{again}</button>}
       </div>
     </Sheet>
   );
@@ -317,20 +320,45 @@ export function SettingsFields({ settings, onChange, newGame, online }: {
   );
 }
 
-export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table }: {
+/** Play at a shared table stopped before the game was finished. */
+export function TableOver({ code, why, scores, round, onHome }: {
+  code: string; why: string; scores: [number, number]; round: number; onHome: () => void;
+}) {
+  return (
+    <Sheet label="Game ended" className="table-over">
+      <p className="eyebrow">Table {code}</p>
+      <h2>Game ended</h2>
+      <p role="status">{why}</p>
+      {round > 0 && <p className="final">{scores[0]} – {scores[1]}</p>}
+      {round > 0 && <p className="muted small">You – opponent, after {round} {round === 1 ? 'round' : 'rounds'}. The game is not counted.</p>}
+      <button type="button" className="btn primary" onClick={onHome}>Title screen</button>
+    </Sheet>
+  );
+}
+
+export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table, onEnd }: {
+  /** Ends the game for both players. Only at a shared table that is still open. */
+  onEnd?: () => void;
   /** The code of the table, when playing another person. */
   table?: string;
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
   onClose: () => void; onNew: () => void; onHome: () => void; onFeedback: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const [ending, setEnding] = useState(false);
   return (
     <Sheet label="Menu" className="menu" onClose={onClose}>
       <h2>{table ? `Table ${table}` : 'Menu'}</h2>
       <SettingsFields settings={settings} onChange={onChange} online={table !== undefined} />
+      {table !== undefined && onEnd && (
+        <p className="muted small">Title screen keeps your seat: come back with Play a friend. End game stops it for both of you.</p>
+      )}
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
+        {onEnd && (ending
+          ? <button type="button" className="btn danger" onClick={onEnd}>End it for both of you?</button>
+          : <button type="button" className="btn" onClick={() => setEnding(true)}>End game</button>)}
         {table !== undefined ? null : confirm
           ? <button type="button" className="btn danger" onClick={onNew}>Abandon this game?</button>
           : <button type="button" className="btn" onClick={() => setConfirm(true)}>New game</button>}

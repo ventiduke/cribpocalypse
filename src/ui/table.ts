@@ -16,6 +16,8 @@ export interface Table {
   augments: boolean;
   /** What the other player calls themselves, if anything. */
   opponent: string;
+  /** When the table was opened, in milliseconds, or 0 if not known. Tables close a day after. */
+  openedAt: number;
 }
 
 export interface TableMove {
@@ -36,6 +38,8 @@ export interface TableState {
   shown: number;
   /** False until the moves have been read once. Whatever was played before then is not replayed step by step. */
   live: boolean;
+  /** The seat that ended play at this table, or null while it is open. Known as soon as it is read, not when shown. */
+  ended: number | null;
 }
 
 export type TableEvent =
@@ -51,7 +55,7 @@ function tableSession(table: Table, seed: number, game: number): Session {
 }
 
 export function openTable(table: Table): TableState {
-  return { table, session: tableSession(table, table.seed, 0), game: 0, moves: [], shown: 0, live: false };
+  return { table, session: tableSession(table, table.seed, 0), game: 0, moves: [], shown: 0, live: false, ended: null };
 }
 
 /** The next move waiting to be shown, or null when this screen is up to date. */
@@ -64,7 +68,7 @@ function show(state: TableState, now: number): TableState {
   let { session, game } = state;
   const action = move.action;
   // A move its seat may not make is skipped: both devices judge it the same way.
-  if (action && allowedFrom(matchOf(session), move.seat, action)) {
+  if (action && action.type !== 'end' && allowedFrom(matchOf(session), move.seat, action)) {
     if (action.type === 'newGame') {
       game += 1;
       session = tableSession(state.table, action.seed, game);
@@ -81,12 +85,17 @@ export function reduceTable(state: TableState, event: TableEvent): TableState {
     case 'moves': {
       // Moves are numbered from 0 with no gaps; take the ones that carry on from what is known.
       const moves = [...state.moves];
+      let ended = state.ended;
       for (const move of [...event.moves].sort((a, b) => a.n - b.n)) {
-        if (move.n === moves.length) moves.push({ seat: move.seat, action: decodeAction(move.action), at: move.at });
+        // Once a table is ended, nothing written after that counts.
+        if (ended !== null || move.n !== moves.length) continue;
+        const action = decodeAction(move.action);
+        moves.push({ seat: move.seat, action, at: move.at });
+        if (action?.type === 'end') ended = move.seat;
       }
-      if (state.live) return moves.length === state.moves.length ? state : { ...state, moves };
+      if (state.live) return moves.length === state.moves.length ? state : { ...state, moves, ended };
       // First read: go straight to where the game stands.
-      let next: TableState = { ...state, moves };
+      let next: TableState = { ...state, moves, ended };
       while (next.shown < moves.length) {
         next = show(next, event.now);
         if (next.session.counting) next = { ...next, session: reduceSession(next.session, { type: 'ackCount' }) };

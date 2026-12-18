@@ -614,6 +614,9 @@ button.card:disabled { opacity: 1; }
 .join-row .btn { min-height: 44px; padding: 0 20px; }
 .code-input { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; }
 .lobby-state { min-height: 1.4em; }
+.table-over { text-align: center; justify-items: center; }
+.table-over .final { font-family: Georgia, serif; font-size: 1.6rem; }
+.left-note { text-align: center; color: var(--brass); }
 .lobby-error { color: #ff9c85; }
 .link:disabled { opacity: 0.5; cursor: default; }
 

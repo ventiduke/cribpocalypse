@@ -456,7 +456,17 @@ and talks to one Firebase project from the browser, on the free plan, so there i
       - A rematch is a move like any other, so games at one table follow each other in the
         same list. The player who opened the table reports each finished game to telemetry
         with the level `online`; the stats page keeps those out of the numbers about the AI.
-      - Not built: seeing that the other player has left, a time limit on a turn, more than
+      - Ending. "End game" in the table's menu (with a second tap to confirm) writes an `end`
+        move: both phones show "Game ended" at once, and nothing written after it counts.
+        Leaving the result screen for the title screen does the same, so the other player
+        is told instead of waiting for a rematch. "Title screen" during a game only steps
+        away: the seat is kept and the lobby offers the way back.
+      - Closing. A table lasts a day from when it is opened. After that the rules refuse new
+        moves and new players, the lobby says it has closed, and either player's phone
+        deletes it and its moves the next time that phone opens the lobby. The phone keeps
+        a short list of the tables it has sat at for this. An ended game is not reported
+        to telemetry.
+      - Not built: seeing that the other player has stepped away, a time limit on a turn, more than
         two players, and any protection against a player reading the cards (both phones hold
         the whole deal, so this is for friends).
 - [ ] **Leaderboards and stats.** Personal stats can stay on the device; a shared board needs a
@@ -466,7 +476,7 @@ The rules in `firestore.rules` are the only gate, because the browser writes to 
 directly: a signed-in device may create a note or a game record whose every field is the right
 type and length, may read game records (at most 500 at a time), may open a table or take its
 empty seat, and, as one of a table's two players, may read its moves and add the next one under
-their own seat. Nothing else. Notes cannot be read from the game. Rules are published by pasting the file into the Firebase console. On the free
+their own seat, for a day after the table is opened; after that they may delete it. Nothing else. Notes cannot be read from the game. Rules are published by pasting the file into the Firebase console. On the free
 plan a score reported by a browser cannot be verified, so a leaderboard is for friends, not for
 the public.
 

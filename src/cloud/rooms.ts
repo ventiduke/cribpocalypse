@@ -18,6 +18,8 @@ export interface RoomInfo {
   guestName: string;
   seed: number;
   augments: boolean;
+  /** When the server stored it, in milliseconds, or 0 if not known yet. */
+  createdAt: number;
 }
 
 export interface RoomMove {
@@ -45,15 +47,26 @@ export interface Rooms {
   watchMoves(code: string, on: (moves: RoomMove[]) => void, fail: (error: CloudError) => void): () => void;
   /** Adds move `n`. `taken` if the list has moved on, or has not got that far. */
   move(code: string, move: { n: number; seat: number; action: string }): Promise<'ok' | 'taken'>;
+  /**
+   * Deletes a closed table and its moves. Only its players may, and only once
+   * it has run out of time. `gone` if it is deleted or was not there; `kept` if
+   * the database would not allow it.
+   */
+  remove(code: string): Promise<'gone' | 'kept'>;
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const millis = (v: unknown) => {
+  const at = v as { toMillis?: () => number } | null | undefined;
+  return at?.toMillis ? at.toMillis() : 0;
+};
 
 function roomInfo(code: string, data: Record<string, unknown>): RoomInfo {
   return {
     code, host: text(data.host), guest: text(data.guest), hostName: text(data.hostName),
     guestName: text(data.guestName), seed: num(data.seed), augments: data.augments === true,
+    createdAt: millis(data.createdAt),
   };
 }
 
@@ -125,8 +138,7 @@ async function connect(): Promise<Rooms> {
           .filter((doc) => !doc.metadata.hasPendingWrites)
           .map((doc) => {
             const data = doc.data() as Record<string, unknown>;
-            const at = data.createdAt as { toMillis?: () => number } | null | undefined;
-            return { n: num(data.n), seat: num(data.seat), action: text(data.action), at: at?.toMillis ? at.toMillis() : 0 };
+            return { n: num(data.n), seat: num(data.seat), action: text(data.action), at: millis(data.createdAt) };
           })),
         (error) => fail(classify(error)),
       );
@@ -140,6 +152,23 @@ async function connect(): Promise<Rooms> {
       } catch (error) {
         // The rules refuse a number that is already used, or that skips ahead.
         if (denied(error)) return 'taken';
+        throw classify(error);
+      }
+    },
+    async remove(code) {
+      try {
+        if (!(await store.getDoc(room(code))).exists()) return 'gone';
+        // The moves go first: the rules look at the table to decide who may delete them.
+        const moves = await store.getDocs(store.collection(db, 'rooms', code, 'moves'));
+        for (let from = 0; from < moves.docs.length; from += 400) {
+          const batch = store.writeBatch(db);
+          for (const doc of moves.docs.slice(from, from + 400)) batch.delete(doc.ref);
+          await batch.commit();
+        }
+        await store.deleteDoc(room(code));
+        return 'gone';
+      } catch (error) {
+        if (denied(error)) return 'kept';
         throw classify(error);
       }
     },

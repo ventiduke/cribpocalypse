@@ -5,9 +5,10 @@ import type { RoomMove } from '../src/cloud';
 import { cutterOf } from '../src/engine/game';
 import { RngState, seedRng } from '../src/engine/rng';
 import {
-  CODE_LENGTH, CODE_LETTERS, TableAction, allowedFrom, cleanCode, cleanName, decodeAction, encodeAction, isCode,
-  tableCode,
+  CODE_LENGTH, CODE_LETTERS, TABLE_LIFE_MS, TableAction, allowedFrom, cleanCode, cleanName, decodeAction, encodeAction,
+  isCode, tableClosed, tableCode,
 } from '../src/online';
+import { closedTables, openTableOf, withEnded, withTable } from '../src/ui/storage';
 import { cutForDealAction, matchOf } from '../src/ui/session';
 import { Table, TableState, nextMove, openTable, reduceTable } from '../src/ui/table';
 
@@ -48,6 +49,7 @@ describe('moves as text', () => {
     { type: 'pass', player: 0 },
     { type: 'give', player: 1, card: '5C' },
     { type: 'newGame', seed: 12345 },
+    { type: 'end' },
   ];
 
   test.each(actions)('$type survives the trip', (action) => {
@@ -84,7 +86,7 @@ class Log {
   }
 }
 
-const table = (me: number, seed: number, augments = true): Table => ({ code: 'KQRT', me, seed, augments, opponent: '' });
+const table = (me: number, seed: number, augments = true): Table => ({ code: 'KQRT', me, seed, augments, opponent: '', openedAt: 0 });
 
 /** Reads the log and shows everything in it, closing counts as a player would. */
 function catchUp(state: TableState, log: Log): TableState {
@@ -239,5 +241,79 @@ describe('two devices at a table', () => {
     expect(a.session.game.scores).toEqual([0, 0]);
     expect(b.session.game).toEqual(a.session.game);
     expect(b.session.me).toBe(1);
+  });
+
+  test('ending stops play for both, at once, and nothing after it counts', () => {
+    const seed = 12;
+    const log = new Log();
+    const [cut] = cutForDealAction(openTable(table(0, seed)).session, 4);
+    log.write(0, 0, encodeAction(cut));
+    log.write(1, 0, encodeAction({ type: 'deal' }));
+    let a = catchUp(openTable(table(0, seed)), log);
+    let b = catchUp(openTable(table(1, seed)), log);
+    expect(a.ended).toBeNull();
+    const cards = a.session.game.hands[0].slice(0, 2).map((c) => c.id);
+    log.write(2, 0, encodeAction({ type: 'discard', player: 0, cards }));
+    log.write(3, 1, encodeAction({ type: 'end' }));
+    log.write(4, 0, encodeAction({ type: 'discard', player: 0, cards }));
+    // Known as soon as it is read, even with a move still to show.
+    b = reduceTable(b, { type: 'moves', moves: log.moves, now: 1 });
+    expect(b.ended).toBe(1);
+    expect(b.shown).toBe(2);
+    expect(b.moves).toHaveLength(4);
+    a = catchUp(a, log);
+    b = catchUp(b, log);
+    expect(a.ended).toBe(1);
+    expect(a.shown).toBe(4);
+    expect(a.session.game.phase).toBe('discard');
+    expect(b.session.game).toEqual(a.session.game);
+    // A device coming back finds the table ended.
+    const back = reduceTable(openTable(table(0, seed)), { type: 'moves', moves: log.moves, now: 1 });
+    expect(back.ended).toBe(1);
+    expect(back.session.game).toEqual(a.session.game);
+    // Either seat may end, at any point.
+    expect(allowedFrom(matchOf(a.session), 0, { type: 'end' })).toBe(true);
+    expect(allowedFrom(matchOf(a.session), 1, { type: 'end' })).toBe(true);
+  });
+});
+
+describe('tables this device has sat at', () => {
+  const HOUR = 60 * 60 * 1000;
+  const now = 100 * 24 * HOUR;
+
+  test('a table closes a day after it opens', () => {
+    expect(tableClosed(now - TABLE_LIFE_MS + 1, now)).toBe(false);
+    expect(tableClosed(now - TABLE_LIFE_MS, now)).toBe(true);
+    expect(tableClosed(0, now)).toBe(false); // opening time not known yet
+  });
+
+  test('the way back is to the latest table still open', () => {
+    let known = withTable([], 'BBBB', now - 30 * HOUR);
+    known = withTable(known, 'CCCC', now - 3 * HOUR);
+    known = withTable(known, 'DDDD', now - HOUR);
+    expect(openTableOf(known, now)).toBe('DDDD');
+    known = withEnded(known, 'DDDD');
+    expect(openTableOf(known, now)).toBe('CCCC');
+    expect(openTableOf(withEnded(known, 'CCCC'), now)).toBe('');
+    expect(openTableOf(known, now + 22 * HOUR)).toBe('');
+    // Sitting down again moves a table to the front without repeating it.
+    expect(withTable(known, 'BBBB', now).map((t) => t.code)).toEqual(['BBBB', 'DDDD', 'CCCC']);
+  });
+
+  test('only tables past their day are cleared away', () => {
+    const known = [
+      { code: 'BBBB', at: now - 26 * HOUR, ended: false },
+      { code: 'CCCC', at: now - 24.5 * HOUR, ended: true }, // inside the hour of grace
+      { code: 'DDDD', at: now - HOUR, ended: true },
+    ];
+    expect(closedTables(known, now)).toEqual(['BBBB']);
+    expect(closedTables(known, now + HOUR)).toEqual(['BBBB', 'CCCC']);
+  });
+
+  test('the list does not grow without end', () => {
+    let known = [] as ReturnType<typeof withTable>;
+    for (let i = 0; i < 50; i++) known = withTable(known, `T${i}`, now + i);
+    expect(known).toHaveLength(20);
+    expect(known[0].code).toBe('T49');
   });
 });
