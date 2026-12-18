@@ -1,0 +1,238 @@
+# Cribpocalypse — prototype build plan
+
+Dec 18, 2026
+
+This is the engineering plan for building the prototype described in
+[01-augmented-cribbage-plan.md](01-augmented-cribbage-plan.md) ("the product plan"). The product plan
+says what the game is. This file says in what order we build it, how the code is shaped, how each
+step is checked, and what state the work is in.
+
+**Live build:** https://ventiduke.github.io/cribpocalypse/
+
+## Status
+
+Update this table whenever a milestone lands.
+
+| Milestone | What it delivers | Status |
+| --- | --- | --- |
+| M0 | Scaffold, tests, Pages publishing | Not started |
+| M1 | Cards, seeded deck, hand scoring | Not started |
+| M2 | Pegging and the game state machine | Not started |
+| M3 | AI players and the baseline simulation | Not started |
+| M4 | Playable two-player game in the browser | Not started |
+| M5 | Polish: animation, sound, settings, summaries | Not started |
+| M6 | Three- and four-player games | Not started |
+| M7 | Augment system with the three starter augments | Not started |
+| M8 | Delivery experiments and simulation metrics | Not started |
+| M9 | Stretch: mini-games | Not started |
+
+M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
+Phase 3.
+
+## What "prototype" means here
+
+The prototype is done when someone can open the Pages link on a phone, play a full game of
+two-player cribbage against the AI with the three starter augments in play, and when the same rules
+can be run headless to compare delivery models. In milestone terms that is M0–M5 plus M7, with M8's
+first delivery model.
+
+The first playable target is smaller: **M4, a full vanilla game against the AI on the live link.**
+Everything before M4 exists to make that build correct, and everything after it adds to a game that
+already works.
+
+Out of scope for the prototype: online multiplayer, accounts, manual counting with muggins, final
+art, and the Balatro-style run progression.
+
+## Constraints that shape the build
+
+1. **GitHub Pages serves the `main` branch from the repository root.** There is no build step on
+   GitHub's side, so the built site is committed. `npm run build` writes `index.html` and `assets/`
+   to the repo root, and a `.nojekyll` file tells Pages to serve them as they are. The Vite source
+   entry lives at `src/index.html` so it never collides with the built `index.html`.
+2. **A push to `main` is a deploy.** Run `npm run check` (types, tests, build) before pushing.
+3. **The engine is pure.** `src/engine` imports nothing outside itself: no React, no DOM, no
+   `Math.random`, no `Date`. All randomness comes from a seeded generator whose state lives in the
+   game state.
+4. **Phone first.** Every screen has to work at 390×844 portrait and 844×390 landscape, with touch
+   targets of at least 44px.
+
+## Repo layout
+
+```
+index.html, assets/      Built site, committed (do not edit by hand)
+.nojekyll                Tells Pages not to run Jekyll
+docs/plans/              These plans
+public/                  Static files copied into the build
+scripts/publish.mjs      Copies the Vite output to the repo root
+src/index.html           Vite entry page
+src/engine/              Pure rules engine
+src/ai/                  AI players
+src/augments/            Augment registry, effects, delivery (M7)
+src/ui/                  React app
+data/augments/           One JSON file per augment (M7)
+sim/                     Headless simulation CLI
+tests/                   Vitest suites
+```
+
+Import rule, checked by a test: `engine` imports nothing; `ai` imports `engine`; `augments` imports
+`engine`; `ui` and `sim` import anything; nothing imports `ui`.
+
+## Engine design
+
+The engine is a reducer. One function takes a state and an action and returns the next state plus
+the events that happened:
+
+```ts
+applyAction(state: GameState, action: Action): { state: GameState; events: GameEvent[] }
+```
+
+- **State** is plain JSON, so it can be saved to `localStorage`, replayed, and compared in tests.
+- **Actions** are either decisions (`discard`, `play`) or automatic steps (`cutForDeal`, `deal`,
+  `cut`, `nextSequence`, `count`, `nextRound`). `nextAutoAction(state)` returns the automatic step
+  that is due, or `null` when a player has to decide. The UI uses it to pace animation, and the
+  simulation uses it to run flat out.
+- **Events** (`dealt`, `starter`, `played`, `go`, `score`, `counted`, `gameOver`, and so on) are the
+  only thing the UI animates from and the log is built from. In M7 they become the hook points and
+  timing windows for augments, so no engine rewrite is needed to add them.
+- **Scores are itemized everywhere.** Hand scoring and pegging both return a list of items (each
+  fifteen, pair, run, flush, nobs, go) with the cards involved and the points, never a bare total.
+  The UI highlights from the items and augments will modify them.
+- **Player count is a config value from the start.** Deal size, discard count, the extra crib card
+  for three players and the team mapping for four all come from the config. The UI is two-player
+  until M6, but the engine is not.
+
+Phases: `cutForDeal → deal → discard → cut → pegging → count → roundEnd → deal …`, with `gameOver`
+reachable from any step that scores.
+
+## Milestones
+
+Each milestone ends with tests green and, from M0 on, a working build on the live link.
+
+### M0 — Scaffold and publishing
+
+- [ ] Vite + React + TypeScript project, with the Vite root at `src/`.
+- [ ] Vitest running from `tests/`; `npm run typecheck`; `npm run check` runs all three steps.
+- [ ] `npm run build` publishes to the repo root; `.nojekyll` added.
+- [ ] Placeholder page live on the Pages link.
+
+**Done when** the live link shows the placeholder page.
+
+### M1 — Cards, deck and hand scoring
+
+- [ ] `cards.ts`: ranks, suits, card ids, pegging values, a full deck.
+- [ ] `rng.ts`: seeded generator and shuffle that return the next generator state.
+- [ ] `scoring.ts`: `scoreHand(hand, starter, isCrib)` returning the itemized breakdown.
+- [ ] Table-driven tests: the 29 hand, zero hands, double, triple and double-double runs, four- and
+      five-card flushes, the crib flush rule, nobs, and totals for every hand checked against a
+      second, brute-force implementation.
+
+**Done when** all listed hand types pass and no hand ever scores 19, 25, 26 or 27.
+
+### M2 — Pegging and the state machine
+
+- [ ] `pegging.ts`: score a play (fifteen, thirty-one, pairs, runs in any order), legal plays.
+- [ ] `game.ts`: every phase and action above, go and last card, his heels, game end at 121 from
+      any scoring step, skunk and double skunk.
+- [ ] Tests: scripted pegging sequences, go handling, a win during pegging, a win during the count
+      that stops later hands from scoring, and seeded replay (same seed and actions give the same
+      state).
+
+**Done when** ten thousand random-play games finish at exactly 121 with no illegal state.
+
+### M3 — AI and baseline simulation
+
+- [ ] Easy: random legal discards and plays.
+- [ ] Medium: discards by expected hand value over all 46 starters, plus or minus an expected crib
+      value from a generated discard table; greedy pegging.
+- [ ] Hard: medium discards, plus pegging that weighs points now against the points it gives away,
+      using the cards it has not seen.
+- [ ] `npm run sim`: AI-vs-AI games with win rate by seat and level, points per round for dealer
+      and non-dealer, game length and skunk rate.
+
+**Done when** hard beats medium and medium beats easy over 2,000 games each, and the vanilla
+numbers look like real cribbage (dealer ahead by about 3 points a round, about 9 rounds a game).
+
+### M4 — Playable two-player game
+
+- [ ] Table layout for both orientations: opponent's hand, crib, starter, pegging pile, your hand,
+      and the board.
+- [ ] Tap to pick two discards and confirm; tap to play in pegging, with unplayable cards dimmed.
+- [ ] Pegging count ring from 0 to 31, with cards that would score shaking in your hand.
+- [ ] Board with moving pegs, and the reason for each score shown ("fifteen for 2").
+- [ ] Step-by-step counting that highlights the cards in each combination.
+- [ ] Game log, and local save so a reload resumes the game.
+
+**Done when** a full game against medium AI can be played start to finish on a phone-sized screen,
+checked by an automated browser run and screenshots in both orientations.
+
+### M5 — Polish
+
+- [ ] Cards that travel between hand, pile and crib rather than jumping.
+- [ ] Sound effects, with a mute setting.
+- [ ] Settings: AI difficulty, animation speed.
+- [ ] Round summary and end-of-game stats.
+- [ ] A provisional theme. Visual direction is still open in the product plan; the prototype uses
+      the suggested mix (casino felt, brass board) through CSS variables so it is cheap to change.
+
+**Done when** Phase 1's exit test in the product plan holds: a full game against medium AI plays
+smoothly on a phone.
+
+### M6 — Three- and four-player
+
+- [ ] Table layouts for three and four seats; partners share a peg in four-player.
+- [ ] AI discards for one-card throws.
+- [ ] Simulation runs for both player counts.
+
+### M7 — Augment system
+
+- [ ] Hook dispatch on the engine's events, with the eight timing windows from the product plan.
+- [ ] Augment definitions as JSON in `data/augments`, loaded into a registry and validated.
+- [ ] Effect handlers for the starter three: Double Down (score modifier), Shoot the Moon
+      (conditional bonus), Recut (card manipulation).
+- [ ] Held augments in the UI: an augment hand, highlighted when playable in the current window.
+- [ ] Delivery interface, and the simple shared deck as its first module.
+- [ ] AI augment play by sampled score gain against a threshold.
+
+**Done when** Phase 2's exit test holds: the three starter augments work in the UI and in
+simulation, with tests, under the shared-deck model.
+
+### M8 — Delivery experiments
+
+- [ ] Config files for the simulation; per-game and per-augment-play rows as CSV or JSON.
+- [ ] Remaining metrics: comeback rate, hoarding, augment draw, play and gain rates.
+- [ ] Prepared deck, card-attached and Dominion-style delivery modules, in that order.
+- [ ] Developer menu to switch delivery model and augment pool at runtime.
+
+### M9 — Stretch
+
+- [ ] Speed count and discard trainer mini-games.
+
+## Testing
+
+| Layer | How it is checked |
+| --- | --- |
+| Scoring | Table-driven cases, plus agreement with a brute-force scorer on thousands of random hands |
+| Pegging and state machine | Scripted sequences, invariants over random games, seeded replay |
+| AI | Simulation win rates between levels; discard choices on known hands |
+| UI | Automated browser playthrough of a full game, and screenshots at phone sizes |
+| Layering | A test that fails if `engine` imports from outside itself |
+
+## Risks
+
+| Risk | What we do about it |
+| --- | --- |
+| The committed build drifts from the source | `npm run check` builds every time; the build is part of every commit that changes `src` |
+| A scoring bug makes every later balance number wrong | Two independent scorers must agree before anything is built on top |
+| Phone layout runs out of room in landscape | The board goes down the side in landscape and across the top in portrait; checked by screenshot |
+| Animation gets janky with plain CSS | Cards move with transforms only; the product plan allows a canvas renderer later if needed |
+| Augments force an engine rewrite | Events and itemized scores are in the engine from M1, before any augment exists |
+
+## Decisions made in this plan
+
+| Question | Decision |
+| --- | --- |
+| How the site is deployed | Built output committed to the root of `main` |
+| Go during pegging | Called automatically for a player with no legal card, and shown on screen |
+| Cutting the starter | Automatic |
+| Pair scoring display | Grouped by rank: a pair is one item for 2, three of a kind one item for 6 |
+| Theme for the prototype | Casino felt with a brass board, as a placeholder |
