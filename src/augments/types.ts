@@ -16,6 +16,8 @@ export interface AugmentDef {
   name: string;
   /** Rules text shown on the card. */
   text: string;
+  /** One line saying what happens once it is played, for the table to announce. */
+  summary: string;
   window: WindowId | WindowId[];
   /** instant: resolves when played. thisRound: stays active until the next deal. */
   duration: 'instant' | 'thisRound';

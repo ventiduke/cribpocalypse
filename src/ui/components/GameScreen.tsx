@@ -6,16 +6,17 @@ import {
 import { cardText, sortCards } from '../../engine/cards';
 import { currentSequence, discardCount, legalPlays } from '../../engine/game';
 import { scorePegPlay } from '../../engine/pegging';
-import { totalOf } from '../../engine/scoring';
+import { scoreHand, totalOf } from '../../engine/scoring';
 import { useFlip } from '../flip';
 import { HUMAN, Session, SessionAction, countingIds, matchOf } from '../session';
 import { sfx, setSoundEnabled } from '../sound';
-import { SPEED_FACTOR, Settings } from '../storage';
+import { AUGMENT_SECONDS, SPEED_FACTOR, Settings } from '../storage';
 import { Board } from './Board';
 import { CardView } from './Card';
 import { CountRing } from './CountRing';
 import {
-  AugmentAnnouncement, AugmentSheet, CountPanel, CribWindow, CutPanel, GameOver, LogDrawer, Menu, RoundSummary,
+  AugmentDock, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
+  distinctAugments, windowsShort,
 } from './panels';
 
 const AI = 1;
@@ -72,10 +73,12 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       delay = game.phase === 'discard' ? 1500 : 1000;
     }
     if (!next) return;
+    // Leave a beat after an augment so everyone can see what it did.
+    if (session.lastEvents.some((e) => e.type === 'augmentPlayed')) delay += 1300;
     const action = next;
     const timer = setTimeout(() => dispatch(action), delay * speed);
     return () => clearTimeout(timer);
-  }, [game, match, counting, paused, speed, settings.level, dispatch]);
+  }, [game, match, counting, paused, speed, settings.level, dispatch, session.lastEvents]);
 
   // ---- Sound.
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
@@ -110,8 +113,6 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   const need = discardCount(game.config);
   const discarding = phase === 'discard' && game.hands[HUMAN].length > 4;
   const showPile = phase === 'pegging' || (phase === 'gameOver' && game.countIndex === 0);
-  const cribCards = game.countIndex > game.config.players || myWindowIsCrib(session)
-    ? [] : game.crib.filter((c) => !hidden.has(c.id));
   const dealerIsMe = game.dealer === HUMAN;
 
   // ---- Augments.
@@ -123,6 +124,24 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   const myWindow = !counting && blockers.includes(HUMAN) ? openWindow : null;
   const waitingOnOpponent = !counting && !myWindow && blockers.includes(AI);
   const opened = held.find((h) => h.uid === openAugment) ?? null;
+  const canPlay = counting ? [] : held.filter((h) => playable.has(h.uid));
+  /** While anyone weighs a recut for the crib, it lies face up on the table. */
+  const cribOpen = !counting && openWindow === 'cribCount' && blockers.length > 0;
+  const cribCards = game.countIndex > game.config.players || cribOpen
+    ? [] : game.crib.filter((c) => !hidden.has(c.id));
+  const cribPhase = phase === 'count' && game.countIndex >= game.config.players;
+  const starter = (cribPhase && game.cribStarter) || game.starter;
+  const starterLabel = !starter ? 'Deck'
+    : cribPhase && game.cribStarter ? 'Crib starter'
+    : game.burned.length > 0 ? 'Recut starter' : 'Starter';
+  const starterRecut = starter !== null && (game.burned.length > 0 || starter === game.cribStarter);
+  const timed = settings.augmentTimer ? AUGMENT_SECONDS[settings.speed] : null;
+
+  // A soft cue when a decision starts waiting on you.
+  useEffect(() => {
+    if (myWindow) sfx.window();
+  }, [myWindow, game.round]);
+
   const playAugment = (h: HeldAugment) => {
     setOpenAugment(null);
     engine({ type: 'augment', player: HUMAN, uid: h.uid });
@@ -156,12 +175,6 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     } else {
       prompt = 'Your opponent is choosing…';
     }
-  } else if (myWindow === 'beforeCut') {
-    prompt = 'Before the cut: play an augment, or carry on.';
-    button = { label: 'Cut the starter', onClick: pass };
-  } else if (myWindow === 'afterCut') {
-    prompt = `The starter is ${cardText(game.starter!)}. Play an augment, or carry on.`;
-    button = { label: 'Start pegging', onClick: pass };
   } else if (waitingOnOpponent) {
     prompt = 'Your opponent is deciding on an augment…';
   } else if (phase === 'cut') {
@@ -170,13 +183,28 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     if (game.peg.awaitingReset) {
       prompt = game.peg.count === 31 ? 'Thirty-one. The count starts again.' : `Nobody can play. The count stops at ${game.peg.count}.`;
     } else if (myTurn) {
-      prompt = game.peg.count === 0 ? 'Your lead. Tap a card to play it.' : 'Your turn. Tap a card to play it.';
+      prompt = canPlay.length > 0 ? 'Your turn. Play a card, or play an augment first:'
+        : game.peg.count === 0 ? 'Your lead. Tap a card to play it.' : 'Your turn. Tap a card to play it.';
     } else {
       prompt = 'Your opponent is thinking…';
     }
   } else if (phase === 'count') {
     prompt = 'Counting the hands…';
   }
+
+  // ---- The augment dock: the moment the game waits on your augment decision.
+  const DOCK = {
+    beforeCut: { title: 'Before the cut', hint: 'Play one now, or cut the starter.', skip: 'Cut the starter' },
+    afterCut: {
+      title: 'After the cut',
+      hint: game.starter ? `The starter is ${cardText(game.starter)}.` : '',
+      skip: 'Start pegging',
+    },
+    cribCount: { title: 'Before the crib is counted', hint: 'The crib is face up.', skip: 'Count it' },
+  } as const;
+  const dock = myWindow && myWindow in DOCK ? DOCK[myWindow as keyof typeof DOCK] : null;
+  const cribUp = cribOpen ? sortCards(game.crib) : [];
+  const cribScore = cribOpen && starter ? scoreHand(game.crib, starter, true).total : 0;
 
   const seat = (player: number) => {
     const callout = session.callouts[player];
@@ -187,7 +215,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
         <b className="score" key={session.pegs.front[player]}>{session.pegs.front[player]}</b>
         {game.dealer === player && game.round > 0 && <span className="chip">Dealer</span>}
         {activeFor(player).map((e) => (
-          <span key={e.uid} className="chip active" title={augmentDef(e.id).text}>{augmentDef(e.id).name}</span>
+          <span key={e.uid} className="chip active" title={augmentDef(e.id).summary}>✦ {augmentDef(e.id).name}</span>
         ))}
         {augmentsOn && player === AI && session.aug.hands[AI].length > 0 && (
           <span className="aug-count" aria-label={`Opponent holds ${session.aug.hands[AI].length} augments`}>
@@ -199,10 +227,15 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     );
   };
 
+  const banner = (player: number) => session.announcement?.player === player && (
+    <PlayedBanner key={session.announcement.id} player={player}
+      augment={session.announcement.augment} detail={session.announcement.detail} />
+  );
+
   const overlayOpen = phase === 'cutForDeal' || (phase === 'deal' && game.round === 0);
 
   return (
-    <div className={`game phase-${phase}`} ref={root}>
+    <div className={`game phase-${phase} ${cribOpen ? 'crib-open' : ''}`} ref={root}>
       <header className="topbar">
         <button type="button" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>
         <div className="title">
@@ -216,6 +249,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       </div>
 
       <section className="seat seat-opp" aria-label="Opponent">
+        {banner(AI)}
         {seat(AI)}
         <div className="hand opp-hand">
           {game.hands[AI].map((card) => <CardView key={card.id} card={card} faceDown />)}
@@ -225,10 +259,10 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       <section className="play" aria-label="Table">
         <div className="stock">
           <div className="deck" data-flip-origin="deck">
-            {game.starter
-              ? <CardView key={game.starter.id} card={game.starter} className="starter" />
+            {starter
+              ? <CardView key={starter.id} card={starter} className="starter" />
               : <div className="card back deck-top" />}
-            <span className="label">{game.starter ? 'Starter' : 'Deck'}</span>
+            <span className={`label ${starterRecut ? 'recut' : ''}`}>{starterLabel}</span>
           </div>
           <div className={`crib ${dealerIsMe ? 'mine' : 'theirs'}`}>
             <div className="crib-cards">
@@ -242,7 +276,18 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
 
         <CountRing count={phase === 'pegging' || showPile ? game.peg.count : 0} active={phase === 'pegging'} />
 
-        <div className="pile" aria-label="Cards played">
+        <div className={`pile ${cribOpen ? 'crib-open' : ''}`} aria-label={cribOpen ? 'The crib' : 'Cards played'}>
+          {cribOpen && (
+            <>
+              <p className="crib-note">
+                {dealerIsMe ? 'Your crib' : "Opponent's crib"} scores <b>{cribScore}</b> with
+                the {cardText(starter!)} starter.
+              </p>
+              <div className="crib-up">
+                {cribUp.map((card) => <CardView key={card.id} card={card} />)}
+              </div>
+            </>
+          )}
           {showPile && game.peg.played.map((p, i) => (
             <CardView key={p.card.id} card={p.card}
               className={[
@@ -256,16 +301,21 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       </section>
 
       <section className="seat seat-you" aria-label="You">
+        {banner(HUMAN)}
         <div className="you-top">
           {seat(HUMAN)}
           {augmentsOn && held.length > 0 && (
             <div className="aug-tray" aria-label="Your augments">
-              {held.map((h) => (
-                <button key={h.uid} type="button" className={`aug-chip ${playable.has(h.uid) ? 'playable' : ''}`}
-                  onClick={() => setOpenAugment(h.uid)}>
-                  ✦ {augmentDef(h.id).name}
-                </button>
-              ))}
+              {distinctAugments(held).map(({ held: h, copies }) => {
+                const now = !counting && playable.has(h.uid);
+                return (
+                  <button key={h.uid} type="button" className={`aug-chip ${now ? 'playable' : ''}`}
+                    onClick={() => setOpenAugment(h.uid)}>
+                    <b>✦ {augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}</b>
+                    <small>{now ? 'play now' : windowsShort(augmentDef(h.id))}</small>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -285,14 +335,28 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
         </div>
       </section>
 
-      <footer className="prompt">
-        <span aria-live="polite">{prompt}</span>
-        {button && (
-          <button type="button" className="btn primary" disabled={button.disabled} onClick={button.onClick}>
-            {button.label}
-          </button>
-        )}
-      </footer>
+      {dock && canPlay.length > 0 ? (
+        <footer className="prompt docked">
+          <AugmentDock key={`${game.round}:${myWindow}:${held.length}:${timed}`}
+            title={dock.title} hint={dock.hint} playable={canPlay} skipLabel={dock.skip}
+            seconds={timed} paused={showMenu || showLog || opened !== null}
+            onPlay={playAugment} onSkip={pass} />
+        </footer>
+      ) : (
+        <footer className="prompt">
+          <span aria-live="polite">{prompt}</span>
+          {button && (
+            <button type="button" className="btn primary" disabled={button.disabled} onClick={button.onClick}>
+              {button.label}
+            </button>
+          )}
+          {myTurn && distinctAugments(canPlay).map(({ held: h, copies }) => (
+            <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>
+              ✦ {augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}
+            </button>
+          ))}
+        </footer>
+      )}
 
       {overlayOpen && (
         <CutPanel cuts={phase === 'deal' ? game.cutCards : null} dealer={game.dealer}
@@ -300,6 +364,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       )}
       {counting && (
         <CountPanel key={`${game.round}-${game.countIndex}`} event={counting.event} stepMs={750 * speed}
+          recut={counting.event.what === 'crib' && game.cribStarter !== null}
           onRevealed={onRevealed} onContinue={() => dispatch({ type: 'ackCount' })} />
       )}
       {phase === 'roundEnd' && !counting && (
@@ -308,16 +373,9 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       {phase === 'gameOver' && !counting && (
         <GameOver game={game} stats={session.stats} augments={augmentsOn} onAgain={onNewGame} onHome={onHome} />
       )}
-      {myWindow === 'cribCount' && (
-        <CribWindow game={game} recuts={held.filter((h) => playable.has(h.uid))} onPlay={playAugment} onPass={pass} />
-      )}
       {opened && (
         <AugmentSheet held={opened} playable={playable.has(opened.uid)}
           onPlay={() => playAugment(opened)} onClose={() => setOpenAugment(null)} />
-      )}
-      {session.announcement && (
-        <AugmentAnnouncement key={session.announcement.id} player={session.announcement.player}
-          augment={session.announcement.augment} />
       )}
       {showLog && <LogDrawer log={session.log} onClose={() => setShowLog(false)} />}
       {showMenu && (
@@ -326,10 +384,4 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       )}
     </div>
   );
-}
-
-/** True while the player is being asked whether to recut for the crib, which is then shown face up. */
-function myWindowIsCrib(session: Session): boolean {
-  const match = matchOf(session);
-  return !session.counting && blockingWindow(match.game) === 'cribCount' && windowBlockers(match).includes(HUMAN);
 }

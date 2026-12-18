@@ -1,16 +1,24 @@
 import { Session } from '../session';
-import { Settings } from '../storage';
+import { PracticeBest, Settings } from '../storage';
 import { SettingsFields } from './panels';
+import { DRILL_NAMES, Drill } from './Practice';
+
+const DRILL_BLURB: Record<Drill, string> = {
+  count: 'Count ten hands against the clock.',
+  discard: 'Find the best two cards to throw.',
+};
 
 interface Props {
   settings: Settings;
   saved: Session | null;
+  best: PracticeBest;
   onSettings: (patch: Partial<Settings>) => void;
   onNew: () => void;
   onContinue: () => void;
+  onPractice: (drill: Drill) => void;
 }
 
-export function Home({ settings, saved, onSettings, onNew, onContinue }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
   return (
     <main className="home">
@@ -29,6 +37,18 @@ export function Home({ settings, saved, onSettings, onNew, onContinue }: Props) 
           )}
           <button type="button" className={`btn ${resumable ? '' : 'primary'}`} onClick={onNew}>New game</button>
         </div>
+        <section className="home-practice" aria-label="Practice">
+          <h2 className="field-label">Practice</h2>
+          <div className="practice-row">
+            {(['count', 'discard'] as const).map((drill) => (
+              <button key={drill} type="button" className="practice-card" onClick={() => onPractice(drill)}>
+                <b>{DRILL_NAMES[drill]}</b>
+                <span>{DRILL_BLURB[drill]}</span>
+                <em>{best[drill] > 0 ? `Best ${best[drill]}` : 'Not played yet'}</em>
+              </button>
+            ))}
+          </div>
+        </section>
         <p className="muted small">Prototype build. Your game is saved on this device.</p>
       </div>
     </main>

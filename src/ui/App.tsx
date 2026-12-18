@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
+import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
 import { SessionAction, newSession, reduceSession } from './session';
-import { AppState, Settings, loadApp, randomSeed, saveApp } from './storage';
+import { AppState, Settings, loadApp, loadBest, randomSeed, saveApp, saveBest } from './storage';
+
+type Screen = 'home' | 'game' | Drill;
 
 type AppAction =
   | { type: 'new'; seed: number }
@@ -25,7 +28,8 @@ function reduce(state: AppState, a: AppAction): AppState {
 
 export function App() {
   const [state, dispatch] = useReducer(reduce, undefined, loadApp);
-  const [playing, setPlaying] = useState(false);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [best, setBest] = useState(loadBest);
 
   useEffect(() => saveApp(state), [state]);
 
@@ -38,17 +42,28 @@ export function App() {
   const onSettings = useCallback((patch: Partial<Settings>) => dispatch({ type: 'settings', patch }), []);
   const newGame = useCallback(() => {
     dispatch({ type: 'new', seed: randomSeed() });
-    setPlaying(true);
+    setScreen('game');
   }, []);
+  const goHome = useCallback(() => setScreen('home'), []);
+  const onCountBest = useCallback((score: number) => setBest((b) => (score > b.count ? { ...b, count: score } : b)), []);
+  const onDiscardBest = useCallback((score: number) => setBest((b) => (score > b.discard ? { ...b, discard: score } : b)), []);
+  useEffect(() => saveBest(best), [best]);
 
-  if (!playing || !state.session) {
+  if (screen === 'count') {
+    return <SpeedCount sound={state.settings.sound} best={best.count} onBest={onCountBest} onExit={goHome} />;
+  }
+  if (screen === 'discard') {
+    return <DiscardTrainer sound={state.settings.sound} best={best.discard} onBest={onDiscardBest} onExit={goHome} />;
+  }
+
+  if (screen === 'home' || !state.session) {
     return (
-      <Home settings={state.settings} saved={state.session} onSettings={onSettings}
-        onNew={newGame} onContinue={() => setPlaying(true)} />
+      <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
+        onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen} />
     );
   }
   return (
     <GameScreen session={state.session} settings={state.settings} dispatch={sessionDispatch}
-      onSettings={onSettings} onNewGame={newGame} onHome={() => setPlaying(false)} />
+      onSettings={onSettings} onNewGame={newGame} onHome={goHome} />
   );
 }

@@ -22,9 +22,9 @@ Update this table whenever a milestone lands.
 | M4 | Playable two-player game in the browser | Done |
 | M5 | Polish: animation, sound, settings, summaries | Done, pending a playtest on real phones |
 | M6 | Three- and four-player games | Engine and simulation done; table UI not started |
-| M7 | Augment system with the three starter augments | Done, pending a playtest |
+| M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
-| M9 | Stretch: mini-games | Not started |
+| M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -69,6 +69,7 @@ src/index.html           Vite entry page
 src/engine/              Pure rules engine
 src/ai/                  AI players
 src/augments/            Augment registry, effects, delivery (M7)
+src/practice/            Practice drills: dealing, grading and scoring (M9)
 src/ui/                  React app
 data/augments/           One JSON file per augment (M7)
 sim/                     Headless simulation CLI
@@ -76,7 +77,7 @@ tests/                   Vitest suites
 ```
 
 Import rule, checked by a test: `engine` imports nothing; `ai` imports `engine`; `augments` imports
-`engine`; `ui` and `sim` import anything; nothing imports `ui`.
+`engine`; `practice` imports `engine` and `ai`; `ui` and `sim` import anything; nothing imports `ui`.
 
 ## Engine design
 
@@ -207,6 +208,7 @@ smoothly on a phone.
 - [x] Held augments in the UI: an augment hand, highlighted when playable in the current window.
 - [x] Delivery interface, and the simple shared deck as its first module.
 - [x] AI augment play by expected score gain against a threshold.
+- [x] Play flow reworked after the first playtest (see "How augments are played" below).
 
 **Done when** Phase 2's exit test holds: the three starter augments work in the UI and in
 simulation, with tests, under the shared-deck model.
@@ -222,6 +224,27 @@ How it is built:
   up; it is simply open on your turn.
 - With augments off, a match replays move for move like the bare engine. A test checks this, so
   vanilla numbers and augment numbers come from the same code.
+
+How augments are played, after the first playtest found the flow clunky (unclear when a card
+could be played, no time limit, and a pop-up that hid whether it had been played):
+
+- **One place to play from.** When the game is waiting on your augment decision, the prompt under
+  your hand becomes a dock. It names the moment ("Before the cut", "After the cut", "Before the
+  crib is counted"), shows each card you can play with one line on what it does, and has one
+  button to decline, named for what happens next ("Cut the starter", "Start pegging", "Count it").
+  One tap plays a card.
+- **A clock.** The dock counts down: 20, 12 or 7 seconds at slow, normal and fast speed. When it
+  runs out the game carries on without playing anything. The clock restarts after each card played,
+  stops while the menu, the log or a card's details are open, and can be turned off in the menu.
+- **Pegging does not stop.** On your turn the prompt offers the augment as a button beside the
+  usual "play a card" text. There is no clock, because playing a card is the way to decline.
+- **Chips say when.** Each held augment is a chip that says when it can be played ("before cut",
+  "your turn") and reads "play now" while it can. Tapping a chip shows the full card.
+- **Played means visible.** No pop-up. A strip appears beside whoever played ("You played Recut:
+  the starter is now Q♠, not 9♣"), the chip leaves your tray, a lasting effect shows as a tag on
+  the player's badge, a recut starter is labelled, and the game holds for a beat before moving on.
+- **The crib is shown on the table** at the crib-count window, with what it scores now, in place of
+  a pop-up.
 
 Measured on Dec 18, 2026, medium vs medium over 2,000 games, all three augments, four copies each
 (`npm run sim -- --games 2000 --levels medium,medium --augments`):
@@ -254,12 +277,23 @@ flat +3. Both are worth a look before more cards are added.
 
 ### M9 — Stretch
 
-- [ ] Speed count and discard trainer mini-games.
+- [x] Speed count: ten hands, tap the total. A right answer is worth 100 plus up to 50 for speed;
+      a wrong one shows what the hand was made of. Hands are the four cards a good player would
+      keep from six, so they look like real ones.
+- [x] Discard trainer: ten hands of six, told whose crib it is, throw two. Each throw is graded
+      against all fifteen by average value (hand over every starter, plus or minus the crib
+      table the AI uses): 100 points less 30 for each point given up, plus up to 20 for speed.
+- [x] Best scores saved on the device and shown on the title screen.
+- [ ] Ideas not built: a pegging drill; a daily hand everyone shares.
+
+The drill logic is pure and seeded (`src/practice/practice.ts`), with tests; the screens only show
+what it returns.
 
 ## What to do next
 
-1. **Playtest on a phone.** Things only a person can judge: whether taps land, whether the pace
-   feels right, whether the augment prompts interrupt too much.
+1. **Playtest the reworked augment flow on a phone.** Things only a person can judge: whether the
+   clock is too short or too long, whether the dock is noticed, and whether the mini-games are fun
+   for more than one run.
 2. **Decide the open calls** in the decisions table at the end, and the visual direction.
 3. **Tune the starter set** using the numbers under M7, then add the four proposed augments
    (Mulligan, Wild Card, Long Count, Nobs Plus). Each needs a new window or handler, which is the
@@ -274,7 +308,8 @@ flat +3. Both are worth a look before more cards are added.
 | Scoring | Table-driven cases, plus agreement with a brute-force scorer on thousands of random hands |
 | Pegging and state machine | Scripted sequences, invariants over random games, seeded replay |
 | AI | Simulation win rates between levels; discard choices on known hands |
-| UI | Automated browser playthrough of a full game, and screenshots at phone sizes |
+| UI | Automated browser playthrough of a full game, the augment flow and both drills, and screenshots at phone sizes |
+| Practice drills | Seeded puzzle generation, grading order and point rules |
 | Layering | A test that fails if `engine` imports from outside itself |
 
 ## Risks
@@ -299,9 +334,11 @@ flat +3. Both are worth a look before more cards are added.
 | Shoot the Moon's bonus | Added to the hand: a 2-point hand with the bonus scores 7 |
 | Double Down and his heels | Heels are not pegging points, so they are not doubled |
 | Recut and his heels | A jack cut by Recut earns the dealer 2 as usual. The crib-only cut does not |
-| Recut at the crib count | The crib is turned face up first, so the player sees what they are changing |
+| Recut at the crib count | The crib is turned face up on the table first, for both players, so everyone sees what is being changed |
 | Two Double Downs in one round | Allowed, and they multiply. The AI never stacks them |
 | Shared deck size | Four copies of each augment; played cards are reshuffled when the pile runs out |
+| Time to decide on an augment | 12 seconds at normal speed (20 slow, 7 fast), then the game carries on. On by default, with a switch in the menu |
+| Running out of time | Counts as declining. The augment stays in your hand |
 
-The last six are calls made while building. Any of them can be changed in a line or two; say if
+The last eight are calls made while building. Any of them can be changed in a line or two; say if
 one is wrong.

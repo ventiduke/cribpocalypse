@@ -11,10 +11,15 @@ export interface Settings {
   hints: boolean;
   /** Play with augment cards. Takes effect from the next new game. */
   augments: boolean;
+  /** Count down while you decide on an augment, and carry on when it runs out. */
+  augmentTimer: boolean;
 }
 
+/** Seconds allowed for an augment decision at each game speed. */
+export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fast: 7 };
+
 export const DEFAULT_SETTINGS: Settings = {
-  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true,
+  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, augmentTimer: true,
 };
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };
@@ -52,6 +57,31 @@ export function saveApp(state: AppState): void {
     localStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...state }));
   } catch {
     // Storage can be full or blocked; the game still works without saving.
+  }
+}
+
+/** Best practice scores on this device. */
+export interface PracticeBest {
+  count: number;
+  discard: number;
+}
+
+const PRACTICE_KEY = 'cribpocalypse:practice:v1';
+
+export function loadBest(): PracticeBest {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PRACTICE_KEY) ?? '{}') as Partial<PracticeBest>;
+    return { count: Number(saved.count) || 0, discard: Number(saved.discard) || 0 };
+  } catch {
+    return { count: 0, discard: 0 };
+  }
+}
+
+export function saveBest(best: PracticeBest): void {
+  try {
+    localStorage.setItem(PRACTICE_KEY, JSON.stringify(best));
+  } catch {
+    // Not worth interrupting a drill for.
   }
 }
 

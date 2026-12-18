@@ -15,6 +15,7 @@ export function validateDef(raw: unknown): AugmentDef {
   if (!d || typeof d.id !== 'string' || !/^[a-z0-9-]+$/.test(d.id)) throw new Error(`${where}: bad id`);
   if (typeof d.name !== 'string' || !d.name) throw new Error(`${where}: missing name`);
   if (typeof d.text !== 'string' || !d.text) throw new Error(`${where}: missing text`);
+  if (typeof d.summary !== 'string' || !d.summary) throw new Error(`${where}: missing summary`);
   const windows = Array.isArray(d.window) ? d.window : [d.window];
   if (windows.length === 0 || windows.some((w) => !WINDOWS.includes(w as WindowId))) {
     throw new Error(`${where}: unknown window ${JSON.stringify(d.window)}`);

@@ -3,7 +3,6 @@ import { AI_LEVELS, AiLevel } from '../../ai';
 import { AugmentDef, HeldAugment, augmentDef } from '../../augments';
 import { Card } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
-import { scoreHand } from '../../engine/scoring';
 import { CountedEvent, HUMAN, LogEntry, NAMES, PlayerStats, RoundStats, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
@@ -53,8 +52,11 @@ export function CutPanel({ cuts, dealer, onCut, onDeal }: {
 
 // ------------------------------------------------------------ counting a hand
 
-export function CountPanel({ event, stepMs, onRevealed, onContinue }: {
-  event: CountedEvent; stepMs: number; onRevealed: () => void; onContinue: () => void;
+export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
+  event: CountedEvent; stepMs: number;
+  /** The starter shown was cut for the crib alone by an augment. */
+  recut?: boolean;
+  onRevealed: () => void; onContinue: () => void;
 }) {
   const items = event.breakdown.items;
   const [shown, setShown] = useState(0);
@@ -86,6 +88,7 @@ export function CountPanel({ event, stepMs, onRevealed, onContinue }: {
       <div className="sheet count-panel" role="dialog" aria-label={`Counting ${title}`} onClick={(e) => e.stopPropagation()}>
         <div className="count-cards">
           <h2>{title}</h2>
+          {recut && <p className="recut-note">Counted with its own starter, cut by Recut.</p>}
           <div className="count-row">
             {event.cards.map((card) => (
               <CardView key={card.id} card={card} highlight={lit.has(card.id)} dimmed={!!current && !lit.has(card.id)} />
@@ -214,19 +217,31 @@ const ON_OFF = [['on', 'On'], ['off', 'Off']] as const;
 
 export function SettingsFields({ settings, onChange, newGame }: {
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
-  /** Also show the choices that only apply to a new game. */
+  /** The title screen: lead with the choices for a new game and tuck the rest away. */
   newGame?: boolean;
 }) {
-  return (
+  const level = (
+    <Segmented label="Opponent" value={settings.level} options={LEVEL_OPTIONS} onChange={(level) => onChange({ level })} />
+  );
+  const comfort = (
     <>
-      {newGame && (
-        <Segmented label="Augments" value={settings.augments ? 'on' : 'off'} options={ON_OFF}
-          onChange={(v) => onChange({ augments: v === 'on' })} />
-      )}
-      <Segmented label="Opponent" value={settings.level} options={LEVEL_OPTIONS} onChange={(level) => onChange({ level })} />
       <Segmented label="Speed" value={settings.speed} options={SPEED_OPTIONS} onChange={(speed: Speed) => onChange({ speed })} />
       <Segmented label="Sound" value={settings.sound ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ sound: v === 'on' })} />
       <Segmented label="Scoring hints" value={settings.hints ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ hints: v === 'on' })} />
+      <Segmented label="Augment timer" value={settings.augmentTimer ? 'on' : 'off'} options={ON_OFF}
+        onChange={(v) => onChange({ augmentTimer: v === 'on' })} />
+    </>
+  );
+  if (!newGame) return <>{level}{comfort}</>;
+  return (
+    <>
+      <Segmented label="Augments" value={settings.augments ? 'on' : 'off'} options={ON_OFF}
+        onChange={(v) => onChange({ augments: v === 'on' })} />
+      {level}
+      <details className="more-settings">
+        <summary>More settings</summary>
+        <div className="more-fields">{comfort}</div>
+      </details>
     </>
   );
 }
@@ -293,9 +308,37 @@ const WINDOW_TEXT: Record<string, string> = {
   roundEnd: 'At the end of a round',
 };
 
+const WINDOW_SHORT: Record<string, string> = {
+  roundStart: 'round start',
+  discard: 'discard',
+  beforeCut: 'before cut',
+  afterCut: 'after cut',
+  pegging: 'your turn',
+  handCount: 'hand count',
+  cribCount: 'crib count',
+  roundEnd: 'round end',
+};
+
+const windowList = (def: AugmentDef) => (Array.isArray(def.window) ? def.window : [def.window]);
+
 export function windowsText(def: AugmentDef): string {
-  const list = Array.isArray(def.window) ? def.window : [def.window];
-  return list.map((w) => WINDOW_TEXT[w]).join(' · ');
+  return windowList(def).map((w) => WINDOW_TEXT[w]).join(' · ');
+}
+
+/** A few words for a chip: when this augment can be played. */
+export function windowsShort(def: AugmentDef): string {
+  return windowList(def).map((w) => WINDOW_SHORT[w]).join(' / ');
+}
+
+/** One entry per kind of augment, with how many copies are held. */
+export function distinctAugments(held: HeldAugment[]): { held: HeldAugment; copies: number }[] {
+  const out: { held: HeldAugment; copies: number }[] = [];
+  for (const h of held) {
+    const same = out.find((o) => o.held.id === h.id);
+    if (same) same.copies += 1;
+    else out.push({ held: h, copies: 1 });
+  }
+  return out;
 }
 
 /** The face of an augment card. */
@@ -310,6 +353,7 @@ export function AugmentCard({ def }: { def: AugmentDef }) {
   );
 }
 
+/** Details of a held augment. Playing happens in the dock; this is for reading the card. */
 export function AugmentSheet({ held, playable, onPlay, onClose }: {
   held: HeldAugment; playable: boolean; onPlay: () => void; onClose: () => void;
 }) {
@@ -317,59 +361,89 @@ export function AugmentSheet({ held, playable, onPlay, onClose }: {
   return (
     <Sheet label={def.name} className="aug-sheet" onClose={onClose}>
       <AugmentCard def={def} />
-      {!playable && <p className="muted small">You can't play this right now.</p>}
+      <p className="muted small">
+        {playable ? 'You can play this now.' : `Not now. You can play it: ${windowsText(def).toLowerCase()}.`}
+      </p>
       <div className="row">
-        <button type="button" className="btn" onClick={onClose}>Keep it</button>
-        <button type="button" className="btn primary" disabled={!playable} onClick={onPlay}>Play it now</button>
+        <button type="button" className="btn" onClick={onClose}>Close</button>
+        {playable && <button type="button" className="btn primary" onClick={onPlay}>Play it now</button>}
       </div>
     </Sheet>
   );
 }
 
-/** Shown briefly in the middle of the table when anyone plays an augment. */
-export function AugmentAnnouncement({ player, augment }: { player: number; augment: string }) {
-  const def = augmentDef(augment);
+/**
+ * The one place augments are played from. It takes over the prompt area
+ * whenever the player can play something, says which moment this is, and
+ * counts down when the game is waiting on the decision.
+ */
+export function AugmentDock({ title, hint, playable, skipLabel, seconds, paused, onPlay, onSkip }: {
+  title: string;
+  hint: string;
+  playable: HeldAugment[];
+  /** Text for the button that declines. Absent when declining needs no button. */
+  skipLabel?: string;
+  /** Time allowed, or null for no limit. */
+  seconds: number | null;
+  paused: boolean;
+  onPlay: (held: HeldAugment) => void;
+  onSkip: () => void;
+}) {
+  const [left, setLeft] = useState(seconds ?? 0);
+  const skip = useRef(onSkip);
+  skip.current = onSkip;
+
+  useEffect(() => {
+    if (seconds === null || paused) return;
+    // The clock waits while the page is in the background.
+    const timer = setInterval(() => {
+      if (!document.hidden) setLeft((t) => Math.max(0, t - 0.1));
+    }, 100);
+    return () => clearInterval(timer);
+  }, [seconds, paused]);
+
+  const expired = seconds !== null && left <= 0;
+  useEffect(() => {
+    if (expired) skip.current();
+  }, [expired]);
+
   return (
-    <div className={`announce p${player}`} role="status">
-      <span className="announce-who">{player === HUMAN ? 'You play' : 'Opponent plays'}</span>
-      <AugmentCard def={def} />
+    <div className="dock" role="group" aria-label={`${title}: augments you can play`}>
+      <div className="dock-head">
+        <b className="dock-title">{title}</b>
+        <span className="dock-hint">{hint}</span>
+        {seconds !== null && <span className={`dock-time ${left <= 3 ? 'low' : ''}`} aria-live="off">{Math.ceil(left)}s</span>}
+      </div>
+      {seconds !== null && (
+        <div className="dock-bar"><i style={{ width: `${(left / seconds) * 100}%` }} /></div>
+      )}
+      <div className="dock-row">
+        {distinctAugments(playable).map(({ held, copies }) => {
+          const def = augmentDef(held.id);
+          return (
+            <button key={held.uid} type="button" className="dock-card" onClick={() => onPlay(held)}>
+              <b>✦ {def.name}{copies > 1 ? ` ×${copies}` : ''}</b>
+              <span>{def.summary}</span>
+              <em>Tap to play</em>
+            </button>
+          );
+        })}
+        {skipLabel && <button type="button" className="btn dock-skip" onClick={onSkip}>{skipLabel}</button>}
+      </div>
     </div>
   );
 }
 
-/** Before the crib is counted: the crib is turned up and a held Recut can change its starter. */
-export function CribWindow({ game, recuts, onPlay, onPass }: {
-  game: GameState; recuts: HeldAugment[]; onPlay: (held: HeldAugment) => void; onPass: () => void;
-}) {
-  const starter = game.cribStarter ?? game.starter!;
-  const total = scoreHand(game.crib, starter, true).total;
-  const mine = game.dealer === HUMAN;
+/** A strip beside whoever played an augment, saying what was played and what it does. */
+export function PlayedBanner({ player, augment, detail }: { player: number; augment: string; detail?: string }) {
+  const def = augmentDef(augment);
   return (
-    <div className="overlay count-overlay">
-      <div className="sheet count-panel crib-window" role="dialog" aria-label="Before the crib is counted">
-        <div className="count-cards">
-          <h2>{possessive(game.dealer)} crib</h2>
-          <div className="count-row">
-            {game.crib.map((card) => <CardView key={card.id} card={card} />)}
-            <span className="count-plus">+</span>
-            <CardView key={starter.id} card={starter} flip={false} className="starter-copy" />
-          </div>
-        </div>
-        <div className="count-score">
-          <p>
-            With this starter {mine ? 'your' : "your opponent's"} crib scores <b>{total}</b>.
-            {' '}You can cut a new starter for the crib alone.
-          </p>
-          <div className="row">
-            <button type="button" className="btn" onClick={onPass}>Count it</button>
-            {recuts.slice(0, 1).map((held) => (
-              <button key={held.uid} type="button" className="btn primary" onClick={() => onPlay(held)}>
-                Play {augmentDef(held.id).name}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+    <div className={`played p${player}`} role="status">
+      <span className="played-mark" aria-hidden="true">✦</span>
+      <span className="played-text">
+        <b>{player === HUMAN ? 'You played' : 'Opponent played'} {def.name}</b>
+        <span>{detail ?? def.summary}</span>
+      </span>
     </div>
   );
 }

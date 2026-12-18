@@ -79,4 +79,37 @@ describe('play session', () => {
     };
     expect(next(copy).game).toEqual(next(s).game);
   });
+
+  test('a played augment is announced, and a recut says which card changed', () => {
+    let recuts = 0;
+    let others = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = newSession(seed, true);
+      for (let guard = 0; s.game.phase !== 'gameOver' || s.counting; guard++) {
+        if (guard > 20000) throw new Error('session did not finish');
+        if (s.counting) {
+          s = reduceSession(reduceSession(s, { type: 'revealCount' }), { type: 'ackCount' });
+          continue;
+        }
+        const auto = nextAutoAction(s);
+        const before = s.step;
+        s = auto
+          ? reduceSession(s, { type: 'engine', action: auto })
+          : reduceSession(s, { type: 'ai', player: pendingPlayers(s)[0], level: 'medium' });
+        if (s.step === before) continue;
+        const played = s.lastEvents.find((e) => e.type === 'augmentPlayed');
+        if (!played || played.type !== 'augmentPlayed') continue;
+        expect(s.announcement).toMatchObject({ player: played.player, augment: played.id });
+        if (played.id === 'recut') {
+          recuts += 1;
+          expect(s.announcement!.detail).toMatch(/starter is now/);
+        } else {
+          others += 1;
+          expect(s.announcement!.detail).toBeUndefined();
+        }
+      }
+    }
+    expect(recuts).toBeGreaterThan(5);
+    expect(others).toBeGreaterThan(5);
+  });
 });

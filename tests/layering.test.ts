@@ -7,6 +7,7 @@ const ALLOWED: Record<string, string[]> = {
   engine: ['engine'],
   ai: ['ai', 'engine', 'augments'],
   augments: ['augments', 'engine'],
+  practice: ['practice', 'engine', 'ai'],
 };
 
 function files(dir: string): string[] {

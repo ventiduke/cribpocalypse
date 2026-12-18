@@ -9,6 +9,8 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 - Two-player cribbage to 121 against an AI at three levels, built for phones in either orientation.
 - Three augments (Double Down, Shoot the Moon, Recut) dealt from a shared deck. Each augment is a
   JSON file in `data/augments`.
+  You play them from a dock under your hand, against a short clock.
+- Two practice drills: Speed count and Discard trainer.
 - A headless simulator that runs the same rules, for balance numbers.
 
 ## Plans

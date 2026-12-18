@@ -2,9 +2,16 @@
   "id": "double-down",
   "name": "Double Down",
   "text": "Play on your turn during pegging. Your pegging points are doubled for the rest of this round.",
+  "summary": "Pegging points are doubled for the rest of this round.",
   "window": "pegging",
   "duration": "thisRound",
-  "effect": { "handler": "multiplyPegging", "factor": 2 },
+  "effect": {
+    "handler": "multiplyPegging",
+    "factor": 2
+  },
   "rarity": "common",
-  "tags": ["pegging", "scoring"]
+  "tags": [
+    "pegging",
+    "scoring"
+  ]
 }

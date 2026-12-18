@@ -47,6 +47,7 @@ describe('definitions', () => {
     expect(() => validateDef({ ...good, window: 'whenever' })).toThrow(/recut.*window/);
     expect(() => validateDef({ ...good, effect: {} })).toThrow(/handler/);
     expect(() => validateDef({ ...good, name: '' })).toThrow(/name/);
+    expect(() => validateDef({ ...good, summary: undefined })).toThrow(/summary/);
   });
 
   test('an unknown augment in the pool fails at setup', () => {

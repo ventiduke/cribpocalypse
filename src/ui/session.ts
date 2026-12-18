@@ -31,11 +31,13 @@ export interface Callout {
   tone: 'score' | 'go' | 'augment';
 }
 
-/** A played augment, announced in the middle of the table. */
+/** A played augment, announced beside whoever played it. */
 export interface Announcement {
   id: number;
   player: number;
   augment: string;
+  /** What it did, when that is more specific than the card's summary. */
+  detail?: string;
 }
 
 export interface PlayerStats {
@@ -115,6 +117,8 @@ function describeItems(items: ScoreItem[]): string {
 /** Folds one step's events into the log, stats and callouts. */
 function absorb(s: Session, events: MatchEvent[]): void {
   const log = (entry: Omit<LogEntry, 'id'>) => s.log.push({ id: s.nextId++, ...entry });
+  /** The augment played in this step, if any. */
+  const step: { played: Announcement | null } = { played: null };
   for (const e of events) {
     switch (e.type) {
       case 'cutForDeal':
@@ -139,6 +143,15 @@ function absorb(s: Session, events: MatchEvent[]): void {
         break;
       case 'starter':
         if (e.redraw) {
+          // Tell the table exactly what the recut changed.
+          if (step.played) {
+            s.announcement = step.played = {
+              ...step.played,
+              detail: e.cribOnly
+                ? `The crib's starter is now ${cardText(e.card)}.`
+                : `The starter is now ${cardText(e.card)}, not ${cardText(e.replaced!)}.`,
+            };
+          }
           log({
             kind: 'info',
             text: e.cribOnly
@@ -162,11 +175,11 @@ function absorb(s: Session, events: MatchEvent[]): void {
       case 'augmentPlayed': {
         const def = augmentDef(e.id);
         s.stats[e.player].augmentsPlayed += 1;
-        s.announcement = { id: s.nextId++, player: e.player, augment: e.id };
+        s.announcement = step.played = { id: s.nextId++, player: e.player, augment: e.id };
         log({
           kind: 'score', player: e.player,
           text: `${NAMES[e.player]} ${verb(e.player, 'play', 'plays')} ${def.name}`,
-          detail: [def.text],
+          detail: [def.summary],
         });
         break;
       }

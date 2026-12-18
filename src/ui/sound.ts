@@ -38,6 +38,8 @@ export const sfx = {
   card: () => tone(190, 0, 0.07, 'triangle', 0.12),
   deal: () => { for (let i = 0; i < 6; i++) tone(240 + i * 12, i * 0.06, 0.05, 'triangle', 0.06); },
   go: () => tone(150, 0, 0.18, 'sine', 0.1),
+  /** A decision is waiting on you. */
+  window: () => [587, 880].forEach((f, i) => tone(f, i * 0.09, 0.16, 'sine', 0.06)),
   augment: () => [330, 494, 740].forEach((f, i) => tone(f, i * 0.07, 0.35, 'triangle', 0.09)),
   /** A short rising chime; more points, more notes. */
   score: (points: number) => {
@@ -46,5 +48,7 @@ export const sfx = {
     for (let i = 0; i < n; i++) tone(notes[i], i * 0.08, 0.22, 'sine', 0.09);
   },
   win: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.11, 0.4, 'sine', 0.1)),
+  right: () => [784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.16, 'sine', 0.09)),
+  wrong: () => tone(196, 0, 0.25, 'triangle', 0.1),
   lose: () => [392, 349, 294, 262].forEach((f, i) => tone(f, i * 0.16, 0.4, 'sine', 0.09)),
 };
