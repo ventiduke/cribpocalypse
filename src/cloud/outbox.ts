@@ -44,10 +44,11 @@ export const deviceStore: OutboxStore = {
   },
 };
 
-/** Adds an item, dropping the oldest when the outbox is full. */
+/** Adds an item, dropping the oldest when the outbox is full. An id already waiting is not added twice. */
 export function enqueue(store: OutboxStore, item: Omit<OutboxItem, 'refusals'>): void {
-  const items = [...store.load(), { ...item, refusals: 0 }];
-  store.save(items.slice(-MAX_ITEMS));
+  const waiting = store.load();
+  if (waiting.some((other) => other.id === item.id)) return;
+  store.save([...waiting, { ...item, refusals: 0 }].slice(-MAX_ITEMS));
 }
 
 export interface FlushResult {

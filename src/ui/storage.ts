@@ -13,13 +13,15 @@ export interface Settings {
   augments: boolean;
   /** Count down while you decide on an augment, and carry on when it runs out. */
   augmentTimer: boolean;
+  /** Send an anonymous record of each finished game, for balance numbers. */
+  shareStats: boolean;
 }
 
 /** Seconds allowed for an augment decision at each game speed. */
 export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fast: 7 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, augmentTimer: true,
+  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, augmentTimer: true, shareStats: true,
 };
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };
@@ -43,6 +45,10 @@ export function loadApp(): AppState {
       if (session) {
         session.callouts = [null, null];
         session.announcement = null;
+        // A game saved by an older build has no tally, so it is not reported.
+        session.tally ??= null;
+        session.gameId ??= '';
+        session.startedAt ??= 0;
       }
       return { settings, session };
     }

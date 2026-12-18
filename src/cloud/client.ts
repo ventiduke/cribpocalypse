@@ -24,6 +24,10 @@ export interface CloudClient {
    * device's `uid` and the server's time as `createdAt`.
    */
   create(collection: string, id: string, data: Record<string, unknown>): Promise<void>;
+  /** The newest documents of a collection, newest first. `createdAt` comes back in milliseconds. */
+  latest(collection: string, most: number): Promise<Record<string, unknown>[]>;
+  /** This device's anonymous id. */
+  uid: string;
 }
 
 const REJECTED = ['invalid-argument', 'failed-precondition', 'out-of-range', 'already-exists'];
@@ -60,6 +64,21 @@ async function connect(): Promise<CloudClient> {
   const user = session.currentUser ?? (await auth.signInAnonymously(session)).user;
   const db = store.getFirestore(app);
   return {
+    uid: user.uid,
+    async latest(collection, most) {
+      try {
+        const found = await store.getDocs(store.query(
+          store.collection(db, collection), store.orderBy('createdAt', 'desc'), store.limit(most),
+        ));
+        return found.docs.map((doc) => {
+          const data = doc.data() as Record<string, unknown>;
+          const at = data.createdAt as { toMillis?: () => number } | undefined;
+          return { ...data, id: doc.id, createdAt: at?.toMillis ? at.toMillis() : 0 };
+        });
+      } catch (error) {
+        throw classify(error);
+      }
+    },
     async create(collection, id, data) {
       try {
         await store.setDoc(store.doc(db, collection, id), {

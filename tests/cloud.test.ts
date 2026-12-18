@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
-  CloudClient, CloudError, FEEDBACK_LIMITS, FeedbackInput, MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, OutboxItem,
-  OutboxStore, classify, clip, enqueue, feedbackDoc, flush, newId, sendFeedback,
+  CloudClient, CloudError, FEEDBACK_LIMITS, FeedbackInput, GAME_LIMITS, GameReport, MAX_AGE_MS, MAX_ITEMS,
+  MAX_REFUSALS, OutboxItem, OutboxStore, classify, clip, enqueue, feedbackDoc, flush, gameDoc, loadGames, newId,
+  reportGame, sendFeedback, storedGame,
 } from '../src/cloud';
 
 function memoryStore(items: OutboxItem[] = []): OutboxStore & { items: OutboxItem[] } {
@@ -18,6 +19,11 @@ function fakeServer(fail: (id: string, attempt: number) => CloudError | null = (
   const docs: { collection: string; id: string; data: Record<string, unknown> }[] = [];
   const attempts: Record<string, number> = {};
   const client: CloudClient = {
+    uid: 'device-1',
+    async latest(collection, most) {
+      return docs.filter((d) => d.collection === collection).slice(-most).reverse()
+        .map((d, i) => ({ ...d.data, id: d.id, uid: 'device-1', createdAt: 1000 - i }));
+    },
     async create(collection, id, data) {
       attempts[id] = (attempts[id] ?? 0) + 1;
       const error = fail(id, attempts[id]);
@@ -159,5 +165,57 @@ describe('feedback notes', () => {
   test('ids do not repeat', () => {
     const ids = new Set(Array.from({ length: 500 }, newId));
     expect(ids.size).toBe(500);
+  });
+});
+
+describe('game records', () => {
+  const report = (over: Partial<GameReport> = {}): GameReport => ({
+    build: 'abc123', seed: 77, level: 'medium', augments: true, rounds: 8, won: true, you: 121, opponent: 96,
+    skunk: 0, seconds: 640, data: [{ rounds: [1, 2, 3], points: [] }, { points: [] }], writtenAt: 1700000000000,
+    ...over,
+  });
+
+  test('a game is one flat document with its detail as JSON', () => {
+    expect(gameDoc(report())).toEqual({
+      v: 1, build: 'abc123', seed: 77, level: 'medium', augments: true, rounds: 8, won: true, you: 121,
+      opponent: 96, skunk: 0, seconds: 640, data: '{"rounds":[1,2,3],"points":[]}', writtenAt: 1700000000000,
+    });
+  });
+
+  test('detail that is too long falls back to the shorter account', () => {
+    const long = { rounds: 'x'.repeat(GAME_LIMITS.data), points: [] };
+    expect(gameDoc(report({ data: [long, { points: [] }] })).data).toBe('{"points":[]}');
+    expect(gameDoc(report({ data: [long, long] })).data).toBe('{}');
+  });
+
+  test('numbers are kept inside what the rules allow', () => {
+    const doc = gameDoc(report({ rounds: 0, you: 5000, opponent: -3, skunk: 9, seconds: Number.NaN, seed: 1.5 }));
+    expect(doc).toMatchObject({ rounds: 1, you: 999, opponent: 0, skunk: 2, seconds: 0, seed: 0 });
+  });
+
+  test('the same game is not queued or recorded twice', async () => {
+    const store = memoryStore();
+    let online = false;
+    const server = fakeServer(() => (online ? null : new CloudError('offline', 'no network')));
+    expect(await reportGame('game-1', report(), store, server.connect)).toBe('saved');
+    expect(await reportGame('game-1', report(), store, server.connect)).toBe('saved');
+    expect(store.items).toHaveLength(1);
+    online = true;
+    expect(await reportGame('game-2', report({ seed: 78 }), store, server.connect)).toBe('sent');
+    expect(server.docs.map((d) => [d.collection, d.id])).toEqual([['games', 'game-1'], ['games', 'game-2']]);
+  });
+
+  test('games come back newest first, and anything that is not a game is left out', async () => {
+    const store = memoryStore();
+    const server = fakeServer();
+    await reportGame('game-1', report(), store, server.connect);
+    await reportGame('game-2', report({ seed: 78, won: false }), store, server.connect);
+    const loaded = await loadGames(500, server.connect);
+    expect(loaded.uid).toBe('device-1');
+    expect(loaded.games.map((g) => [g.id, g.seed, g.won])).toEqual([['game-2', 78, false], ['game-1', 77, true]]);
+    expect(loaded.games[0].data).toEqual({ rounds: [1, 2, 3], points: [] });
+
+    expect(storedGame({ v: 2, data: '{}' })).toBeNull();
+    expect(storedGame({ v: 1, data: 'not json', seed: 'x', won: 'yes' })).toMatchObject({ data: null, seed: 0, won: false });
   });
 });

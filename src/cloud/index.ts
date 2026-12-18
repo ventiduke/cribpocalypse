@@ -2,10 +2,13 @@
 
 import { CloudClient, cloudClient } from './client';
 import { FeedbackInput, feedbackDoc, newId } from './feedback';
+import { GameReport, StoredGame, gameDoc, storedGame } from './games';
 import { FlushResult, OutboxStore, deviceStore, enqueue, flush } from './outbox';
 
 export { FEEDBACK_KINDS, FEEDBACK_LIMITS, clip, feedbackDoc, newId } from './feedback';
 export type { FeedbackInput, FeedbackKind } from './feedback';
+export { GAME_LIMITS, GAME_VERSION, gameDoc, storedGame } from './games';
+export type { GameReport, StoredGame } from './games';
 export { CloudError, classify } from './client';
 export type { CloudClient, CloudFailure } from './client';
 export { MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, deviceStore, enqueue, flush } from './outbox';
@@ -42,4 +45,31 @@ export async function sendFeedback(
   if (busy) await busy.catch(() => undefined);
   const result = await flushOutbox(store, connect);
   return result.sent.includes(id) ? 'sent' : 'saved';
+}
+
+/**
+ * Files the record of a finished game under the game's own id, so the same
+ * game is never recorded twice. It goes through the outbox like a note.
+ */
+export async function reportGame(
+  id: string, report: GameReport, store: OutboxStore = deviceStore, connect: () => Promise<CloudClient> = cloudClient,
+): Promise<'sent' | 'saved'> {
+  const busy = flushing;
+  enqueue(store, { id, collection: 'games', data: gameDoc(report), queuedAt: Date.now() });
+  if (busy) await busy.catch(() => undefined);
+  const result = await flushOutbox(store, connect);
+  return result.sent.includes(id) ? 'sent' : 'saved';
+}
+
+export interface GamesLoaded {
+  games: StoredGame[];
+  /** This device's id, to pick out its own games. */
+  uid: string;
+}
+
+/** The most recent game records, newest first. Throws a CloudError when they cannot be read. */
+export async function loadGames(most = 500, connect: () => Promise<CloudClient> = cloudClient): Promise<GamesLoaded> {
+  const client = await connect();
+  const docs = await client.latest('games', most);
+  return { uid: client.uid, games: docs.map(storedGame).filter((g): g is StoredGame => g !== null) };
 }

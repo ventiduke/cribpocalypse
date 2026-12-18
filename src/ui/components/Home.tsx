@@ -19,9 +19,10 @@ interface Props {
   onNew: () => void;
   onContinue: () => void;
   onPractice: (drill: Drill) => void;
+  onStats: () => void;
 }
 
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
   const [feedback, setFeedback] = useState(false);
   return (
@@ -55,7 +56,11 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
           </div>
         </section>
         <p className="muted small">
-          Prototype build. Your game is saved on this device.{' '}
+          Prototype build. Your game is saved on this device.
+          {settings.shareStats && ' Finished games send anonymous stats; you can turn that off under More settings.'}
+        </p>
+        <p className="home-links">
+          <button type="button" className="link" onClick={onStats}>Playtest stats</button>
           <button type="button" className="link" onClick={() => setFeedback(true)}>Send feedback</button>
         </p>
       </div>

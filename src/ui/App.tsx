@@ -2,21 +2,41 @@ import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
-import { flushOutbox, outboxWaiting } from '../cloud';
+import { Stats } from './components/Stats';
+import { gameReport } from './report';
+import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
 import { SessionAction, newSession, reduceSession } from './session';
 import { AppState, Settings, loadApp, loadBest, randomSeed, saveApp, saveBest } from './storage';
 
-type Screen = 'home' | 'game' | Drill;
+const REPORTED_KEY = 'cribpocalypse:reported';
+
+function wasReported(gameId: string): boolean {
+  try {
+    return localStorage.getItem(REPORTED_KEY) === gameId;
+  } catch {
+    return false;
+  }
+}
+
+function markReported(gameId: string): void {
+  try {
+    localStorage.setItem(REPORTED_KEY, gameId);
+  } catch {
+    // Without storage the outbox still refuses to queue the same game twice.
+  }
+}
+
+type Screen = 'home' | 'game' | 'stats' | Drill;
 
 type AppAction =
-  | { type: 'new'; seed: number }
+  | { type: 'new'; seed: number; id: string; at: number }
   | { type: 'session'; action: SessionAction }
   | { type: 'settings'; patch: Partial<Settings> };
 
 function reduce(state: AppState, a: AppAction): AppState {
   switch (a.type) {
     case 'new':
-      return { ...state, session: newSession(a.seed, state.settings.augments) };
+      return { ...state, session: newSession(a.seed, state.settings.augments, a.id, a.at) };
     case 'session': {
       if (!state.session) return state;
       const session = reduceSession(state.session, a.action);
@@ -49,10 +69,23 @@ export function App() {
     (window as unknown as { __crib?: unknown }).__crib = state.session;
   }, [state.session]);
 
+  // A finished game is reported once, if the player shares stats.
+  const session = state.session;
+  const over = session?.game.phase === 'gameOver';
+  const share = state.settings.shareStats;
+  useEffect(() => {
+    if (!session || !over || !share || wasReported(session.gameId)) return;
+    const report = gameReport(session, state.settings, Date.now());
+    if (!report) return;
+    markReported(session.gameId);
+    void reportGame(session.gameId, report).catch(() => undefined);
+    // Runs only when a game ends, or the player changes their mind about sharing.
+  }, [over, share, session?.gameId]);
+
   const sessionDispatch = useCallback((action: SessionAction) => dispatch({ type: 'session', action }), []);
   const onSettings = useCallback((patch: Partial<Settings>) => dispatch({ type: 'settings', patch }), []);
   const newGame = useCallback(() => {
-    dispatch({ type: 'new', seed: randomSeed() });
+    dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now() });
     setScreen('game');
   }, []);
   const goHome = useCallback(() => setScreen('home'), []);
@@ -67,10 +100,13 @@ export function App() {
     return <DiscardTrainer sound={state.settings.sound} best={best.discard} onBest={onDiscardBest} onExit={goHome} />;
   }
 
+  if (screen === 'stats') return <Stats onExit={goHome} />;
+
   if (screen === 'home' || !state.session) {
     return (
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
-        onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen} />
+        onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
+        onStats={() => setScreen('stats')} />
     );
   }
   return (

@@ -9,6 +9,7 @@ import {
 import { Card, cardText } from '../engine/cards';
 import { GameEvent, GameState, cutForDealPack, teamOf } from '../engine/game';
 import { RngState, nextInt, seedRng } from '../engine/rng';
+import { GameTally, newTally, tallyStep } from '../stats';
 import { ScoreItem, itemText } from '../engine/scoring';
 
 export const HUMAN = 0;
@@ -73,6 +74,12 @@ export interface Session {
   /** Events from the latest step, for sound. `step` changes on every step. */
   lastEvents: MatchEvent[];
   step: number;
+  /** The game in numbers, for the report sent when it ends. Null for a game saved before reports existed. */
+  tally: GameTally | null;
+  /** Names this game in its report, so it is never sent twice. */
+  gameId: string;
+  /** When the game began, by the device's clock. */
+  startedAt: number;
 }
 
 export const matchOf = (session: Session): Match => ({ game: session.game, aug: session.aug });
@@ -90,7 +97,7 @@ const emptyStats = (): PlayerStats => ({
 });
 const emptyRound = (): RoundStats => ({ pegging: 0, hand: 0, crib: 0 });
 
-export function newSession(seed: number, augments = true): Session {
+export function newSession(seed: number, augments = true, gameId = '', startedAt = 0): Session {
   const { game, aug } = createMatch({ players: 2, seed }, { enabled: augments });
   return {
     game,
@@ -106,6 +113,9 @@ export function newSession(seed: number, augments = true): Session {
     roundStats: [emptyRound(), emptyRound()],
     lastEvents: [],
     step: 0,
+    tally: newTally(2),
+    gameId,
+    startedAt,
   };
 }
 
@@ -337,6 +347,7 @@ function step(session: Session, action: MatchAction, aiRng: RngState): Session {
     roundStats: session.roundStats.map((r) => ({ ...r })),
     lastEvents: result.events,
     step: session.step + 1,
+    tally: session.tally ? tallyStep(session.tally, matchOf(session), action, result) : null,
   };
   absorb(s, result.events, session);
   if (s.log.length > 400) s.log = s.log.slice(-400);

@@ -25,7 +25,7 @@ Update this table whenever a milestone lands.
 | M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eleven more augments after the third |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
-| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Started: feedback form is in |
+| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Started: feedback form and telemetry are in |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -72,6 +72,7 @@ src/ai/                  AI players
 src/augments/            Augment registry, effects, delivery (M7)
 src/practice/            Practice drills: dealing, grading and scoring (M9)
 src/cloud/               Firebase: sign-in, the outbox and what gets sent (M10)
+src/stats/               Game tallies and summaries, shared by the simulator and the game (M10)
 src/ui/                  React app
 firestore.rules          What the game may do with the database (M10)
 data/augments/           One JSON file per augment (M7)
@@ -424,16 +425,27 @@ and talks to one Firebase project from the browser, on the free plan, so there i
       idea, balance, other), up to 2,000 characters and an optional name. It carries the build,
       where the player was, the seed, round, scores, held augments, the latest log lines, screen
       size and browser, and the form says so. Notes land in the `feedback` collection.
-- [ ] **Telemetry.** One record per game: augments drawn and played, points per play, round
-      scores with and without augments. The simulator already computes these.
+- [x] **Telemetry.** A finished game sends one record to the `games` collection: build, seed,
+      opponent level, scores, rounds, seconds played, and the same tally the simulator keeps
+      (points by source, each round's dealer and scores, and for each seat the augments drawn,
+      played and what each play was worth). The tally code moved to `src/stats/` so the game
+      and the simulator count the same way. A record is about 1.5 kB and is sent once; a game
+      abandoned part-way sends nothing. "Share stats" in the settings turns it off, and the
+      title screen says it is on.
+- [x] **Stats page.** "Playtest stats" on the title screen reads the latest 500 records and
+      shows games, win rate against the AI, rounds a game, skunks, dealer and non-dealer round
+      scores, and a row for each augment: drawn, played, points a play, and the round score
+      when it was played. It can be narrowed to this device, and switched between the player's
+      augments and the AI's.
 - [ ] **Two phones.** Needs the Realtime Database, a lobby with a room code, and a table that
       shows a human opponent.
 - [ ] **Leaderboards and stats.** Personal stats can stay on the device; a shared board needs a
       nickname and a collection.
 
 The rules in `firestore.rules` are the only gate, because the browser writes to the database
-directly: a signed-in device may create a note whose every field is the right type and length,
-and nothing else. Rules are published by pasting the file into the Firebase console. On the free
+directly: a signed-in device may create a note or a game record whose every field is the right
+type and length, may read game records (at most 500 at a time), and nothing else. Notes cannot
+be read from the game. Rules are published by pasting the file into the Firebase console. On the free
 plan a score reported by a browser cannot be verified, so a leaderboard is for friends, not for
 the public.
 
@@ -458,7 +470,8 @@ the public.
 | UI | Automated browser playthrough of a full game, the augment flow and both drills, and screenshots at phone sizes |
 | Practice drills | Seeded puzzle generation, grading order and point rules |
 | Layering | A test that fails if `engine` imports from outside itself |
-| Cloud | The outbox and note shaping against a fake server; the form in a browser against the real project. The rules themselves are not tested automatically |
+| Cloud | The outbox, note and game-record shaping against a fake server; the form in a browser against the real project. The rules themselves are not tested automatically |
+| Stats | The live tally against the simulator's, a round trip through the stored record, junk records, and the summaries. The stats page in a browser against stand-in records |
 
 ## Risks
 
@@ -477,6 +490,7 @@ the public.
 | How the site is deployed | Built output committed to the root of `main` |
 | Shared services | One Firebase project on the free plan, called from the browser. No server code |
 | Who can send a note | Any device, signed in anonymously. No account or name is needed |
+| Who can read game records | Any signed-in device, so the stats page works for every tester. A record holds no name and no note text, only a device id and the game's numbers |
 | Go during pegging | Called automatically for a player with no legal card, and shown on screen |
 | Cutting the starter | The non-dealer taps a card in a face-down spread; the AI cuts at random. The same for the cut for deal |
 | Pair and run display | Grouped: a pair is one item for 2, three of a kind one item for 6, and a run with a paired card is one item (double run for 8, triple run for 15, double double run for 16) |

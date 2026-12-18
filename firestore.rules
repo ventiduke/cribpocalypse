@@ -36,5 +36,42 @@ service cloud.firestore {
         && request.resource.data.writtenAt is int
         && request.resource.data.createdAt == request.time;
     }
+
+    // One record for each finished game, for balance numbers. A signed-in
+    // device may add a record, and any signed-in device may read them: the
+    // stats page adds them up. They hold scores and augment counts, no names.
+    // Nobody can change or delete one from the game.
+    // Keep in step with src/cloud/games.ts.
+    match /games/{game} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+          'uid', 'v', 'build', 'seed', 'level', 'augments', 'rounds', 'won', 'you',
+          'opponent', 'skunk', 'seconds', 'data', 'writtenAt', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+          'uid', 'v', 'build', 'seed', 'level', 'augments', 'rounds', 'won', 'you',
+          'opponent', 'skunk', 'seconds', 'data', 'writtenAt', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.v == 1
+        && text(request.resource.data.build, 0, 40)
+        && text(request.resource.data.level, 0, 12)
+        && text(request.resource.data.data, 2, 12000)
+        && request.resource.data.augments is bool
+        && request.resource.data.won is bool
+        && request.resource.data.seed is int
+        && request.resource.data.rounds is int
+        && request.resource.data.rounds >= 1 && request.resource.data.rounds <= 200
+        && request.resource.data.you is int
+        && request.resource.data.you >= 0 && request.resource.data.you <= 999
+        && request.resource.data.opponent is int
+        && request.resource.data.opponent >= 0 && request.resource.data.opponent <= 999
+        && request.resource.data.skunk is int
+        && request.resource.data.skunk >= 0 && request.resource.data.skunk <= 2
+        && request.resource.data.seconds is int
+        && request.resource.data.seconds >= 0 && request.resource.data.seconds <= 86400
+        && request.resource.data.writtenAt is int
+        && request.resource.data.createdAt == request.time;
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && request.query.limit <= 500;
+    }
   }
 }

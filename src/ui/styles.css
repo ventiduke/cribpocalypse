@@ -601,6 +601,34 @@ button.card:disabled { opacity: 1; }
 .note::placeholder, .note-name::placeholder { color: var(--muted); opacity: 0.8; }
 .link { background: none; border: 0; padding: 6px 2px; font: inherit; color: var(--brass); text-decoration: underline; cursor: pointer; }
 .link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+.home-links { display: flex; gap: 22px; justify-content: center; font-size: 0.9rem; }
+
+/* Playtest stats: headline numbers, then one row for each augment. */
+.stats {
+  height: 100dvh; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.stats > * { flex: none; width: 100%; max-width: 720px; }
+.stats .segmented button { min-height: 34px; padding: 0 12px; }
+.stats-filter { max-width: 320px; }
+.stats-state { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 28px 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(140px, 30%), 1fr)); gap: 8px; }
+.tile {
+  display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; text-align: left;
+  background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.tile-label { font-size: 0.8rem; color: var(--muted); }
+.tile-value { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.tile-note { font-size: 0.75rem; color: var(--muted); }
+.stats-augments { display: grid; gap: 10px; }
+.stats-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.stats-head h2 { font-size: 1.15rem; }
+.stats table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.stats th, .stats td { padding: 7px 6px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.stats thead th { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); vertical-align: bottom; }
+.stats th:first-child { text-align: left; }
+.stats tbody th { font-weight: 600; }
+.stats-augments p { text-align: left; }
 .home-actions .btn { min-height: 50px; font-size: 1.05rem; }
 
 .home-practice { width: 100%; display: grid; gap: 8px; text-align: left; }

@@ -46,4 +46,9 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
   the Firebase console (Firestore Database → Rules → Publish). Nothing deploys it automatically.
 - **Reading notes.** Firebase console → Firestore Database → Data → `feedback`. The game can add
   notes but cannot read them.
-- **No connection.** Notes are saved on the device and sent the next time the game opens online.
+- **Game records.** Each finished game adds one record to `games` (scores, rounds, and what every
+  augment was worth), unless the player turns off "Share stats". "Playtest stats" on the title
+  screen reads the latest 500 and summarises them. The counting lives in `src/stats/` and is the
+  same code `npm run sim` uses.
+- **No connection.** Notes and game records are saved on the device and sent the next time the
+  game opens online.
