@@ -6,14 +6,14 @@ import { Match, MatchAction } from '../augments';
 import { Action, GameState } from '../engine/game';
 import { RngState, nextInt } from '../engine/rng';
 import { PlayerView, viewFor } from '../engine/view';
-import { chooseAugmentAction } from './augments';
+import { chooseAugmentAction, chooseAugmentDiscard } from './augments';
 import { rankDiscards } from './discard';
 import { bestDoublePlay, estimatePlays, greedyPlay, legalCards } from './pegging';
 
 export { rankDiscards, cribValue } from './discard';
 export type { DiscardOption } from './discard';
 export { bestDoublePlay, estimatePlays, greedyPlay, legalCards } from './pegging';
-export { chooseAugmentAction, estimateGain, PLAY_THRESHOLD } from './augments';
+export { chooseAugmentAction, chooseAugmentDiscard, estimateGain, PLAY_THRESHOLD } from './augments';
 
 export const AI_LEVELS = ['easy', 'medium', 'hard'] as const;
 export type AiLevel = (typeof AI_LEVELS)[number];
@@ -77,6 +77,11 @@ export function chooseMatchAction(
     if (match.aug.active.some((e) => e.player === player && e.playsLeft !== undefined)) {
       return [{ type: 'play', player, card: greedyPlay(view).id }, rng];
     }
+  }
+  if (level !== 'easy' && game.phase === 'discard') {
+    // An augment that pays for the shape of the hand has a say in what is kept.
+    const cards = chooseAugmentDiscard(match, player);
+    if (cards) return [{ type: 'discard', player, cards }, rng];
   }
   return chooseAction(game, player, level, rng);
 }

@@ -1,0 +1,20 @@
+{
+  "id": "photo-finish",
+  "name": "Photo Finish",
+  "text": "Play any time before the hands are counted. This round nobody wins by reaching 121 first: the round is played and counted to the end, crib included, and the higher total wins. If the totals are level, whoever got there first wins.",
+  "summary": "Nobody wins on reaching 121 this round. Everything is counted, then the higher total wins.",
+  "window": [
+    "discard",
+    "beforeCut",
+    "afterCut",
+    "pegging"
+  ],
+  "duration": "thisRound",
+  "effect": {
+    "handler": "playOut"
+  },
+  "rarity": "rare",
+  "tags": [
+    "rules"
+  ]
+}

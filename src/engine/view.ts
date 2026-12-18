@@ -27,6 +27,8 @@ export interface PlayerView {
   discardNeed: number;
   /** Who the crib will be counted for. */
   cribOwner: number;
+  /** True while the round is being played to its end before anyone can win. */
+  playOut: boolean;
   peg: PegState;
   scores: number[];
   /** How many cards each player still holds. */
@@ -49,6 +51,7 @@ export function viewFor(state: GameState, player: number): PlayerView {
     extraStarter: state.extraStarter,
     discardNeed: discardNeed(state, player),
     cribOwner: cribOwnerOf(state),
+    playOut: state.playOut,
     peg: state.peg,
     scores: state.scores,
     handSizes: state.hands.map((h) => h.length),

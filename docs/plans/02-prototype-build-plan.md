@@ -22,7 +22,7 @@ Update this table whenever a milestone lands.
 | M4 | Playable two-player game in the browser | Done |
 | M5 | Polish: animation, sound, settings, summaries | Done, pending a playtest on real phones |
 | M6 | Three- and four-player games | Engine and simulation done; table UI not started |
-| M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eight more augments after the third |
+| M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eleven more augments after the third |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 
@@ -345,6 +345,43 @@ almost never shoots the moon. With eleven kinds in the deck a player holds 1.7 u
 at the end, down from 2.4. Games are a round and a half shorter than plain cribbage, and skunks
 are more common, which is the price of this many points entering the game.
 
+Three more augments followed the same playtest:
+
+| Augment | When | What it does | Rulings |
+| --- | --- | --- | --- |
+| Photo Finish | Any time before the hands are counted | Nobody wins by reaching 121 first this round. Pegging, both hands and the crib are all counted, then the higher total wins | It binds both players. Scores run past 121. Level totals go to whoever reached 121 first. If nobody gets there, the round ends as usual and the rule ends with it |
+| Twinsies | After the cut | Each card in your hand with the starter's number pays half that number, rounded up | On top of the pair. An ace pays 1, a face card counts as 10 and pays 5. Each matching card pays. Hand only, not the crib. A second starter counts too; a Finders Keepers hand has no starter, so it pays nothing |
+| Suit Up | After the cut | A hand with one card of each suit scores 8 more | The starter is not part of it. Hand only, not the crib |
+
+Photo Finish is the one that touched the engine: the game state has a flag that stops a score of
+121 from ending the game, and the winner is settled after the crib is counted. The board stands
+both pegs side by side in the last hole, the score badges show the real totals, and the game-over
+sheet says who got to 121 first.
+
+Measured on Dec 18, 2026, medium vs medium over 2,000 games, all fourteen augments:
+
+| | Eleven augments | Fourteen augments |
+| --- | --- | --- |
+| Rounds per game | 7.4 | 7.4 |
+| Dealer / non-dealer points per round | 17.8 / 12.9 | 18.0 / 12.9 |
+| Skunk rate | 19.8% | 18.6% |
+
+| Augment | Drawn per game | Played per game | Points per play |
+| --- | --- | --- | --- |
+| Suit Up | 1.1 | 0.9 | +6.9 |
+| Twinsies | 1.1 | 0.6 | +3.9 |
+| Photo Finish | 1.0 | 0.06 | see below |
+
+The other eleven cards measure as before (I'm the Captain Now +8.2 a play), each drawn about 1.1
+times a game now that the deck holds fourteen kinds.
+
+**Suit Up is the second strongest card.** The AI throws to keep four suits when it holds the card,
+so it lands most of the time it is drawn. The 6.9 leaves out what the hand gave up to get there,
+which the simulation does not measure, so the true figure is lower. **Twinsies** waits for a
+match, which comes about one round in four; the AI holds back a match worth a single point.
+**Photo Finish** is rare by nature: 5.9% of games ended on a played-out round. In 41% of those
+the first player to 121 lost, and the side that played the card won 70% of them.
+
 ### M8 — Delivery experiments
 
 - [ ] Config files for the simulation; per-augment-play rows as CSV. (Per-game rows as JSON are in:
@@ -375,7 +412,7 @@ what it returns.
    clock is too short or too long, whether the dock is noticed, and whether the mini-games are fun
    for more than one run.
 2. **Decide the open calls** in the decisions table at the end, and the visual direction.
-3. **Tune the eleven augments** using the numbers under M7: I'm the Captain Now first, then Shoot
+3. **Tune the fourteen augments** using the numbers under M7: I'm the Captain Now and Suit Up first, then Shoot
    the Moon. The AI's sense of when to play Mitosis and Double Trouble rests on rough constants.
 4. **M8:** the prepared-deck delivery model and simulation config files.
 5. **M6:** three- and four-player tables.

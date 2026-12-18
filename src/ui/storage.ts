@@ -31,7 +31,7 @@ export interface AppState {
 
 const KEY = 'cribpocalypse:v2';
 /** Bumped when a saved game from an older build can no longer be resumed. Settings carry over. */
-const VERSION = 3;
+const VERSION = 4;
 
 export function loadApp(): AppState {
   try {

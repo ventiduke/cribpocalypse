@@ -7,7 +7,7 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 ## What is here
 
 - Two-player cribbage to 121 against an AI at three levels, built for phones in either orientation.
-- Eleven augments dealt from a shared deck, from Double Down to I'm the Captain Now. Each augment
+- Fourteen augments dealt from a shared deck, from Double Down to Photo Finish. Each augment
   is a JSON file in `data/augments`.
   You play them from a dock under your hand, against a short clock.
 - You cut for the deal, and for the starter, by tapping a card in a face-down spread.

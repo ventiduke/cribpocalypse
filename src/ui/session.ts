@@ -270,6 +270,22 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         }
         break;
       }
+      case 'targetReached': {
+        // Two seats, two teams: the team is the seat.
+        const who = e.team;
+        const target = s.game.config.target;
+        const said = s.callouts[who];
+        const fresh = said && said.id !== before.callouts[who]?.id;
+        s.callouts[who] = {
+          id: s.nextId++, tone: 'score',
+          text: fresh ? `${said.text} · ${target}!` : `${target}! The round plays on`,
+        };
+        log({
+          kind: 'info', player: who,
+          text: `${NAMES[who]} ${verb(who, 'reach', 'reaches')} ${target}. The round plays on until everything is counted.`,
+        });
+        break;
+      }
       case 'gameOver': {
         const won = e.winner === teamOf(s.game.config, HUMAN);
         const skunk = Math.max(...e.skunks);

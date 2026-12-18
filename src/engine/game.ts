@@ -111,6 +111,13 @@ export interface GameState {
   backPegs: number[];
   /** Winning team, once the game is over. */
   winner: number | null;
+  /**
+   * When set, reaching the target does not end the game: the round is played
+   * and counted to the end, and the highest total wins.
+   */
+  playOut: boolean;
+  /** Teams that have reached the target while the round is played out, first one first. */
+  reached: number[];
 }
 
 // ---------------------------------------------------------------- actions
@@ -146,6 +153,10 @@ export type GameEvent =
   | { type: 'counted'; what: 'hand' | 'crib'; player: number; cards: Card[]; starters: Card[]; breakdown: ScoreBreakdown; /** The score before any augment changed it. */ natural: number }
   | { type: 'score'; player: number; team: number; points: number; source: ScoreSource; items: ScoreItem[]; total: number }
   | { type: 'roundEnd'; round: number }
+  /** From now on the round is played to its end before anyone can win. */
+  | { type: 'playOut' }
+  /** A team reached the target while the round is being played out. */
+  | { type: 'targetReached'; team: number; total: number }
   | { type: 'gameOver'; winner: number; scores: number[]; skunks: number[] };
 
 export interface StepResult {
@@ -207,6 +218,8 @@ export function createGame(config: Partial<GameConfig> = {}): GameState {
     scores: new Array(teams).fill(0),
     backPegs: new Array(teams).fill(0),
     winner: null,
+    playOut: false,
+    reached: [],
   };
 }
 
@@ -226,6 +239,7 @@ function clone(state: GameState): GameState {
     peg: { ...state.peg, played: [...state.peg.played], go: [...state.peg.go] },
     scores: [...state.scores],
     backPegs: [...state.backPegs],
+    reached: [...state.reached],
   };
 }
 
@@ -311,7 +325,10 @@ export function skunkLevel(score: number, target: number): number {
   return 0;
 }
 
-/** Adds points for a player's team. Ends the game if the team reaches the target. */
+/**
+ * Adds points for a player's team. Ends the game if the team reaches the
+ * target, unless the round is being played out.
+ */
 function award(
   s: GameState, events: GameEvent[], player: number, rawItems: ScoreItem[], source: ScoreSource, hooks?: Hooks,
 ): ScoreItem[] {
@@ -327,18 +344,41 @@ function pegPoints(
   if (points <= 0 || s.phase === 'gameOver') return;
   const team = teamOf(s.config, player);
   s.backPegs[team] = s.scores[team];
+  if (s.playOut) {
+    // Points run on past the target, and the winner is settled once the crib is counted.
+    s.scores[team] += points;
+    events.push({ type: 'score', player, team, points, source, items, total: s.scores[team] });
+    if (s.scores[team] >= s.config.target && !s.reached.includes(team)) {
+      s.reached.push(team);
+      events.push({ type: 'targetReached', team, total: s.scores[team] });
+    }
+    return;
+  }
   s.scores[team] = Math.min(s.config.target, s.scores[team] + points);
   events.push({ type: 'score', player, team, points, source, items, total: s.scores[team] });
-  if (s.scores[team] >= s.config.target) {
-    s.phase = 'gameOver';
-    s.winner = team;
-    events.push({
-      type: 'gameOver',
-      winner: team,
-      scores: [...s.scores],
-      skunks: s.scores.map((score, t) => (t === team ? 0 : skunkLevel(score, s.config.target))),
-    });
-  }
+  if (s.scores[team] >= s.config.target) endGame(s, events, team);
+}
+
+function endGame(s: GameState, events: GameEvent[], team: number): void {
+  s.phase = 'gameOver';
+  s.winner = team;
+  events.push({
+    type: 'gameOver',
+    winner: team,
+    scores: [...s.scores],
+    skunks: s.scores.map((score, t) => (t === team ? 0 : skunkLevel(score, s.config.target))),
+  });
+}
+
+/**
+ * Settles a round that was played out: the highest total wins, and on level
+ * totals the team that reached the target first.
+ */
+function settlePlayOut(s: GameState, events: GameEvent[]): void {
+  if (s.reached.length === 0) return;
+  const top = Math.max(...s.scores);
+  const winner = s.reached.find((team) => s.scores[team] === top) ?? s.reached[0];
+  endGame(s, events, winner);
 }
 
 // ---------------------------------------------------------------- steps
@@ -398,6 +438,8 @@ function deal(s: GameState, events: GameEvent[]): void {
   s.extraKeep = new Array(n).fill(0);
   s.noStarter = new Array(n).fill(false);
   s.burned = [];
+  s.playOut = false;
+  s.reached = [];
   s.peg = emptyPeg(n);
   s.countIndex = 0;
   const order = seatsFromDealer(s);
@@ -564,6 +606,7 @@ function count(s: GameState, events: GameEvent[], hooks?: Hooks): void {
   s.countIndex += 1;
   pegPoints(s, events, player, items, source);
   if (isCrib) {
+    if (s.playOut) settlePlayOut(s, events);
     if (s.phase === 'count') {
       s.phase = 'roundEnd';
       events.push({ type: 'roundEnd', round: s.round });
@@ -679,6 +722,17 @@ export function moveCard(state: GameState, from: number, to: number, id: string)
   s.hands[to].push(card);
   s.kept[to].push(card);
   return { state: s, events: [{ type: 'cardMoved', from, to, card }] };
+}
+
+/**
+ * For the rest of this round nobody wins by reaching the target: play and
+ * counting go on to the end of the crib, and the highest total wins.
+ */
+export function playOutRound(state: GameState): StepResult {
+  if (state.phase === 'gameOver') fail('the game is over');
+  const s = clone(state);
+  s.playOut = true;
+  return { state: s, events: [{ type: 'playOut' }] };
 }
 
 /** After their next card, the player plays again at once if they have a card that fits. */

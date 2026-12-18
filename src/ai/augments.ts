@@ -3,11 +3,11 @@
 // if that beats a threshold.
 
 import {
-  HeldAugment, Match, MatchAction, augmentDef, flushBonusPoints, longestSuit, playWindow,
-  playableAugments, windowBlockers,
+  HeldAugment, Match, MatchAction, augmentDef, flushBonusPoints, hasAllSuits, longestSuit, playWindow,
+  playableAugments, twinPoints, twinsOf, windowBlockers,
 } from '../augments';
 import { Card, fullDeck } from '../engine/cards';
-import { GameState, cribOwnerOf, startersFor, teamOf } from '../engine/game';
+import { GameState, cribOwnerOf, seatsFromDealer, startersFor, teamOf } from '../engine/game';
 import { scoreCards, scoreCardsTotal, subsets } from '../engine/scoring';
 import { viewFor } from '../engine/view';
 import { cribValue, rankDiscards } from './discard';
@@ -23,6 +23,10 @@ const SECOND_STARTER_HAND = 4.2;
 const SECOND_STARTER_CRIB = 3.6;
 /** Points per card still to be pegged. */
 const PEG_PER_CARD = 0.8;
+/** A kept hand the AI has not seen, or its own before the cut. */
+const AVERAGE_HAND = 8;
+/** How far ahead on totals the AI wants to be before it asks for everything to be counted. */
+const PLAY_OUT_MARGIN = 2;
 
 function unseenBy(match: Match, player: number): Card[] {
   const g = match.game;
@@ -53,6 +57,20 @@ function handWith(g: GameState, player: number, main: Card | null): number {
 function cribWith(g: GameState, main: Card): number {
   const starters = [main, g.extraStarter].filter((c): c is Card => c !== null);
   return scoreCardsTotal(g.crib, starters, true);
+}
+
+/**
+ * What a seat can expect to add before the round is over: cards still to peg,
+ * the hand, and the crib if it is theirs. `seer` knows only their own cards.
+ */
+function restOfRound(g: GameState, seat: number, seer: number): { peg: number; hand: number; crib: number } {
+  const own = seat === seer;
+  const cards = g.phase === 'pegging' ? g.hands[seat].length : 4;
+  const peg = g.phase === 'count' ? 0 : cards * PEG_PER_CARD;
+  const hand = own && g.starter ? handWith(g, seat, g.starter) : AVERAGE_HAND;
+  let crib = 0;
+  if (ownsCrib(g, seat)) crib = own && g.thrown[seat].length > 0 ? cribValue(g.thrown[seat]) : AVERAGE_CRIB;
+  return { peg, hand, crib };
 }
 
 function average(cards: readonly Card[], value: (card: Card) => number): number {
@@ -162,9 +180,58 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
       const single = Math.max(0, ...legalCards(view).map((c) => immediatePoints(view, c)));
       return double.points - single;
     }
+    case 'playOut': {
+      // Worth it when they would get to the target first and we would still out-count them.
+      const team = teamOf(g.config, player);
+      const rival = g.hands.map((_h, seat) => seat)
+        .filter((seat) => teamOf(g.config, seat) !== team)
+        .sort((a, b) => g.scores[teamOf(g.config, b)] - g.scores[teamOf(g.config, a)])[0];
+      const mine = restOfRound(g, player, player);
+      const theirs = restOfRound(g, rival, player);
+      const myNeed = g.config.target - g.scores[team];
+      const theirNeed = g.config.target - g.scores[teamOf(g.config, rival)];
+      const myTotal = mine.peg + mine.hand + mine.crib - myNeed;
+      const theirTotal = theirs.peg + theirs.hand + theirs.crib - theirNeed;
+      if (theirTotal < 0) return -Infinity; // they are not getting there this round
+      // The non-dealer counts first. They beat us to it by counting before us, or by pegging out.
+      const theyCountFirst = seatsFromDealer(g).indexOf(rival) < seatsFromDealer(g).indexOf(player);
+      const threat = theyCountFirst
+        ? theirNeed <= theirs.peg + theirs.hand
+        : theirNeed <= theirs.peg + 1 || myNeed > mine.peg + mine.hand;
+      return threat && myTotal - theirTotal > PLAY_OUT_MARGIN ? myTotal - theirTotal : -Infinity;
+    }
+    case 'starterTwins': {
+      // Known once the starter is up. A single point is held back for a better match.
+      const points = twinsOf(hand, startersFor(g, player)).reduce((sum, card) => sum + twinPoints(card), 0);
+      return points > 0 ? points + 0.5 : -Infinity;
+    }
+    case 'allSuits':
+      return hasAllSuits(hand) ? Number(def.effect.points ?? 8) : -Infinity;
     default:
       return -Infinity;
   }
+}
+
+/**
+ * The throw to make when a held or active augment pays for the shape of the
+ * kept hand, or null when no augment has a say and the usual throw stands.
+ */
+export function chooseAugmentDiscard(match: Match, player: number): string[] | null {
+  const g = match.game;
+  if (g.phase !== 'discard') return null;
+  const ids = [
+    ...match.aug.hands[player].map((held) => held.id),
+    ...match.aug.active.filter((effect) => effect.player === player).map((effect) => effect.id),
+  ];
+  const suited = ids.map(augmentDef).find((def) => def.effect.handler === 'allSuits');
+  if (!suited) return null;
+  const bonus = Number(suited.effect.points ?? 8);
+  let best: { thrown: Card[]; value: number } | null = null;
+  for (const option of rankDiscards(viewFor(g, player))) {
+    const value = option.value + (hasAllSuits(option.keep) ? bonus : 0);
+    if (!best || value > best.value) best = { thrown: option.thrown, value };
+  }
+  return best ? best.thrown.map((card) => card.id) : null;
 }
 
 /** The card to hand over when an augment asks for one: the one the hand misses least. */

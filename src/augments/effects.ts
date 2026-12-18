@@ -1,10 +1,10 @@
 // Effect handlers: what an augment does. A definition names a handler and its
 // parameters, so several cards can share one handler.
 
-import { Card } from '../engine/cards';
+import { Card, SUITS, cardValue, rankLabel } from '../engine/cards';
 import {
   Award, GameEvent, GameState, Hooks, cribOwnerOf, discardNeed, drawExtraStarter, grantPlayAgain,
-  keepExtraCards, moveCard, redrawStarter, takeCrib, teamOf,
+  keepExtraCards, moveCard, playOutRound, redrawStarter, takeCrib, teamOf,
 } from '../engine/game';
 import { nextInt } from '../engine/rng';
 import { ScoreItem, totalOf } from '../engine/scoring';
@@ -59,6 +59,20 @@ export function flushBonusPoints(def: AugmentDef, size: number): number {
   const top = Math.max(...Object.keys(multipliers).map(Number));
   const factor = multipliers[String(Math.min(size, top))];
   return factor ? size * factor : 0;
+}
+
+/** The cards among `cards` whose rank matches one of the starters. */
+export function twinsOf(cards: readonly Card[], starters: readonly Card[]): Card[] {
+  return cards.filter((card) => starters.some((starter) => starter.rank === card.rank));
+}
+
+/** What one card that matches the starter pays: half its counting value, rounded up. */
+export function twinPoints(card: Card): number {
+  return Math.ceil(cardValue(card) / 2);
+}
+
+export function hasAllSuits(cards: readonly Card[]): boolean {
+  return SUITS.every((suit) => cards.some((card) => card.suit === suit));
 }
 
 export const HANDLERS: Record<string, EffectHandler> = {
@@ -178,6 +192,46 @@ export const HANDLERS: Record<string, EffectHandler> = {
         ...award.items.filter((item) => item.kind !== 'flush'),
         augmentItem(def, points, `${def.name}: flush of ${suited.length}`, suited),
       ];
+    },
+  },
+
+  /**
+   * Nobody wins by reaching the target this round: it is played and counted
+   * to the end and the highest total wins. The engine does the work.
+   */
+  playOut: {
+    canPlay: (game) => !game.playOut,
+    onPlay(ctx) {
+      const result = playOutRound(ctx.game);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /**
+   * Each card in the player's hand with the same rank as a starter pays half
+   * its counting value, rounded up, on top of the pair it makes.
+   */
+  starterTwins: {
+    modifyScore(def, effect, award) {
+      if (award.source !== 'hand' || award.player !== effect.player || !award.cards) return award.items;
+      const starters = award.starters ?? [];
+      const twins = twinsOf(award.cards, starters);
+      return [
+        ...award.items,
+        ...twins.map((card) => augmentItem(
+          def, twinPoints(card), `${def.name}: ${rankLabel(card.rank)} matches the starter`,
+          [card, ...starters.filter((starter) => starter.rank === card.rank)],
+        )),
+      ];
+    },
+  },
+
+  /** A hand holding every suit pays a fixed amount. The starter is not part of it. Params: points. */
+  allSuits: {
+    modifyScore(def, effect, award) {
+      if (award.source !== 'hand' || award.player !== effect.player || !award.cards) return award.items;
+      if (!hasAllSuits(award.cards)) return award.items;
+      return [...award.items, augmentItem(def, Number(def.effect.points ?? 8), `${def.name}: all four suits`, award.cards)];
     },
   },
 };

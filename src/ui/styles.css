@@ -765,7 +765,7 @@ button.card:disabled { opacity: 1; }
   .count-panel.wide { --cw: clamp(28px, 12.5dvh, 52px); }
   .count-items { min-height: 56px; }
   .sheet th, .sheet td { padding: 1px 8px; }
-  .sheet.gameover { max-width: 640px; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; align-items: center; }
+  .sheet.gameover { max-width: 640px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
   .sheet.gameover table { grid-column: 2; grid-row: 1 / span 2; }
   .sheet.gameover .row { grid-column: 1; }
   .gameover h2 { font-size: 1.5rem; }

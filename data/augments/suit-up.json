@@ -1,0 +1,16 @@
+{
+  "id": "suit-up",
+  "name": "Suit Up",
+  "text": "Play after the cut. This round, if your hand holds one card of each suit, it scores 8 more points. The starter is not part of it.",
+  "summary": "A hand with one card of each suit scores 8 more points.",
+  "window": "afterCut",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "allSuits",
+    "points": 8
+  },
+  "rarity": "uncommon",
+  "tags": [
+    "scoring"
+  ]
+}

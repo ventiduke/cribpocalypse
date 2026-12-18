@@ -233,6 +233,11 @@ export function GameOver({ game, stats, augments, onAgain, onHome }: {
         <p className="eyebrow">{game.round} {game.round === 1 ? 'round' : 'rounds'}</p>
         <h2>{won ? 'You win' : 'Opponent wins'}</h2>
         <p className="final">{game.scores[0]} – {game.scores[1]}</p>
+        {game.playOut && game.reached.length > 0 && (
+          <p className="muted small">
+            Everything was counted before the winner was called. {game.reached[0] === HUMAN ? 'You' : 'Your opponent'} reached {game.config.target} first.
+          </p>
+        )}
         {skunk > 0 && <p className="skunk">{skunk === 2 ? 'Double skunk' : 'Skunk'}: {won ? 'they' : 'you'} finished under {skunk === 2 ? 61 : 91}.</p>}
       </div>
       <table>

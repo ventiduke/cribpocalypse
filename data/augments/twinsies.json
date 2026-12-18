@@ -1,0 +1,15 @@
+{
+  "id": "twinsies",
+  "name": "Twinsies",
+  "text": "Play after the cut. This round, each card in your hand with the same number as the starter pays half that number, rounded up, on top of the pair. Face cards count as 10, so they pay 5.",
+  "summary": "Each card in hand that matches the starter pays half its number, rounded up.",
+  "window": "afterCut",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "starterTwins"
+  },
+  "rarity": "common",
+  "tags": [
+    "scoring"
+  ]
+}

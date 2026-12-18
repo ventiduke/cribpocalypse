@@ -35,6 +35,12 @@ export interface GameResult {
   augments: Record<string, AugmentTally>;
   /** Augments still in hand when the game ended, by seat. */
   heldAtEnd: number[];
+  /**
+   * Set when the game ended on a round that was played out: whether the winner
+   * was someone other than the first to the target, and whether the winner was
+   * the side that asked for it.
+   */
+  playedOut: { flipped: boolean; forPlayer: boolean } | null;
 }
 
 /** Every hand's score as things stand, by seat. */
@@ -70,6 +76,9 @@ export function playGame(
   const playedBy: Record<string, number> = {};
   /** A card swap in progress: who started it and the hand scores before it. */
   let swap: { id: string; player: number; before: number[] } | null = null;
+  /** Who asked for the current round to be played out. */
+  let playOutBy = -1;
+  let playedOut: GameResult['playedOut'] = null;
   const record = (events: MatchEvent[], dealer: number, after: Match) => {
     for (const e of events) {
       if (e.type === 'augmentPlayed') {
@@ -137,7 +146,14 @@ export function playGame(
       }
       if (e.type === 'augmentDrawn') tally(e.id).drawn += 1;
       if (e.type === 'augmentPlayed') tally(e.id).played += 1;
-      if (e.type === 'gameOver') skunk = Math.max(...e.skunks);
+      if (e.type === 'playOut' && lastPlayed) playOutBy = lastPlayed.player;
+      if (e.type === 'gameOver') {
+        skunk = Math.max(...e.skunks);
+        const g = after.game;
+        if (g.playOut && playOutBy >= 0) {
+          playedOut = { flipped: g.reached[0] !== e.winner, forPlayer: teamOf(g.config, playOutBy) === e.winner };
+        }
+      }
     }
   };
 
@@ -179,6 +195,7 @@ export function playGame(
     ponePoints,
     augments: tallies,
     heldAtEnd: match.aug.hands.map((h) => h.length),
+    playedOut,
   };
 }
 
@@ -201,6 +218,12 @@ export interface Summary {
   augments: Record<string, { drawnPerGame: number; playedPerGame: number; pointsPerPlay: number }>;
   /** Average number of augments left unplayed at the end of a game, per player. */
   heldAtEnd: number;
+  /**
+   * Games that ended on a played-out round: their share of all games, the
+   * share of those where the first to the target did not win, and the share
+   * of those won by the side that asked for it.
+   */
+  playedOut: { rate: number; flipped: number; wonByPlayer: number };
 }
 
 export interface SimOptions {
@@ -250,6 +273,9 @@ export function simulate(options: SimOptions): { summary: Summary; results: Game
     pointsPerPlay: t.played ? t.points / t.played : 0,
   }]));
 
+  const outs = results.map((r) => r.playedOut).filter((p) => p !== null);
+  const share = (count: number) => (outs.length ? count / outs.length : 0);
+
   return {
     results,
     summary: {
@@ -268,6 +294,11 @@ export function simulate(options: SimOptions): { summary: Summary; results: Game
       augments,
       heldAtEnd: results.reduce((acc, r) => acc + r.heldAtEnd.reduce((a, b) => a + b, 0), 0)
         / (results.length * players),
+      playedOut: {
+        rate: outs.length / results.length,
+        flipped: share(outs.filter((p) => p.flipped).length),
+        wonByPlayer: share(outs.filter((p) => p.forPlayer).length),
+      },
     },
   };
 }

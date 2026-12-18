@@ -71,6 +71,9 @@ export function Board({ scores, backPegs, colors }: Props) {
       {holes.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.5" className="board-hole" />)}
       <circle cx={finish.x} cy={finish.y} r="3.8" className="board-hole finish" />
       {scores.map((score, team) => {
+        // When a round is played out, more than one peg can be home: stand them side by side.
+        const crowded = scores.filter((s) => s >= 121).length > 1;
+        const home = (s: number) => (crowded && s >= 121 ? (team - (teams - 1) / 2) * 11 : 0);
         const front = holeAt(team, teams, score, height);
         // Before the first points both pegs sit in the two starting holes.
         const back = holeAt(team, teams, score === backPegs[team] ? score - 1 : backPegs[team], height);
@@ -80,10 +83,10 @@ export function Board({ scores, backPegs, colors }: Props) {
           <g key={team} fill={colors[team]}>
             <polyline className="board-trail" stroke={colors[team]}
               points={trail.map((p) => `${p.x},${p.y}`).join(' ')} />
-            <g className="peg back" style={{ transform: `translate(${back.x}px, ${back.y}px)` }}>
+            <g className="peg back" style={{ transform: `translate(${back.x}px, ${back.y + home(backPegs[team])}px)` }}>
               <circle r="3.6" />
             </g>
-            <g className="peg front" style={{ transform: `translate(${front.x}px, ${front.y}px)` }}>
+            <g className="peg front" style={{ transform: `translate(${front.x}px, ${front.y + home(score)}px)` }}>
               <circle r="7.4" className="peg-glow" />
               <circle r="4.9" />
             </g>

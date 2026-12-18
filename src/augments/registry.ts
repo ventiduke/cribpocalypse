@@ -8,15 +8,19 @@ import doubleTrouble from '../../data/augments/double-trouble.json';
 import findersKeepers from '../../data/augments/finders-keepers.json';
 import flushWithPoints from '../../data/augments/flush-with-points.json';
 import mitosis from '../../data/augments/mitosis.json';
+import photoFinish from '../../data/augments/photo-finish.json';
 import recut from '../../data/augments/recut.json';
 import shootTheMoon from '../../data/augments/shoot-the-moon.json';
 import skipTheLine from '../../data/augments/skip-the-line.json';
 import stickyFingers from '../../data/augments/sticky-fingers.json';
+import suitUp from '../../data/augments/suit-up.json';
+import twinsies from '../../data/augments/twinsies.json';
 import { AugmentDef, WINDOWS, WindowId } from './types';
 
 const RAW: unknown[] = [
   doubleDown, shootTheMoon, recut,
   doubleTrouble, doubleTap, skipTheLine, captain, stickyFingers, flushWithPoints, findersKeepers, mitosis,
+  photoFinish, twinsies, suitUp,
 ];
 
 /** Checks a definition's shape. Throws with the card's id on anything missing. */

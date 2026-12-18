@@ -75,6 +75,13 @@ if (withAugments) {
     console.log(`  ${id.padEnd(16)} ${num(a.drawnPerGame).padStart(10)} ${num(a.playedPerGame).padStart(12)} ${num(a.pointsPerPlay).padStart(12)}`);
   }
   console.log(`Held unplayed at the end: ${num(summary.heldAtEnd)} per player`);
+  if (summary.playedOut.rate > 0) {
+    console.log(
+      `Games ending on a played-out round: ${pct(summary.playedOut.rate)}. `
+      + `First to the target lost ${pct(summary.playedOut.flipped)} of them; `
+      + `the side that asked won ${pct(summary.playedOut.wonByPlayer)}.`,
+    );
+  }
 }
 
 const jsonPath = arg('json', '');

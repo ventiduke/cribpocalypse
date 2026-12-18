@@ -42,7 +42,8 @@ describe('definitions', () => {
   test('every augment is registered', () => {
     expect([...ALL_AUGMENT_IDS].sort()).toEqual([
       'captain', 'double-down', 'double-tap', 'double-trouble', 'finders-keepers', 'flush-with-points',
-      'mitosis', 'recut', 'shoot-the-moon', 'skip-the-line', 'sticky-fingers',
+      'mitosis', 'photo-finish', 'recut', 'shoot-the-moon', 'skip-the-line', 'sticky-fingers', 'suit-up',
+      'twinsies',
     ]);
     for (const def of Object.values(AUGMENTS)) expect(def.text.length).toBeGreaterThan(10);
   });
@@ -525,6 +526,129 @@ describe('Mitosis', () => {
   });
 });
 
+describe('Photo Finish', () => {
+  // Player 0 counts first: 14 in hand. Player 1 deals: 16 in hand and 12 in the crib.
+  const atCount = (start: number[], holder: number | null) => {
+    const game = peggingState(['5S 5H 10D JC', '4C 5C 6C 5D'], { dealer: 1, starter: 'KD', scores: start });
+    game.crib = parseCards('7H 8H 8D 9S');
+    let m = matchWith(game, holder === null ? [[], []] : holder === 0 ? [['photo-finish'], []] : [[], ['photo-finish']]);
+    if (holder !== null) m = apply(m, [{ type: 'augment', player: holder, uid: uidOf(m, holder, 'photo-finish') }]).match;
+    m.game.phase = 'count';
+    m.game.hands = [[], []];
+    return m;
+  };
+  const countAll = (m: Match) => {
+    const events: MatchEvent[] = [];
+    let now = m;
+    while (now.game.phase === 'count') {
+      const step = applyMatchAction(now, { type: 'count' });
+      now = step.match;
+      events.push(...step.events);
+    }
+    return { match: now, events };
+  };
+
+  test('without it the first to 121 wins on the spot', () => {
+    const r = countAll(atCount([118, 105], null));
+    expect(r.match.game.phase).toBe('gameOver');
+    expect(r.match.game.winner).toBe(0);
+    expect(r.match.game.scores).toEqual([121, 105]);
+    expect(counted(r.events)).toHaveLength(1);
+  });
+
+  test('with it everything is counted and the higher total wins', () => {
+    const r = countAll(atCount([118, 105], 1));
+    expect(counted(r.events).map((c) => c.breakdown.total)).toEqual([14, 16, 12]);
+    expect(r.match.game.scores).toEqual([132, 133]);
+    expect(r.match.game.reached).toEqual([0, 1]);
+    expect(r.events.filter((e) => e.type === 'targetReached')).toEqual([
+      { type: 'targetReached', team: 0, total: 132 },
+      { type: 'targetReached', team: 1, total: 121 },
+    ]);
+    expect(r.match.game.phase).toBe('gameOver');
+    expect(r.match.game.winner).toBe(1);
+    expect(r.events.filter((e) => e.type === 'gameOver')).toHaveLength(1);
+  });
+
+  test('level totals go to whoever got there first', () => {
+    const r = countAll(atCount([118, 104], 0));
+    expect(r.match.game.scores).toEqual([132, 132]);
+    expect(r.match.game.winner).toBe(0);
+  });
+
+  test('pegging carries on past 121', () => {
+    const game = peggingState(['7S 8S', '8H 9C'], { dealer: 1, scores: [120, 100] });
+    let m = matchWith(game, [[], ['photo-finish', 'photo-finish']]);
+    m = apply(m, [{ type: 'augment', player: 1, uid: uidOf(m, 1, 'photo-finish') }]).match;
+    // A second copy has nothing to add.
+    expect(playableAugments(m, 1)).toEqual([]);
+    const r = apply(m, [
+      { type: 'play', player: 0, card: '7S' }, { type: 'play', player: 1, card: '8H' },
+      { type: 'play', player: 0, card: '8S' },
+    ]);
+    expect(r.match.game.phase).toBe('pegging');
+    // A pair for 2, and a go: the other player's nine does not fit.
+    expect(r.match.game.scores).toEqual([123, 102]);
+    expect(r.events).toContainEqual({ type: 'targetReached', team: 0, total: 123 });
+  });
+
+  test('if nobody gets there the round just ends, and the rule ends with it', () => {
+    let m = countAll(atCount([50, 50], 0)).match;
+    expect(m.game.phase).toBe('roundEnd');
+    expect(m.game.playOut).toBe(true);
+    m = apply(m, [{ type: 'nextRound' }, { type: 'deal' }]).match;
+    expect(m.game.playOut).toBe(false);
+    expect(m.aug.active).toEqual([]);
+  });
+});
+
+describe('Twinsies and Suit Up', () => {
+  const count = (id: string, hand: string, starter: string, second?: string) => {
+    const game = peggingState([hand, '7C 8D 9H KD'], { dealer: 1, starter });
+    game.crib = parseCards('AC 2D 9S QH');
+    if (second) game.extraStarter = parseCard(second);
+    let m = matchWith(game, [[id], []]);
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, id) }]).match;
+    m.game.phase = 'count';
+    m.game.hands = [[], []];
+    return counted(apply(m, [{ type: 'count' }, { type: 'count' }, { type: 'count' }]).events);
+  };
+  const paid = (c: ReturnType<typeof counted>[number]) => c.breakdown.items.filter((i) => i.augment).map(itemText);
+
+  test('Twinsies pays half the number, rounded up, for each card that matches the starter', () => {
+    const [mine, theirs, crib] = count('twinsies', '7S 7D 2H KC', '7H');
+    expect(paid(mine)).toEqual(['Twinsies: 7 matches the starter for 4', 'Twinsies: 7 matches the starter for 4']);
+    expect(mine.breakdown.total).toBe(mine.natural + 8);
+    // Nobody else, and not the crib.
+    expect(paid(theirs)).toEqual([]);
+    expect(paid(crib)).toEqual([]);
+  });
+
+  test('Twinsies: an ace pays 1, a face card 5, and no match pays nothing', () => {
+    expect(paid(count('twinsies', 'AS 4D 8H QC', 'AD')[0])).toEqual(['Twinsies: A matches the starter for 1']);
+    expect(paid(count('twinsies', 'AS 4D 8H QC', 'QD')[0])).toEqual(['Twinsies: Q matches the starter for 5']);
+    expect(paid(count('twinsies', 'AS 4D 8H QC', '3D')[0])).toEqual([]);
+  });
+
+  test('Twinsies counts a second starter too', () => {
+    expect(paid(count('twinsies', '3S 4D 9H QC', '3D', '9C')[0])).toEqual([
+      'Twinsies: 3 matches the starter for 2', 'Twinsies: 9 matches the starter for 5',
+    ]);
+  });
+
+  test('Suit Up pays 8 for one of each suit in hand', () => {
+    const [mine, theirs] = count('suit-up', '2S 4H 6D QC', '9S');
+    expect(paid(mine)).toEqual(['Suit Up: all four suits for 8']);
+    expect(mine.breakdown.total).toBe(mine.natural + 8);
+    // The other hand has four suits as well, but did not play it.
+    expect(paid(theirs)).toEqual([]);
+  });
+
+  test('Suit Up does not count the starter', () => {
+    expect(paid(count('suit-up', '2S 4S 6D QC', '9H')[0])).toEqual([]);
+  });
+});
+
 describe('shared deck delivery', () => {
   function playRound(seed: number, onEvent: (e: MatchEvent, m: Match) => void) {
     let m = createMatch({ seed }, { enabled: true });
@@ -634,6 +758,46 @@ describe('AI augment play', () => {
     const after = applyMatchAction(m, first).match;
     expect(chooseAugmentAction(after, 0)).toBeNull();
   });
+
+  test('keeps one of each suit when it holds Suit Up', () => {
+    const setup = (held: string[]) => {
+      let m = createMatch({ seed: 5 }, { enabled: true });
+      m = apply(m, [{ type: 'cutForDeal' }, { type: 'deal' }]).match;
+      m.game.hands[0] = parseCards('2S 9S 4H QD KC 7S');
+      return matchWith(m.game, [held, []]);
+    };
+    const keptBy = (m: Match) => {
+      const [action] = chooseMatchAction(m, 0, 'medium', seedRng(1));
+      if (action.type !== 'discard') throw new Error(`expected a discard, got ${action.type}`);
+      return m.game.hands[0].filter((c) => !action.cards.includes(c.id));
+    };
+    expect(keptBy(setup([])).map((c) => c.id)).toEqual(['2S', '9S', '4H', 'QD']);
+    expect(keptBy(setup(['suit-up'])).map((c) => c.id)).toEqual(['2S', '4H', 'QD', 'KC']);
+    // After the cut it is played only when the hand has the suits.
+    const cut = (hand: string) => matchWith(peggingState([hand, '2C 3C 4C 6C'], { dealer: 1 }), [['suit-up'], []]);
+    expect(chooseAugmentAction(cut('5S 5H 2D 9C'), 0)).toMatchObject({ type: 'augment' });
+    expect(chooseAugmentAction(cut('5S 5H 10S JS'), 0)).toEqual({ type: 'pass', player: 0 });
+  });
+
+  test('plays Twinsies on a match worth having', () => {
+    const cut = (hand: string) =>
+      matchWith(peggingState([hand, '2C 3C 4C 6C'], { dealer: 1, starter: '9D' }), [['twinsies'], []]);
+    expect(chooseAugmentAction(cut('9S 5H 2D KC'), 0)).toMatchObject({ type: 'augment' });
+    expect(chooseAugmentAction(cut('8S 5H 2D KC'), 0)).toEqual({ type: 'pass', player: 0 });
+  });
+
+  test('asks for a Photo Finish when it would lose the race but win the count', () => {
+    const setup = (scores: number[], holder: number) => {
+      const game = peggingState(['2C 3C 4C 6C', '5S 5H 10D JC'], { dealer: 1, starter: 'KD', scores });
+      return matchWith(game, holder === 0 ? [['photo-finish'], []] : [[], ['photo-finish']]);
+    };
+    // The dealer has 14 in hand and a crib to come; the other player needs 7 and counts first.
+    expect(chooseAugmentAction(setup([114, 108], 1), 1)).toMatchObject({ type: 'augment' });
+    // Nobody is near the end.
+    expect(chooseAugmentAction(setup([80, 90], 1), 1)).toEqual({ type: 'pass', player: 1 });
+    // Counting first and about to go out: leave well alone.
+    expect(chooseAugmentAction(setup([118, 110], 0), 0)).toEqual({ type: 'pass', player: 0 });
+  });
 });
 
 describe('simulation with augments', () => {
@@ -642,7 +806,7 @@ describe('simulation with augments', () => {
     const a = simulate(options);
     const b = simulate(options);
     expect(b.results).toEqual(a.results);
-    expect(a.results.every((r) => Math.max(...r.scores) === 121)).toBe(true);
+    expect(a.results.every((r) => Math.max(...r.scores) >= 121)).toBe(true);
     expect(a.summary.augments['double-down'].playedPerGame).toBeGreaterThan(1);
     expect(a.summary.augments['double-down'].pointsPerPlay).toBeGreaterThan(1);
     expect(Object.keys(a.summary.augments).sort()).toEqual([...ALL_AUGMENT_IDS].sort());
