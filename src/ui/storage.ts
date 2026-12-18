@@ -49,6 +49,8 @@ export function loadApp(): AppState {
         session.tally ??= null;
         session.gameId ??= '';
         session.startedAt ??= 0;
+        session.me ??= 0;
+        session.remote ??= false;
       }
       return { settings, session };
     }
@@ -95,4 +97,62 @@ export function randomSeed(): number {
   const fromUrl = new URLSearchParams(location.search).get('seed');
   if (fromUrl && Number.isFinite(Number(fromUrl))) return Number(fromUrl);
   return crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647;
+}
+
+/** The name a tester gave, remembered for the feedback form and for a shared table. */
+const NAME_KEY = 'cribpocalypse:tester';
+
+export function loadName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveName(name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name.trim());
+  } catch {
+    // The name is a convenience.
+  }
+}
+
+/** The code of the table this device last sat at, so it can go back after a reload. */
+const TABLE_KEY = 'cribpocalypse:table';
+
+export function loadTableCode(): string {
+  try {
+    return localStorage.getItem(TABLE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveTableCode(code: string): void {
+  try {
+    if (code) localStorage.setItem(TABLE_KEY, code);
+    else localStorage.removeItem(TABLE_KEY);
+  } catch {
+    // Without it the player types the code again.
+  }
+}
+
+/** The last game reported, so a reload does not report it again. */
+const REPORTED_KEY = 'cribpocalypse:reported';
+
+export function wasReported(gameId: string): boolean {
+  try {
+    return localStorage.getItem(REPORTED_KEY) === gameId;
+  } catch {
+    return false;
+  }
+}
+
+export function markReported(gameId: string): void {
+  try {
+    localStorage.setItem(REPORTED_KEY, gameId);
+  } catch {
+    // Without storage the outbox still refuses to queue the same game twice.
+  }
 }

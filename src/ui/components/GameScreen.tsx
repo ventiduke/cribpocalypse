@@ -8,7 +8,8 @@ import { cribOwnerOf, currentSequence, cutForDealPack, cutterOf, discardNeed, le
 import { scorePegPlay } from '../../engine/pegging';
 import { scoreCards } from '../../engine/scoring';
 import { useFlip } from '../flip';
-import { HUMAN, Session, SessionAction, countingIds, matchOf } from '../session';
+import { TableAction } from '../../online';
+import { Session, SessionAction, countingIds, cutForDealAction, matchOf, nameOf } from '../session';
 import { sfx, setSoundEnabled } from '../sound';
 import { AUGMENT_SECONDS, SPEED_FACTOR, Settings } from '../storage';
 import { Board } from './Board';
@@ -21,15 +22,38 @@ import {
   StarterCut, distinctAugments, windowsShort,
 } from './panels';
 
-const AI = 1;
-
 /** Lets a mouse wheel move a row that scrolls sideways. */
 function wheelSideways(e: WheelEvent<HTMLDivElement>) {
   if (e.deltaY !== 0 && e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY;
 }
 const PEG_COLORS = ['#f0683c', '#4fb3e8'];
 
+/** The link to a table shared with another phone. Without one, the opponent is the AI. */
+export interface TableLink {
+  code: string;
+  /** What the other player calls themselves, or empty. */
+  opponent: string;
+  /** A move that has been made but not yet shown on this screen. */
+  next: { seat: number; action: TableAction | null } | null;
+  /** Shows that move. */
+  advance: () => void;
+  /** Makes a move. It reaches this screen through the table, like anyone's. */
+  send: (action: TableAction) => void;
+  /** True while a move of this device's is on its way. */
+  busy: boolean;
+  /** The kind of move this player has asked for that is not yet stored, if any. */
+  asked: TableAction['type'] | null;
+  /** True when a move is taking long to send. */
+  slow: boolean;
+}
+
+/** How long a move from the other phone waits after the last change on screen, so nothing flashes past. */
+const SHOW_GAP: Partial<Record<TableAction['type'], number>> = {
+  nextSequence: 1400, count: 350, deal: 350, nextRound: 0, newGame: 0,
+};
+
 interface Props {
+  net?: TableLink;
   session: Session;
   settings: Settings;
   dispatch: (action: SessionAction) => void;
@@ -38,8 +62,9 @@ interface Props {
   onHome: () => void;
 }
 
-export function GameScreen({ session, settings, dispatch, onSettings, onNewGame, onHome }: Props) {
-  const { game, counting } = session;
+export function GameScreen({ net, session, settings, dispatch, onSettings, onNewGame, onHome }: Props) {
+  const { game, counting, me } = session;
+  const them = 1 - me;
   const speed = SPEED_FACTOR[settings.speed];
   const [selected, setSelected] = useState<string[]>([]);
   const [showLog, setShowLog] = useState(false);
@@ -51,15 +76,45 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
 
   useFlip(root, game.round, 380 * Math.min(1, speed + 0.25));
 
-  const engine = useCallback((action: MatchAction) => dispatch({ type: 'engine', action }), [dispatch]);
+  const send = net?.send;
+  const engine = useCallback((action: MatchAction) => {
+    if (send) send(action);
+    else dispatch({ type: 'engine', action });
+  }, [dispatch, send]);
 
   // Clear the discard selection whenever the phase moves on.
   useEffect(() => setSelected([]), [game.phase, game.round]);
 
   // ---- Pacing: run automatic steps and AI turns on timers.
   const paused = showMenu || showFeedback;
+  /** When the table last changed on this screen. */
+  const changedAt = useRef(Date.now());
+  useEffect(() => {
+    changedAt.current = Date.now();
+  }, [session.step]);
+  const waiting = net?.next ?? null;
+  const advance = net?.advance;
+  const busy = net?.busy ?? false;
+  const asked = net?.asked ?? null;
   useEffect(() => {
     if (counting || paused) return;
+    // Leave a beat after an augment so everyone can see what it did.
+    const beat = session.lastEvents.some((e) => e.type === 'augmentPlayed') ? 1300 : 0;
+    const since = Date.now() - changedAt.current;
+
+    if (waiting && advance) {
+      // A move from the table that this screen has not shown yet.
+      const kind = waiting.action?.type;
+      const theirs = waiting.seat !== me;
+      // The other player moving on does not close this player's round summary or result.
+      // Unless this player has asked for the same thing.
+      if (theirs && (kind === 'nextRound' || kind === 'newGame') && asked !== kind) return;
+      const gap = theirs && kind ? (SHOW_GAP[kind] ?? 450) + beat : 0;
+      const timer = setTimeout(advance, Math.max(0, gap * speed - since));
+      return () => clearTimeout(timer);
+    }
+    if (busy) return;
+
     let next: SessionAction | null = null;
     let delay = 0;
     const auto = nextMatchAuto(match);
@@ -72,24 +127,32 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
           delay = 350;
           break;
         case 'cut':
-          if (cutterOf(game) === HUMAN) return; // the player picks the card
+          // The player picks the card. Across two phones, so does the other player.
+          if (cutterOf(game) === me || session.remote) return;
           delay = 800;
           break;
         case 'nextSequence': delay = 1400; break;
         case 'count': delay = game.countIndex === 0 ? 900 : 350; break;
       }
       next = { type: 'engine', action: auto };
-    } else if (pendingInMatch(match).includes(AI)) {
-      next = { type: 'ai', player: AI, level: settings.level };
+    } else if (!session.remote && pendingInMatch(match).includes(them)) {
+      next = { type: 'ai', player: them, level: settings.level };
       delay = game.phase === 'discard' ? 1500 : 1000;
     }
     if (!next) return;
-    // Leave a beat after an augment so everyone can see what it did.
-    if (session.lastEvents.some((e) => e.type === 'augmentPlayed')) delay += 1300;
+    delay = (delay + beat) * speed;
     const action = next;
-    const timer = setTimeout(() => dispatch(action), delay * speed);
+    if (send && action.type === 'engine') {
+      // Either phone may take the steps nobody decides. The one that joined hangs
+      // back a moment, so that as a rule only one of them writes each step.
+      const step = action.action;
+      const timer = setTimeout(() => send(step), Math.max(0, delay - since) + (me === 0 ? 0 : 1200));
+      return () => clearTimeout(timer);
+    }
+    const timer = setTimeout(() => dispatch(action), delay);
     return () => clearTimeout(timer);
-  }, [game, match, counting, paused, speed, settings.level, dispatch, session.lastEvents]);
+  }, [game, match, counting, paused, speed, settings.level, dispatch, session.lastEvents, session.remote,
+    waiting, advance, busy, asked, send, me, them]);
 
   // ---- Sound.
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
@@ -103,7 +166,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       else if (e.type === 'go') sfx.go();
       else if (e.type === 'augmentPlayed') sfx.augment();
       else if (e.type === 'score' && (e.source === 'pegging' || e.source === 'heels')) sfx.score(e.points);
-      else if (e.type === 'gameOver') (e.winner === HUMAN ? sfx.win : sfx.lose)();
+      else if (e.type === 'gameOver') (e.winner === me ? sfx.win : sfx.lose)();
     }
   }, [session.step, session.lastEvents]);
 
@@ -117,16 +180,16 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   // ---- What the table shows.
   const phase = game.phase;
   const hidden = countingIds(session);
-  const myTurn = phase === 'pegging' && !game.peg.awaitingReset && game.peg.turn === HUMAN;
-  const legal = useMemo(() => new Set(legalPlays(game, HUMAN).map((c) => c.id)), [game]);
+  const myTurn = phase === 'pegging' && !game.peg.awaitingReset && game.peg.turn === me;
+  const legal = useMemo(() => new Set(legalPlays(game, me).map((c) => c.id)), [game]);
   const sequence = useMemo(() => currentSequence(game), [game]);
-  const myHand = useMemo(() => sortCards(game.hands[HUMAN]), [game.hands]);
+  const myHand = useMemo(() => sortCards(game.hands[me]), [game.hands]);
   // A hint that does not give the answer away: on your turn, the played cards
   // that some card of yours would score with shake. Which card is for you to find.
   const scoringWith = useMemo(() => {
     const ids = new Set<string>();
     if (!settings.hints || !myTurn) return ids;
-    for (const card of game.hands[HUMAN]) {
+    for (const card of game.hands[me]) {
       if (!legal.has(card.id)) continue;
       for (const item of scorePegPlay(sequence, card)) {
         for (const c of item.cards) if (c.id !== card.id) ids.add(c.id);
@@ -134,24 +197,24 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     }
     return ids;
   }, [settings.hints, myTurn, game.hands, legal, sequence]);
-  const need = discardNeed(game, HUMAN);
+  const need = discardNeed(game, me);
   const discarding = phase === 'discard' && need > 0;
   /** An augment has left the player owing the opponent a card. */
-  const owed = session.aug.pending?.player === HUMAN ? session.aug.pending : null;
+  const owed = session.aug.pending?.player === me ? session.aug.pending : null;
   const giving = owed !== null && !counting;
   const pick = giving ? 1 : need;
   const showPile = phase === 'pegging' || (phase === 'gameOver' && game.countIndex === 0);
-  const dealerIsMe = game.dealer === HUMAN;
-  const cribIsMine = cribOwnerOf(game) === HUMAN;
+  const dealerIsMe = game.dealer === me;
+  const cribIsMine = cribOwnerOf(game) === me;
 
   // ---- Augments.
   const augmentsOn = session.aug.config.enabled;
-  const held = session.aug.hands[HUMAN];
-  const playable = useMemo(() => new Set(playableAugments(match, HUMAN).map((h) => h.uid)), [match]);
+  const held = session.aug.hands[me];
+  const playable = useMemo(() => new Set(playableAugments(match, me).map((h) => h.uid)), [match]);
   const openWindow = blockingWindow(game);
   const blockers = windowBlockers(match);
-  const myWindow = !counting && blockers.includes(HUMAN) ? openWindow : null;
-  const waitingOnOpponent = !counting && !myWindow && blockers.includes(AI);
+  const myWindow = !counting && blockers.includes(me) ? openWindow : null;
+  const waitingOnOpponent = !counting && !myWindow && blockers.includes(them);
   const opened = held.find((h) => h.uid === openAugment) ?? null;
   const canPlay = counting ? [] : held.filter((h) => playable.has(h.uid));
   // What can be played now comes first in the tray.
@@ -173,7 +236,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     : game.burned.length > 0 ? 'Recut starter' : 'Starter';
   const startersText = [starter, second].filter((c) => c !== null).map((c) => cardText(c)).join(' and ');
   /** The player's turn to cut the starter, once any augment decisions are made. */
-  const cutting = !counting && phase === 'cut' && cutterOf(game) === HUMAN && nextMatchAuto(match) !== null;
+  const cutting = !counting && phase === 'cut' && cutterOf(game) === me && nextMatchAuto(match) !== null;
   const starterRecut = starter !== null && (game.burned.length > 0 || starter === game.cribStarter);
   const timed = settings.augmentTimer ? AUGMENT_SECONDS[settings.speed] : null;
 
@@ -184,9 +247,9 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
 
   const playAugment = (h: HeldAugment) => {
     setOpenAugment(null);
-    engine({ type: 'augment', player: HUMAN, uid: h.uid });
+    engine({ type: 'augment', player: me, uid: h.uid });
   };
-  const pass = () => engine({ type: 'pass', player: HUMAN });
+  const pass = () => engine({ type: 'pass', player: me });
   const activeFor = (player: number) => session.aug.active.filter((e) => e.player === player);
 
   const toggle = (id: string) => {
@@ -200,7 +263,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
 
   const tapCard = (id: string) => {
     if (discarding || giving) toggle(id);
-    else if (myTurn && legal.has(id)) engine({ type: 'play', player: HUMAN, card: id });
+    else if (myTurn && legal.has(id)) engine({ type: 'play', player: me, card: id });
   };
 
   // ---- The prompt under the hand.
@@ -211,7 +274,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     button = {
       label: 'Give it back',
       disabled: selected.length !== 1,
-      onClick: () => engine({ type: 'give', player: HUMAN, card: selected[0] }),
+      onClick: () => engine({ type: 'give', player: me, card: selected[0] }),
     };
   } else if (session.aug.pending) {
     prompt = 'Your opponent is choosing a card to give you…';
@@ -221,7 +284,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       button = {
         label: 'Send to crib',
         disabled: selected.length !== need,
-        onClick: () => engine({ type: 'discard', player: HUMAN, cards: selected }),
+        onClick: () => engine({ type: 'discard', player: me, cards: selected }),
       };
     } else {
       prompt = 'Your opponent is choosing…';
@@ -234,7 +297,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     if (game.peg.awaitingReset) {
       prompt = game.peg.count === 31 ? 'Thirty-one. The count starts again.' : `Nobody can play. The count stops at ${game.peg.count}.`;
     } else if (myTurn) {
-      prompt = game.peg.again === HUMAN ? 'Your turn. You play again after this card.'
+      prompt = game.peg.again === me ? 'Your turn. You play again after this card.'
         : canPlay.length > 0 ? 'Your turn. Play a card, or play an augment first:'
         : game.peg.count === 0 ? 'Your lead. Tap a card to play it.' : 'Your turn. Tap a card to play it.';
     } else {
@@ -243,6 +306,8 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   } else if (phase === 'count') {
     prompt = 'Counting the hands…';
   }
+
+  if (net?.slow) prompt = 'Trouble reaching the table. Still trying…';
 
   // ---- The augment dock: the moment the game waits on your augment decision.
   const DOCK = {
@@ -268,13 +333,13 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
     return (
       <div className={`badge p${player}`}>
         <span className="dot" style={{ background: PEG_COLORS[player] }} />
-        <span className="who">{player === HUMAN ? 'You' : 'Opponent'}</span>
+        <span className="who">{player !== me && net?.opponent ? net.opponent : nameOf(player, me)}</span>
         <b className="score" key={session.pegs.front[player]}>{session.pegs.front[player]}</b>
         {game.dealer === player && game.round > 0 && <span className="chip">Dealer</span>}
-        {player !== HUMAN && effects(player)}
-        {augmentsOn && player === AI && session.aug.hands[AI].length > 0 && (
-          <span className="aug-count" aria-label={`Opponent holds ${session.aug.hands[AI].length} augments`}>
-            ✦ {session.aug.hands[AI].length}
+        {player !== me && effects(player)}
+        {augmentsOn && player === them && session.aug.hands[them].length > 0 && (
+          <span className="aug-count" aria-label={`Opponent holds ${session.aug.hands[them].length} augments`}>
+            ✦ {session.aug.hands[them].length}
           </span>
         )}
       </div>
@@ -292,11 +357,11 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       ))}
     </>
   );
-  const myEffects = game.cribOwner === HUMAN && game.dealer !== HUMAN || game.noStarter[HUMAN]
-    || game.peg.again === HUMAN || activeFor(HUMAN).length > 0;
+  const myEffects = game.cribOwner === me && game.dealer !== me || game.noStarter[me]
+    || game.peg.again === me || activeFor(me).length > 0;
 
   const banner = (player: number) => session.announcement?.player === player && (
-    <PlayedBanner key={session.announcement.id} player={player}
+    <PlayedBanner key={session.announcement.id} me={me} player={player}
       augment={session.announcement.augment} detail={session.announcement.detail} />
   );
 
@@ -320,10 +385,10 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       </div>
 
       <section className="seat seat-opp" aria-label="Opponent">
-        {banner(AI)}
-        {seat(AI)}
+        {banner(them)}
+        {seat(them)}
         <div className="hand opp-hand">
-          {game.hands[AI].map((card) => <CardView key={card.id} card={card} faceDown />)}
+          {game.hands[them].map((card) => <CardView key={card.id} card={card} faceDown />)}
         </div>
       </section>
 
@@ -354,7 +419,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
           {said && (
             <span key={said.id} className={`say p${said.player} tone-${said.tone}`}>
               <i className="dot" style={{ background: PEG_COLORS[said.player] }} />
-              <b>{said.player === HUMAN ? 'You' : 'Opponent'}</b><span>{said.text}</span>
+              <b>{nameOf(said.player, me)}</b><span>{said.text}</span>
             </span>
           )}
         </p>
@@ -375,7 +440,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
             <CardView key={p.card.id} card={p.card}
               wiggle={scoringWith.has(p.card.id)}
               className={[
-                p.player === HUMAN ? 'mine' : 'theirs',
+                p.player === me ? 'mine' : 'theirs',
                 p.seq !== game.peg.seq ? 'old' : '',
                 i > 0 && game.peg.played[i - 1].seq !== p.seq ? 'gap' : '',
               ].join(' ')} />
@@ -386,11 +451,11 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
 
       <section className="seat seat-you" aria-label="You">
         <div className="you-top">
-          {banner(HUMAN)}
-          {seat(HUMAN)}
+          {banner(me)}
+          {seat(me)}
           {augmentsOn && (held.length > 0 || myEffects) && (
             <div className="aug-tray" aria-label="Your augments" onWheel={wheelSideways}>
-              {effects(HUMAN)}
+              {effects(me)}
               {trayOrder.map(({ held: h, copies }) => {
                 const now = !counting && playable.has(h.uid);
                 return (
@@ -445,23 +510,27 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       )}
 
       {overlayOpen && (
-        <CutPanel cuts={game.cutCards} tied={phase === 'cutForDeal' && game.cutCards !== null} dealer={game.dealer}
+        <CutPanel me={me} cuts={game.cutCards} tied={phase === 'cutForDeal' && game.cutCards !== null} dealer={game.dealer}
           pack={cutForDealPack(game).length}
-          onPick={(index) => dispatch({ type: 'cutForDeal', index })} onDeal={() => engine({ type: 'deal' })} />
+          onPick={(index) => (net ? net.send(cutForDealAction(session, index)[0]) : dispatch({ type: 'cutForDeal', index }))}
+          onDeal={() => engine({ type: 'deal' })} />
       )}
       {cutting && !showMenu && !showFeedback && !showLog && (
         <StarterCut key={game.round} count={game.deck.length} onPick={(index) => engine({ type: 'cut', index })} />
       )}
       {counting && (
-        <CountPanel key={`${game.round}-${game.countIndex}`} event={counting.event} stepMs={750 * speed}
+        <CountPanel me={me} key={`${game.round}-${game.countIndex}`} event={counting.event} stepMs={750 * speed}
           recut={counting.event.what === 'crib' && game.cribStarter !== null}
           onRevealed={onRevealed} onContinue={() => dispatch({ type: 'ackCount' })} />
       )}
       {phase === 'roundEnd' && !counting && (
-        <RoundSummary game={game} round={session.roundStats} onNext={() => engine({ type: 'nextRound' })} />
+        <RoundSummary me={me} game={game} round={session.roundStats}
+          onNext={() => (waiting?.action?.type === 'nextRound' ? advance?.() : engine({ type: 'nextRound' }))} />
       )}
       {phase === 'gameOver' && !counting && !showFeedback && (
-        <GameOver game={game} stats={session.stats} augments={augmentsOn} onAgain={onNewGame} onHome={onHome}
+        <GameOver me={me} game={game} stats={session.stats} augments={augmentsOn} onHome={onHome}
+          again={!net ? 'Play again' : waiting?.action?.type === 'newGame' ? 'Join the rematch' : net.busy ? 'Asking…' : 'Rematch'}
+          onAgain={() => (waiting?.action?.type === 'newGame' ? advance?.() : onNewGame())}
           onFeedback={() => setShowFeedback(true)} />
       )}
       {opened && (
@@ -470,7 +539,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       )}
       {showLog && <LogDrawer log={session.log} onClose={() => setShowLog(false)} />}
       {showMenu && (
-        <Menu settings={settings} onChange={onSettings} onClose={() => setShowMenu(false)}
+        <Menu settings={settings} onChange={onSettings} onClose={() => setShowMenu(false)} table={net?.code}
           onNew={() => { setShowMenu(false); onNewGame(); }} onHome={onHome}
           onFeedback={() => { setShowMenu(false); setShowFeedback(true); }} />
       )}

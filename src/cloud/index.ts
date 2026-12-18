@@ -10,6 +10,8 @@ export type { FeedbackInput, FeedbackKind } from './feedback';
 export { GAME_LIMITS, GAME_VERSION, gameDoc, storedGame } from './games';
 export type { GameReport, StoredGame } from './games';
 export { CloudError, classify } from './client';
+export { ROOM_VERSION, rooms } from './rooms';
+export type { RoomInfo, RoomMove, Rooms } from './rooms';
 export type { CloudClient, CloudFailure } from './client';
 export { MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, deviceStore, enqueue, flush } from './outbox';
 export type { OutboxItem, OutboxStore } from './outbox';

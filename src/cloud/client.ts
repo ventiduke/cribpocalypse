@@ -53,15 +53,28 @@ export function cloudClient(): Promise<CloudClient> {
   return connecting;
 }
 
+let signingIn: Promise<{ app: import('firebase/app').FirebaseApp; uid: string }> | null = null;
+
+/** The Firebase app with this device signed in anonymously. Shared by everything that talks to Firebase. */
+export function signedIn(): Promise<{ app: import('firebase/app').FirebaseApp; uid: string }> {
+  signingIn ??= (async () => {
+    const [{ initializeApp }, auth] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
+    const app = initializeApp(FIREBASE_CONFIG);
+    const session = auth.getAuth(app);
+    // The same anonymous account is kept on the device between visits.
+    await session.authStateReady();
+    const user = session.currentUser ?? (await auth.signInAnonymously(session)).user;
+    return { app, uid: user.uid };
+  })().catch((error) => {
+    signingIn = null; // let the next call try again
+    throw error;
+  });
+  return signingIn;
+}
+
 async function connect(): Promise<CloudClient> {
-  const [{ initializeApp }, auth, store] = await Promise.all([
-    import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite'),
-  ]);
-  const app = initializeApp(FIREBASE_CONFIG);
-  const session = auth.getAuth(app);
-  // The same anonymous account is kept on the device between visits.
-  await session.authStateReady();
-  const user = session.currentUser ?? (await auth.signInAnonymously(session)).user;
+  const [{ app, uid }, store] = await Promise.all([signedIn(), import('firebase/firestore/lite')]);
+  const user = { uid };
   const db = store.getFirestore(app);
   return {
     uid: user.uid,

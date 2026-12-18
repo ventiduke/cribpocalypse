@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CloudError, RoomInfo, Rooms, rooms } from '../../cloud';
+import { CODE_LENGTH, NAME_LIMIT, cleanCode, cleanName, isCode, tableCode } from '../../online';
+import { BUILD } from '../build';
+import { Settings, loadName, loadTableCode, randomSeed, saveName } from '../storage';
+import { Table } from '../table';
+import { FullscreenButton } from './Fullscreen';
+
+/** The link that brings someone straight to joining this table. */
+export function tableLink(code: string): string {
+  return `${location.origin}${location.pathname}?join=${code}`;
+}
+
+function explain(error: unknown): string {
+  return error instanceof CloudError && error.failure === 'offline'
+    ? 'Could not reach the table service. Check your connection and try again.'
+    : 'The table service said no. Try again in a moment.';
+}
+
+interface Props {
+  settings: Settings;
+  /** A code from a shared link, to fill in. */
+  code: string;
+  onSeated: (table: Table) => void;
+  onExit: () => void;
+}
+
+/** Where two players find each other: one opens a table and shares its code, the other types it in. */
+export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
+  const [name, setName] = useState(loadName);
+  const [code, setCode] = useState(() => cleanCode(given));
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  /** The table this device opened and is waiting at. */
+  const [hosting, setHosting] = useState<RoomInfo | null>(null);
+  const [copied, setCopied] = useState(false);
+  const last = loadTableCode();
+  const alive = useRef(true);
+  useEffect(() => () => {
+    alive.current = false;
+  }, []);
+
+  const run = useCallback(async (label: string, work: (service: Rooms) => Promise<void>) => {
+    setError('');
+    setBusy(label);
+    try {
+      await work(await rooms());
+    } catch (e) {
+      if (alive.current) setError(explain(e));
+    } finally {
+      if (alive.current) setBusy('');
+    }
+  }, []);
+
+  const open = () => run('Opening a table…', async (service) => {
+    saveName(name);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const fresh = tableCode();
+      const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: BUILD };
+      if (await service.create(fresh, room) === 'ok') {
+        if (alive.current) {
+          setHosting({ code: fresh, host: service.uid, guest: '', hostName: room.hostName, guestName: '', seed: room.seed, augments: room.augments });
+        }
+        return;
+      }
+    }
+    throw new Error('no free code');
+  });
+
+  const join = (wanted: string) => run('Finding the table…', async (service) => {
+    saveName(name);
+    const room = await service.find(wanted);
+    if (!alive.current) return;
+    if (!room) {
+      setError(`No table has the code ${wanted}.`);
+      return;
+    }
+    if (room.host === service.uid) {
+      // This device opened it: back to the same seat.
+      if (room.guest) onSeated({ code: wanted, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName });
+      else setHosting(room);
+      return;
+    }
+    if (room.guest !== service.uid) {
+      if (room.guest || await service.join(wanted, cleanName(name)) === 'full') {
+        if (alive.current) setError('That table already has two players.');
+        return;
+      }
+    }
+    if (alive.current) onSeated({ code: wanted, me: 1, seed: room.seed, augments: room.augments, opponent: room.hostName });
+  });
+
+  // While waiting at a table this device opened, watch for the other player sitting down.
+  const waitingAt = hosting?.code;
+  useEffect(() => {
+    if (!waitingAt) return;
+    let stop = () => {};
+    let gone = false;
+    rooms().then((service) => {
+      if (gone) return;
+      stop = service.watchRoom(
+        waitingAt,
+        (room) => {
+          if (room?.guest) onSeated({ code: waitingAt, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName });
+        },
+        (e) => setError(explain(e)),
+      );
+    }, (e) => setError(explain(e)));
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [waitingAt, onSeated]);
+
+  const copy = async () => {
+    if (!hosting) return;
+    try {
+      await navigator.clipboard.writeText(tableLink(hosting.code));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <main className="home lobby">
+      <FullscreenButton className="home-fullscreen" />
+      <div className="home-card">
+        <h1>Play a friend</h1>
+        {hosting ? (
+          <>
+            <p className="tagline">Your table is open. Give your friend this code, or send them the link.</p>
+            <p className="table-code" aria-label={`Table code ${hosting.code.split('').join(' ')}`}>{hosting.code}</p>
+            <p className="muted" role="status">Waiting for them to join…</p>
+            <div className="home-actions">
+              <button type="button" className="btn primary" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button>
+              <button type="button" className="btn" onClick={() => setHosting(null)}>Back</button>
+            </div>
+            <p className="muted small">Augments are {hosting.augments ? 'on' : 'off'} at this table.</p>
+          </>
+        ) : (
+          <>
+            <p className="tagline">Two phones, one game. One of you opens a table, the other joins with its code.</p>
+            <div className="home-fields">
+              <label className="field-label" htmlFor="lobby-name">Your name (optional)</label>
+              <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
+                autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="home-actions">
+              <button type="button" className="btn primary" disabled={busy !== ''} onClick={open}>Open a table</button>
+            </div>
+            <form className="home-fields join" onSubmit={(e) => { e.preventDefault(); if (isCode(code)) join(code); }}>
+              <label className="field-label" htmlFor="lobby-code">Join with a code</label>
+              <div className="join-row">
+                <input id="lobby-code" className="note-name code-input" type="text" inputMode="text" autoCapitalize="characters"
+                  autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={CODE_LENGTH + 2} value={code}
+                  placeholder={'·'.repeat(CODE_LENGTH)} onChange={(e) => setCode(cleanCode(e.target.value))} />
+                <button type="submit" className="btn" disabled={busy !== '' || !isCode(code)}>Join</button>
+              </div>
+            </form>
+            {isCode(last) && last !== code && (
+              <button type="button" className="link" disabled={busy !== ''} onClick={() => join(last)}>
+                Back to table {last}
+              </button>
+            )}
+            <p className="muted small">
+              Augments are {settings.augments ? 'on' : 'off'} for a table you open; change that on the title screen.
+              Online play is for friends: it is not proof against a player who goes looking at the cards.
+            </p>
+          </>
+        )}
+        <p className="lobby-state" role="status" aria-live="polite">
+          {busy && <span className="muted">{busy}</span>}
+          {!busy && error && <span className="lobby-error">{error}</span>}
+        </p>
+        <p className="home-links">
+          <button type="button" className="link" onClick={onExit}>‹ Title screen</button>
+        </p>
+      </div>
+    </main>
+  );
+}

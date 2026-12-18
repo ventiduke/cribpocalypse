@@ -73,5 +73,64 @@ service cloud.firestore {
       allow get: if request.auth != null;
       allow list: if request.auth != null && request.query.limit <= 500;
     }
+
+    // Tables for two phones. A table is named by its four-letter code. The
+    // device that opens it is the host; one other device may take the empty
+    // seat, and after that the table never changes. Anyone signed in may look
+    // a table up by its code, which is how a friend finds it.
+    // Keep in step with src/cloud/rooms.ts.
+    match /rooms/{room} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && room.matches('^[BCDFGHJKLMNPQRSTVWXZ]{4}$')
+        && request.resource.data.keys().hasOnly([
+          'v', 'host', 'guest', 'hostName', 'guestName', 'seed', 'augments', 'build', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+          'v', 'host', 'guest', 'hostName', 'guestName', 'seed', 'augments', 'build', 'createdAt'])
+        && request.resource.data.v == 1
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.guest == ''
+        && request.resource.data.guestName == ''
+        && text(request.resource.data.hostName, 0, 20)
+        && text(request.resource.data.build, 0, 40)
+        && request.resource.data.seed is int
+        && request.resource.data.seed >= 0 && request.resource.data.seed <= 2147483646
+        && request.resource.data.augments is bool
+        && request.resource.data.createdAt == request.time;
+      // Sitting down: only into an empty seat, only as yourself, changing nothing else.
+      allow update: if request.auth != null
+        && resource.data.guest == ''
+        && resource.data.host != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName'])
+        && request.resource.data.guest == request.auth.uid
+        && text(request.resource.data.guestName, 0, 20);
+
+      // The moves of the games played at a table, numbered from 0. Only the
+      // two players may read or add them. A move can only be added as the
+      // next number, under the seat of the player adding it, and never
+      // changed: so both phones read the same game in the same order.
+      // What a move may say is checked by the game itself (src/online).
+      match /moves/{move} {
+        function table() {
+          return get(/databases/$(database)/documents/rooms/$(room)).data;
+        }
+        allow read: if request.auth != null
+          && (table().host == request.auth.uid || table().guest == request.auth.uid);
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['n', 'seat', 'uid', 'action', 'createdAt'])
+          && request.resource.data.keys().hasAll(['n', 'seat', 'uid', 'action', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && table().guest != ''
+          && ((request.resource.data.seat == 0 && table().host == request.auth.uid)
+            || (request.resource.data.seat == 1 && table().guest == request.auth.uid))
+          && request.resource.data.n is int
+          && request.resource.data.n >= 0 && request.resource.data.n < 5000
+          && move == string(request.resource.data.n)
+          && (request.resource.data.n == 0
+            || exists(/databases/$(database)/documents/rooms/$(room)/moves/$(string(request.resource.data.n - 1))))
+          && text(request.resource.data.action, 2, 400)
+          && request.resource.data.createdAt == request.time;
+      }
+    }
   }
 }

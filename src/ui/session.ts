@@ -12,8 +12,8 @@ import { RngState, nextInt, seedRng } from '../engine/rng';
 import { GameTally, newTally, tallyStep } from '../stats';
 import { ScoreItem, itemText } from '../engine/scoring';
 
+/** The player's seat in a game against the AI. Across two phones the second player sits in seat 1: see `Session.me`. */
 export const HUMAN = 0;
-export const NAMES = ['You', 'Opponent'];
 
 export type CountedEvent = Extract<GameEvent, { type: 'counted' }>;
 
@@ -80,6 +80,10 @@ export interface Session {
   gameId: string;
   /** When the game began, by the device's clock. */
   startedAt: number;
+  /** The seat of whoever is looking at this screen. */
+  me: number;
+  /** True when the other seat is a person on another device, not the AI. */
+  remote: boolean;
 }
 
 export const matchOf = (session: Session): Match => ({ game: session.game, aug: session.aug });
@@ -97,7 +101,7 @@ const emptyStats = (): PlayerStats => ({
 });
 const emptyRound = (): RoundStats => ({ pegging: 0, hand: 0, crib: 0 });
 
-export function newSession(seed: number, augments = true, gameId = '', startedAt = 0): Session {
+export function newSession(seed: number, augments = true, gameId = '', startedAt = 0, me = HUMAN, remote = false): Session {
   const { game, aug } = createMatch({ players: 2, seed }, { enabled: augments });
   return {
     game,
@@ -116,11 +120,13 @@ export function newSession(seed: number, augments = true, gameId = '', startedAt
     tally: newTally(2),
     gameId,
     startedAt,
+    me,
+    remote,
   };
 }
 
-export const possessive = (player: number) => (player === HUMAN ? 'Your' : "Opponent's");
-const verb = (player: number, you: string, they: string) => (player === HUMAN ? you : they);
+export const nameOf = (player: number, me = HUMAN) => (player === me ? 'You' : 'Opponent');
+export const possessive = (player: number, me = HUMAN) => (player === me ? 'Your' : "Opponent's");
 
 function describeItems(items: ScoreItem[]): string {
   return items.map((i) => i.label).join(' + ');
@@ -137,6 +143,10 @@ function calloutText(items: ScoreItem[], points: number): string {
 /** Folds one step's events into the log, stats and callouts. */
 function absorb(s: Session, events: MatchEvent[], before: Session): void {
   const log = (entry: Omit<LogEntry, 'id'>) => s.log.push({ id: s.nextId++, ...entry });
+  const me = s.me;
+  const them = 1 - me;
+  const name = (player: number) => nameOf(player, me);
+  const verb = (player: number, you: string, they: string) => (player === me ? you : they);
   /** The augment played in this step, if any. */
   const step: { played: Announcement | null } = { played: null };
   for (const e of events) {
@@ -144,25 +154,25 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'cutForDeal':
         log({
           kind: 'info',
-          text: `Cut for deal: you ${cardText(e.cuts[HUMAN])}, opponent ${cardText(e.cuts[1])}. ${
-            e.dealer === HUMAN ? 'You deal' : 'Opponent deals'} first.`,
+          text: `Cut for deal: you ${cardText(e.cuts[me])}, opponent ${cardText(e.cuts[them])}. ${
+            e.dealer === me ? 'You deal' : 'Opponent deals'} first.`,
         });
         break;
       case 'cutTie':
         log({
           kind: 'info',
-          text: `Cut for deal: you ${cardText(e.cuts[HUMAN])}, opponent ${cardText(e.cuts[1])}. A tie: cut again.`,
+          text: `Cut for deal: you ${cardText(e.cuts[me])}, opponent ${cardText(e.cuts[them])}. A tie: cut again.`,
         });
         break;
       case 'dealt':
         s.roundStats = [emptyRound(), emptyRound()];
         s.callouts = [null, null];
-        log({ kind: 'round', text: `Round ${e.round} · ${possessive(e.dealer).toLowerCase()} crib` });
+        log({ kind: 'round', text: `Round ${e.round} · ${possessive(e.dealer, me).toLowerCase()} crib` });
         break;
       case 'discarded':
         log({
           kind: 'info', player: e.player,
-          text: e.player === HUMAN
+          text: e.player === me
             ? `You threw ${e.cards.map(cardText).join(' ')} to the crib.`
             : `Opponent threw ${e.cards.length} ${e.cards.length === 1 ? 'card' : 'cards'} to the crib.`,
         });
@@ -174,16 +184,16 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         if (step.played) {
           s.announcement = step.played = {
             ...step.played,
-            detail: e.player === HUMAN ? 'The crib counts for you this round.' : 'The crib counts for your opponent this round.',
+            detail: e.player === me ? 'The crib counts for you this round.' : 'The crib counts for your opponent this round.',
           };
         }
-        log({ kind: 'info', player: e.player, text: `${possessive(e.player)} crib now.` });
+        log({ kind: 'info', player: e.player, text: `${possessive(e.player, me)} crib now.` });
         break;
       case 'cardMoved': {
         const pending = before.aug.pending;
         if (pending) {
           // The card coming back: say what the whole swap was.
-          const detail = pending.player === HUMAN
+          const detail = pending.player === me
             ? `You took the ${cardText(pending.taken)} and gave back the ${cardText(e.card)}.`
             : `Took your ${cardText(pending.taken)} and gave you the ${cardText(e.card)}.`;
           s.announcement = { id: s.nextId++, player: pending.player, augment: pending.id, detail };
@@ -191,7 +201,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         } else if (step.played) {
           s.announcement = step.played = {
             ...step.played,
-            detail: e.to === HUMAN
+            detail: e.to === me
               ? `You took the ${cardText(e.card)}. Choose a card to give back.`
               : `Took your ${cardText(e.card)}.`,
           };
@@ -227,10 +237,10 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'augmentDrawn': {
         const name = augmentDef(e.id).name;
         const why = e.reason === 'zeroHand' ? ' for a hand that scored nothing' : '';
-        if (e.player === HUMAN) s.callouts[HUMAN] = { id: s.nextId++, text: `Drew ${name}`, tone: 'augment' };
+        if (e.player === me) s.callouts[me] = { id: s.nextId++, text: `Drew ${name}`, tone: 'augment' };
         log({
           kind: 'info', player: e.player,
-          text: e.player === HUMAN ? `You drew ${name}${why}.` : `Opponent drew an augment${why}.`,
+          text: e.player === me ? `You drew ${name}${why}.` : `Opponent drew an augment${why}.`,
         });
         break;
       }
@@ -240,7 +250,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         s.announcement = step.played = { id: s.nextId++, player: e.player, augment: e.id };
         log({
           kind: 'score', player: e.player,
-          text: `${NAMES[e.player]} ${verb(e.player, 'play', 'plays')} ${def.name}`,
+          text: `${name(e.player)} ${verb(e.player, 'play', 'plays')} ${def.name}`,
           detail: [def.summary],
         });
         break;
@@ -248,12 +258,12 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'played':
         log({
           kind: 'info', player: e.player,
-          text: `${NAMES[e.player]} ${verb(e.player, 'play', 'plays')} ${cardText(e.card)} · count ${e.count}`,
+          text: `${name(e.player)} ${verb(e.player, 'play', 'plays')} ${cardText(e.card)} · count ${e.count}`,
         });
         break;
       case 'go':
         s.callouts[e.player] = { id: s.nextId++, text: 'Go', tone: 'go' };
-        log({ kind: 'info', player: e.player, text: `${NAMES[e.player]} ${verb(e.player, 'say', 'says')} go.` });
+        log({ kind: 'info', player: e.player, text: `${name(e.player)} ${verb(e.player, 'say', 'says')} go.` });
         break;
       case 'counted':
         s.counting = { event: e, revealed: false };
@@ -275,7 +285,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
           };
           log({
             kind: 'score', player: e.player,
-            text: `${NAMES[e.player]} ${verb(e.player, 'peg', 'pegs')} ${e.points}: ${describeItems(e.items)}`,
+            text: `${name(e.player)} ${verb(e.player, 'peg', 'pegs')} ${e.points}: ${describeItems(e.items)}`,
           });
         }
         break;
@@ -292,12 +302,12 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         };
         log({
           kind: 'info', player: who,
-          text: `${NAMES[who]} ${verb(who, 'reach', 'reaches')} ${target}. The round plays on until everything is counted.`,
+          text: `${name(who)} ${verb(who, 'reach', 'reaches')} ${target}. The round plays on until everything is counted.`,
         });
         break;
       }
       case 'gameOver': {
-        const won = e.winner === teamOf(s.game.config, HUMAN);
+        const won = e.winner === teamOf(s.game.config, me);
         const skunk = Math.max(...e.skunks);
         const margin = skunk === 2 ? ' A double skunk.' : skunk === 1 ? ' A skunk.' : '';
         log({
@@ -323,7 +333,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
     }
     log({
       kind: 'score', player: e.player,
-      text: `${possessive(e.player)} ${e.what} scores ${e.breakdown.total} (${e.cards.map(cardText).join(' ')})`,
+      text: `${possessive(e.player, me)} ${e.what} scores ${e.breakdown.total} (${e.cards.map(cardText).join(' ')})`,
       detail: e.breakdown.items.map(itemText),
     });
   }
@@ -356,6 +366,19 @@ function step(session: Session, action: MatchAction, aiRng: RngState): Session {
   return s;
 }
 
+/**
+ * The cut for the deal after the player picked the card at `index`: the other
+ * seat takes a different card, chosen by the seeded generator.
+ */
+export function cutForDealAction(session: Session, index: number): [MatchAction, RngState] {
+  const pack = cutForDealPack(session.game).length;
+  const [offset, rng] = nextInt(session.aiRng, pack - 1);
+  const picks: number[] = [];
+  picks[session.me] = index;
+  picks[1 - session.me] = (index + 1 + offset) % pack;
+  return [{ type: 'cutForDeal', picks }, rng];
+}
+
 export function reduceSession(session: Session, a: SessionAction): Session {
   switch (a.type) {
     case 'engine':
@@ -365,11 +388,8 @@ export function reduceSession(session: Session, a: SessionAction): Session {
       return step(session, action, rng);
     }
     case 'cutForDeal': {
-      // The opponent takes a different card, chosen by the seeded generator.
-      const pack = cutForDealPack(session.game).length;
-      const [offset, rng] = nextInt(session.aiRng, pack - 1);
-      const theirs = (a.index + 1 + offset) % pack;
-      return step(session, { type: 'cutForDeal', picks: [a.index, theirs] }, rng);
+      const [action, rng] = cutForDealAction(session, a.index);
+      return step(session, action, rng);
     }
     case 'revealCount':
       if (!session.counting || session.counting.revealed) return session;

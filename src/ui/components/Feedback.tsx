@@ -1,23 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { FEEDBACK_LIMITS, FeedbackInput, FeedbackKind, sendFeedback } from '../../cloud';
 import { BUILD } from '../build';
-import { HUMAN, Session } from '../session';
-import { Settings } from '../storage';
+import { Session } from '../session';
+import { Settings, loadName, saveName } from '../storage';
 import { Sheet } from './panels';
 
 const KINDS: readonly (readonly [FeedbackKind, string])[] = [
   ['bug', 'Bug'], ['idea', 'Idea'], ['balance', 'Balance'], ['other', 'Other'],
 ];
-
-const NAME_KEY = 'cribpocalypse:tester';
-
-function savedName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
 
 /** What goes with a note so it can be acted on: where the player was and what the game looked like. */
 export function feedbackContext(
@@ -28,10 +18,10 @@ export function feedbackContext(
   const base = {
     level: settings.level, speed: settings.speed, augments: settings.augments,
     ...(game && session ? {
-      dealer: game.dealer === HUMAN ? 'you' : 'opponent',
-      held: session.aug.hands[HUMAN].map((held) => held.id),
-      opponentHolds: session.aug.hands.filter((_h, seat) => seat !== HUMAN).map((hand) => hand.length),
-      active: session.aug.active.map((effect) => `${effect.id}:${effect.player === HUMAN ? 'you' : 'opponent'}`),
+      dealer: game.dealer === session.me ? 'you' : 'opponent',
+      held: session.aug.hands[session.me].map((held) => held.id),
+      opponentHolds: session.aug.hands.filter((_h, seat) => seat !== session.me).map((hand) => hand.length),
+      active: session.aug.active.map((effect) => `${effect.id}:${effect.player === session.me ? 'you' : 'opponent'}`),
     } : {}),
   };
   // The latest log lines, as many as fit.
@@ -59,7 +49,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
 }) {
   const [kind, setKind] = useState<FeedbackKind>('idea');
   const [text, setText] = useState('');
-  const [name, setName] = useState(savedName);
+  const [name, setName] = useState(loadName);
   const [state, setState] = useState<'writing' | 'sending' | 'sent' | 'saved'>('writing');
   const box = useRef<HTMLTextAreaElement>(null);
   const alive = useRef(true);
@@ -69,11 +59,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
   const send = async () => {
     if (!text.trim() || state !== 'writing') return;
     setState('sending');
-    try {
-      localStorage.setItem(NAME_KEY, name.trim());
-    } catch {
-      // The name is a convenience; the note goes regardless.
-    }
+    saveName(name);
     const input: FeedbackInput = {
       kind, text, name, writtenAt: Date.now(), ...feedbackContext(where, session, settings),
     };

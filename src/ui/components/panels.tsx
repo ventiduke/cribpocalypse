@@ -3,7 +3,7 @@ import { AI_LEVELS, AiLevel } from '../../ai';
 import { AugmentDef, HeldAugment, augmentDef } from '../../augments';
 import { Card } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
-import { CountedEvent, HUMAN, LogEntry, NAMES, PlayerStats, RoundStats, possessive } from '../session';
+import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
 
@@ -45,7 +45,8 @@ export function CutLine({ count, onPick, label }: { count: number; onPick: (inde
   );
 }
 
-export function CutPanel({ cuts, tied, dealer, pack, onPick, onDeal }: {
+export function CutPanel({ me, cuts, tied, dealer, pack, onPick, onDeal }: {
+  me: number;
   /** The cards cut, once both players have cut. */
   cuts: Card[] | null;
   /** True when those cards tied and everyone cuts again. */
@@ -57,10 +58,10 @@ export function CutPanel({ cuts, tied, dealer, pack, onPick, onDeal }: {
 }) {
   const shown = cuts && (
     <div className="cut-cards">
-      {[HUMAN, 1].map((seat) => (
+      {[me, 1 - me].map((seat) => (
         <figure key={seat} className={!tied && seat === dealer ? 'low' : ''}>
           <CardView card={cuts[seat]} flip={false} />
-          <figcaption>{NAMES[seat]}</figcaption>
+          <figcaption>{nameOf(seat, me)}</figcaption>
         </figure>
       ))}
     </div>
@@ -71,7 +72,7 @@ export function CutPanel({ cuts, tied, dealer, pack, onPick, onDeal }: {
       {cuts && !tied ? (
         <>
           {shown}
-          <p>{dealer === HUMAN ? 'Low card deals. The first crib is yours.' : 'Low card deals. The first crib is your opponent\'s.'}</p>
+          <p>{dealer === me ? 'Low card deals. The first crib is yours.' : 'Low card deals. The first crib is your opponent\'s.'}</p>
           <button type="button" className="btn primary" onClick={onDeal}>Deal</button>
         </>
       ) : (
@@ -98,8 +99,8 @@ export function StarterCut({ count, onPick }: { count: number; onPick: (index: n
 
 // ------------------------------------------------------------ counting a hand
 
-export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
-  event: CountedEvent; stepMs: number;
+export function CountPanel({ me, event, stepMs, recut, onRevealed, onContinue }: {
+  me: number; event: CountedEvent; stepMs: number;
   /** The starter shown was cut for the crib alone by an augment. */
   recut?: boolean;
   onRevealed: () => void; onContinue: () => void;
@@ -122,7 +123,7 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
   const current = !done && shown > 0 ? items[shown - 1] : null;
   const lit = new Set(current ? current.cards.map((c) => c.id) : []);
   const running = items.slice(0, shown).reduce((sum, i) => sum + i.points, 0);
-  const title = `${possessive(event.player)} ${event.what}`;
+  const title = `${possessive(event.player, me)} ${event.what}`;
   const wide = event.cards.length + event.starters.length > 5;
 
   // Like items share a chip ("Fifteen ×3"), so even a big hand fits without scrolling.
@@ -179,8 +180,8 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
 
 // ------------------------------------------------------------ round summary
 
-export function RoundSummary({ game, round, onNext }: {
-  game: GameState; round: RoundStats[]; onNext: () => void;
+export function RoundSummary({ me, game, round, onNext }: {
+  me: number; game: GameState; round: RoundStats[]; onNext: () => void;
 }) {
   const rows: [string, (r: RoundStats) => number][] = [
     ['Pegging', (r) => r.pegging],
@@ -194,16 +195,16 @@ export function RoundSummary({ game, round, onNext }: {
         <thead><tr><th /><th>You</th><th>Opponent</th></tr></thead>
         <tbody>
           {rows.map(([label, get]) => (
-            <tr key={label}><th>{label}</th><td>{get(round[0])}</td><td>{get(round[1])}</td></tr>
+            <tr key={label}><th>{label}</th><td>{get(round[me])}</td><td>{get(round[1 - me])}</td></tr>
           ))}
           <tr className="sum">
             <th>This round</th>
-            {round.map((r, i) => <td key={i}>+{r.pegging + r.hand + r.crib}</td>)}
+            {[me, 1 - me].map((seat) => <td key={seat}>+{round[seat].pegging + round[seat].hand + round[seat].crib}</td>)}
           </tr>
-          <tr className="total"><th>Score</th><td>{game.scores[0]}</td><td>{game.scores[1]}</td></tr>
+          <tr className="total"><th>Score</th><td>{game.scores[me]}</td><td>{game.scores[1 - me]}</td></tr>
         </tbody>
       </table>
-      <p className="muted small">{game.dealer === HUMAN ? 'Your opponent deals next.' : 'You deal next.'}</p>
+      <p className="muted small">{game.dealer === me ? 'Your opponent deals next.' : 'You deal next.'}</p>
       <button type="button" className="btn primary" onClick={onNext}>Next round</button>
     </Sheet>
   );
@@ -211,12 +212,12 @@ export function RoundSummary({ game, round, onNext }: {
 
 // ------------------------------------------------------------ game over
 
-export function GameOver({ game, stats, augments, onAgain, onHome, onFeedback }: {
-  game: GameState; stats: PlayerStats[]; augments: boolean;
+export function GameOver({ me, game, stats, augments, again = 'Play again', onAgain, onHome, onFeedback }: {
+  me: number; again?: string; game: GameState; stats: PlayerStats[]; augments: boolean;
   onAgain: () => void; onHome: () => void; onFeedback: () => void;
 }) {
-  const won = game.winner === HUMAN;
-  const loser = won ? 1 : 0;
+  const won = game.winner === me;
+  const loser = won ? 1 - me : me;
   const skunk = skunkLevel(game.scores[loser], game.config.target);
   const avg = (total: number, n: number) => (n ? (total / n).toFixed(1) : '–');
   const rows: [string, (p: PlayerStats) => string | number][] = [
@@ -233,10 +234,10 @@ export function GameOver({ game, stats, augments, onAgain, onHome, onFeedback }:
       <div className="gameover-head">
         <p className="eyebrow">{game.round} {game.round === 1 ? 'round' : 'rounds'}</p>
         <h2>{won ? 'You win' : 'Opponent wins'}</h2>
-        <p className="final">{game.scores[0]} – {game.scores[1]}</p>
+        <p className="final">{game.scores[me]} – {game.scores[1 - me]}</p>
         {game.playOut && game.reached.length > 0 && (
           <p className="muted small">
-            Everything was counted before the winner was called. {game.reached[0] === HUMAN ? 'You' : 'Your opponent'} reached {game.config.target} first.
+            Everything was counted before the winner was called. {game.reached[0] === me ? 'You' : 'Your opponent'} reached {game.config.target} first.
           </p>
         )}
         {skunk > 0 && <p className="skunk">{skunk === 2 ? 'Double skunk' : 'Skunk'}: {won ? 'they' : 'you'} finished under {skunk === 2 ? 61 : 91}.</p>}
@@ -245,14 +246,14 @@ export function GameOver({ game, stats, augments, onAgain, onHome, onFeedback }:
         <thead><tr><th /><th>You</th><th>Opponent</th></tr></thead>
         <tbody>
           {rows.map(([label, get]) => (
-            <tr key={label}><th>{label}</th><td>{get(stats[0])}</td><td>{get(stats[1])}</td></tr>
+            <tr key={label}><th>{label}</th><td>{get(stats[me])}</td><td>{get(stats[1 - me])}</td></tr>
           ))}
         </tbody>
       </table>
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
-        <button type="button" className="btn primary" onClick={onAgain}>Play again</button>
+        <button type="button" className="btn primary" onClick={onAgain}>{again}</button>
       </div>
     </Sheet>
   );
@@ -281,8 +282,10 @@ export const LEVEL_OPTIONS = AI_LEVELS.map((l) => [l, LEVEL_NAMES[l]] as const);
 const SPEED_OPTIONS = [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] as const;
 const ON_OFF = [['on', 'On'], ['off', 'Off']] as const;
 
-export function SettingsFields({ settings, onChange, newGame }: {
+export function SettingsFields({ settings, onChange, newGame, online }: {
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
+  /** At a table with another player: the AI's level does not apply. */
+  online?: boolean;
   /** The title screen: lead with the choices for a new game and tuck the rest away. */
   newGame?: boolean;
 }) {
@@ -300,7 +303,7 @@ export function SettingsFields({ settings, onChange, newGame }: {
         onChange={(v) => onChange({ shareStats: v === 'on' })} />
     </>
   );
-  if (!newGame) return <>{level}{comfort}</>;
+  if (!newGame) return <>{!online && level}{comfort}</>;
   return (
     <>
       <Segmented label="Augments" value={settings.augments ? 'on' : 'off'} options={ON_OFF}
@@ -314,19 +317,21 @@ export function SettingsFields({ settings, onChange, newGame }: {
   );
 }
 
-export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback }: {
+export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table }: {
+  /** The code of the table, when playing another person. */
+  table?: string;
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
   onClose: () => void; onNew: () => void; onHome: () => void; onFeedback: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <Sheet label="Menu" className="menu" onClose={onClose}>
-      <h2>Menu</h2>
-      <SettingsFields settings={settings} onChange={onChange} />
+      <h2>{table ? `Table ${table}` : 'Menu'}</h2>
+      <SettingsFields settings={settings} onChange={onChange} online={table !== undefined} />
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
-        {confirm
+        {table !== undefined ? null : confirm
           ? <button type="button" className="btn danger" onClick={onNew}>Abandon this game?</button>
           : <button type="button" className="btn" onClick={() => setConfirm(true)}>New game</button>}
         <button type="button" className="btn primary" onClick={onClose}>Resume</button>
@@ -504,13 +509,13 @@ export function AugmentDock({ title, hint, playable, skipLabel, seconds, paused,
 }
 
 /** A strip beside whoever played an augment, saying what was played and what it does. */
-export function PlayedBanner({ player, augment, detail }: { player: number; augment: string; detail?: string }) {
+export function PlayedBanner({ me, player, augment, detail }: { me: number; player: number; augment: string; detail?: string }) {
   const def = augmentDef(augment);
   return (
     <div className={`played p${player}`} role="status">
       <span className="played-mark" aria-hidden="true">✦</span>
       <span className="played-text">
-        <b>{player === HUMAN ? 'You played' : 'Opponent played'} {def.name}</b>
+        <b>{player === me ? 'You played' : 'Opponent played'} {def.name}</b>
         <span>{detail ?? def.summary}</span>
       </span>
     </div>

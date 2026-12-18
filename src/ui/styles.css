@@ -603,6 +603,20 @@ button.card:disabled { opacity: 1; }
 .link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
 .home-links { display: flex; gap: 22px; justify-content: center; font-size: 0.9rem; }
 
+/* Play a friend: opening and joining a table. */
+.lobby h1 { font-size: clamp(1.8rem, 8vw, 2.4rem); }
+.lobby .home-fields { text-align: left; gap: 8px; }
+.table-code {
+  font-family: Georgia, serif; font-size: clamp(2.6rem, 16vw, 4rem); font-weight: 700; line-height: 1;
+  letter-spacing: 0.18em; padding-left: 0.18em; color: var(--brass); user-select: all;
+}
+.join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.join-row .btn { min-height: 44px; padding: 0 20px; }
+.code-input { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; }
+.lobby-state { min-height: 1.4em; }
+.lobby-error { color: #ff9c85; }
+.link:disabled { opacity: 0.5; cursor: default; }
+
 /* Playtest stats: headline numbers, then one row for each augment. */
 .stats {
   height: 100dvh; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 14px;
@@ -630,6 +644,7 @@ button.card:disabled { opacity: 1; }
 .stats tbody th { font-weight: 600; }
 .stats-augments p { text-align: left; }
 .home-actions .btn { min-height: 50px; font-size: 1.05rem; }
+.home-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 .home-practice { width: 100%; display: grid; gap: 8px; text-align: left; }
 .home-practice h2 { font-family: inherit; font-weight: 400; }

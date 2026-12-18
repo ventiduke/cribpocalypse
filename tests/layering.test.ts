@@ -10,6 +10,7 @@ const ALLOWED: Record<string, string[]> = {
   practice: ['practice', 'engine', 'ai'],
   cloud: ['cloud'],
   stats: ['stats', 'engine', 'augments'],
+  online: ['online', 'engine', 'augments'],
 };
 
 function files(dir: string): string[] {

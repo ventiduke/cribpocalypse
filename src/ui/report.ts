@@ -8,7 +8,11 @@ import { HUMAN, Session, matchOf } from './session';
 import { Settings } from './storage';
 
 /** The report for a finished game, or null if this game cannot be reported. */
-export function gameReport(session: Session, settings: Settings, now: number): GameReport | null {
+export function gameReport(
+  session: Session, settings: Settings, now: number,
+  /** Who the opponent was: the AI's level, or `online` for a person at a shared table. */
+  level: string = settings.level,
+): GameReport | null {
   const { game, tally } = session;
   if (game.phase !== 'gameOver' || !tally || !session.gameId) return null;
   const record = gameRecord(tally, matchOf(session));
@@ -24,7 +28,7 @@ export function gameReport(session: Session, settings: Settings, now: number): G
   return {
     build: BUILD,
     seed: game.config.seed,
-    level: settings.level,
+    level,
     augments: session.aug.config.enabled,
     rounds: game.round,
     won: game.winner === HUMAN,

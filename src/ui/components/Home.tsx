@@ -20,9 +20,10 @@ interface Props {
   onContinue: () => void;
   onPractice: (drill: Drill) => void;
   onStats: () => void;
+  onFriend: () => void;
 }
 
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onFriend }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
   const [feedback, setFeedback] = useState(false);
   return (
@@ -41,7 +42,10 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
               Continue game ({saved.game.scores[0]}–{saved.game.scores[1]})
             </button>
           )}
-          <button type="button" className={`btn ${resumable ? '' : 'primary'}`} onClick={onNew}>New game</button>
+          <div className="home-pair">
+            <button type="button" className={`btn ${resumable ? '' : 'primary'}`} onClick={onNew}>New game</button>
+            <button type="button" className="btn" onClick={onFriend}>Play a friend</button>
+          </div>
         </div>
         <section className="home-practice" aria-label="Practice">
           <h2 className="field-label">Practice</h2>

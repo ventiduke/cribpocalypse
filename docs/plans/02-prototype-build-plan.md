@@ -25,7 +25,7 @@ Update this table whenever a milestone lands.
 | M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eleven more augments after the third |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
-| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Started: feedback form and telemetry are in |
+| M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry and two-phone play are in; leaderboards are not |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -73,6 +73,7 @@ src/augments/            Augment registry, effects, delivery (M7)
 src/practice/            Practice drills: dealing, grading and scoring (M9)
 src/cloud/               Firebase: sign-in, the outbox and what gets sent (M10)
 src/stats/               Game tallies and summaries, shared by the simulator and the game (M10)
+src/online/              Two-phone play: table codes, moves as text, who may make which move (M10)
 src/ui/                  React app
 firestore.rules          What the game may do with the database (M10)
 data/augments/           One JSON file per augment (M7)
@@ -437,15 +438,35 @@ and talks to one Firebase project from the browser, on the free plan, so there i
       scores, and a row for each augment: drawn, played, points a play, and the round score
       when it was played. It can be narrowed to this device, and switched between the player's
       augments and the AI's.
-- [ ] **Two phones.** Needs the Realtime Database, a lobby with a room code, and a table that
-      shows a human opponent.
+- [x] **Two phones.** "Play a friend" on the title screen. One player opens a table and gets a
+      four-letter code and a link (`?join=CODE`); the other joins with either. How it works:
+      - A table is a document in `rooms` with a seed, and a numbered, append-only list of moves
+        under it. Both phones start from the seed and apply the same moves in the same order,
+        so they cannot disagree. A move is one match action plus the seat that made it.
+      - A phone writes its move as the next number. If the other phone got there first the
+        write is refused, the other move arrives, and the phone's own move is tried again only
+        if it is still legal. Steps nobody decides (dealing, counting) can be written by either
+        phone; the one that joined waits a moment longer so that, as a rule, only one writes.
+      - Each phone shows moves at its own pace: a count stays up until its player closes it,
+        and the other player pressing "Next round" or "Rematch" does not close this player's
+        summary or result.
+      - A phone that reloads or loses its connection goes back to the table from the lobby
+        and replays the moves to where the game stands. Nothing about the game is saved on
+        the phone except the table's code.
+      - A rematch is a move like any other, so games at one table follow each other in the
+        same list. The player who opened the table reports each finished game to telemetry
+        with the level `online`; the stats page keeps those out of the numbers about the AI.
+      - Not built: seeing that the other player has left, a time limit on a turn, more than
+        two players, and any protection against a player reading the cards (both phones hold
+        the whole deal, so this is for friends).
 - [ ] **Leaderboards and stats.** Personal stats can stay on the device; a shared board needs a
       nickname and a collection.
 
 The rules in `firestore.rules` are the only gate, because the browser writes to the database
 directly: a signed-in device may create a note or a game record whose every field is the right
-type and length, may read game records (at most 500 at a time), and nothing else. Notes cannot
-be read from the game. Rules are published by pasting the file into the Firebase console. On the free
+type and length, may read game records (at most 500 at a time), may open a table or take its
+empty seat, and, as one of a table's two players, may read its moves and add the next one under
+their own seat. Nothing else. Notes cannot be read from the game. Rules are published by pasting the file into the Firebase console. On the free
 plan a score reported by a browser cannot be verified, so a leaderboard is for friends, not for
 the public.
 
@@ -471,6 +492,7 @@ the public.
 | Practice drills | Seeded puzzle generation, grading order and point rules |
 | Layering | A test that fails if `engine` imports from outside itself |
 | Cloud | The outbox, note and game-record shaping against a fake server; the form in a browser against the real project. The rules themselves are not tested automatically |
+| Two phones | Two simulated devices playing whole games through one move list: same final state, refused writes, a device coming back, unreadable and out-of-turn moves, rematch. In a browser, two windows playing a full game against a stand-in for the table service (`window.__cribRooms`). The real service is checked by hand after the rules are published |
 | Stats | The live tally against the simulator's, a round trip through the stored record, junk records, and the summaries. The stats page in a browser against stand-in records |
 
 ## Risks
@@ -490,6 +512,8 @@ the public.
 | How the site is deployed | Built output committed to the root of `main` |
 | Shared services | One Firebase project on the free plan, called from the browser. No server code |
 | Who can send a note | Any device, signed in anonymously. No account or name is needed |
+| Two-phone transport | Firestore with live listeners, not the Realtime Database: one database and one set of rules, and a card game is slow enough for it. The full Firestore SDK (about 170 kB gzipped) loads only when someone opens the lobby |
+| Cheating across two phones | Not prevented. Each phone could work out the other's cards from the seed. Fine for friends; a public game would need a server to deal |
 | Who can read game records | Any signed-in device, so the stats page works for every tester. A record holds no name and no note text, only a device id and the game's numbers |
 | Go during pegging | Called automatically for a player with no legal card, and shown on screen |
 | Cutting the starter | The non-dealer taps a card in a face-down spread; the AI cuts at random. The same for the cut for deal |

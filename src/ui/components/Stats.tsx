@@ -72,19 +72,24 @@ export function Stats({ onExit }: { onExit: () => void }) {
     if (loaded.status !== 'ready') return null;
     const games = whose === 'mine' ? loaded.games.filter((g) => g.uid === loaded.uid) : loaded.games;
     const withAugments = games.filter((g) => g.augments);
+    // At a shared table both seats are people, so those games say nothing about the AI.
+    const solo = games.filter((g) => g.level !== 'online');
     const timed = games.filter((g) => g.seconds > 0);
     return {
       games,
       devices: new Set(games.map((g) => g.uid)).size,
       all: summarize(games.map(recordOf), 2),
       augmented: summarize(withAugments.map(recordOf), 2),
+      solo: summarize(solo.map(recordOf), 2),
+      soloAugmented: summarize(withAugments.filter((g) => g.level !== 'online').map(recordOf), 2),
+      online: games.length - solo.length,
       minutes: timed.length ? timed.reduce((sum, g) => sum + g.seconds, 0) / timed.length / 60 : 0,
       latest: games.reduce((at, g) => Math.max(at, g.createdAt), 0),
     };
   }, [loaded, whose]);
 
   const seat = side === 'players' ? HUMAN : 1 - HUMAN;
-  const table = view ? rows(view.augmented, seat) : [];
+  const table = view ? rows(side === 'players' ? view.augmented : view.soloAugmented, seat) : [];
 
   return (
     <main className="stats">
@@ -121,8 +126,8 @@ export function Stats({ onExit }: { onExit: () => void }) {
             <>
               <section className="tiles" aria-label="Overview">
                 <Tile label="Games" value={String(view.games.length)}
-                  note={`${view.devices} ${view.devices === 1 ? 'device' : 'devices'}`} />
-                <Tile label="Players win" value={pct(view.all.winRate[HUMAN])} note="against the AI" />
+                  note={`${view.devices} ${view.devices === 1 ? 'device' : 'devices'}${view.online ? ` · ${view.online} with a friend` : ''}`} />
+                <Tile label="Players win" value={view.solo.games ? pct(view.solo.winRate[HUMAN]) : '–'} note="against the AI" />
                 <Tile label="Rounds per game" value={one(view.all.avgRounds)}
                   note={view.minutes ? `about ${Math.round(view.minutes)} min` : undefined} />
                 <Tile label="Skunks" value={pct(view.all.skunkRate)} note="of games" />

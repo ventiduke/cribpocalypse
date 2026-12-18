@@ -50,5 +50,10 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
   augment was worth), unless the player turns off "Share stats". "Playtest stats" on the title
   screen reads the latest 500 and summarises them. The counting lives in `src/stats/` and is the
   same code `npm run sim` uses.
+- **Two phones.** "Play a friend" opens a table (a document in `rooms`) with a four-letter code.
+  Both phones replay the same numbered list of moves from the same seed; the rules in
+  `firestore.rules` make that list append-only and readable only by the table's two players.
+  The moves themselves are checked by the game (`src/online/`, `src/ui/table.ts`). Automated
+  browser tests stand in for the service by setting `window.__cribRooms`.
 - **No connection.** Notes and game records are saved on the device and sent the next time the
   game opens online.

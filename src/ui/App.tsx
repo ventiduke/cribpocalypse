@@ -2,31 +2,22 @@ import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
+import { Lobby } from './components/Lobby';
 import { Stats } from './components/Stats';
+import { TableGame } from './components/TableGame';
 import { gameReport } from './report';
 import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
+import { cleanCode, isCode } from '../online';
 import { SessionAction, newSession, reduceSession } from './session';
-import { AppState, Settings, loadApp, loadBest, randomSeed, saveApp, saveBest } from './storage';
+import {
+  AppState, Settings, loadApp, loadBest, markReported, randomSeed, saveApp, saveBest, saveTableCode, wasReported,
+} from './storage';
+import { Table } from './table';
 
-const REPORTED_KEY = 'cribpocalypse:reported';
+type Screen = 'home' | 'game' | 'stats' | 'lobby' | 'table' | Drill;
 
-function wasReported(gameId: string): boolean {
-  try {
-    return localStorage.getItem(REPORTED_KEY) === gameId;
-  } catch {
-    return false;
-  }
-}
-
-function markReported(gameId: string): void {
-  try {
-    localStorage.setItem(REPORTED_KEY, gameId);
-  } catch {
-    // Without storage the outbox still refuses to queue the same game twice.
-  }
-}
-
-type Screen = 'home' | 'game' | 'stats' | Drill;
+/** A table code from a link someone shared. */
+const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
 
 type AppAction =
   | { type: 'new'; seed: number; id: string; at: number }
@@ -49,7 +40,9 @@ function reduce(state: AppState, a: AppAction): AppState {
 
 export function App() {
   const [state, dispatch] = useReducer(reduce, undefined, loadApp);
-  const [screen, setScreen] = useState<Screen>('home');
+  // A shared link opens straight on joining its table.
+  const [screen, setScreen] = useState<Screen>(() => (isCode(joinCode()) ? 'lobby' : 'home'));
+  const [table, setTable] = useState<Table | null>(null);
   const [best, setBest] = useState(loadBest);
 
   useEffect(() => saveApp(state), [state]);
@@ -89,6 +82,13 @@ export function App() {
     setScreen('game');
   }, []);
   const goHome = useCallback(() => setScreen('home'), []);
+  const sit = useCallback((seated: Table) => {
+    saveTableCode(seated.code);
+    // The link has done its work: a reload should come back to the title screen.
+    if (location.search.includes('join=')) history.replaceState(null, '', location.pathname);
+    setTable(seated);
+    setScreen('table');
+  }, []);
   const onCountBest = useCallback((score: number) => setBest((b) => (score > b.count ? { ...b, count: score } : b)), []);
   const onDiscardBest = useCallback((score: number) => setBest((b) => (score > b.discard ? { ...b, discard: score } : b)), []);
   useEffect(() => saveBest(best), [best]);
@@ -101,12 +101,16 @@ export function App() {
   }
 
   if (screen === 'stats') return <Stats onExit={goHome} />;
+  if (screen === 'lobby') return <Lobby settings={state.settings} code={joinCode()} onSeated={sit} onExit={goHome} />;
+  if (screen === 'table' && table) {
+    return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
+  }
 
   if (screen === 'home' || !state.session) {
     return (
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
         onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
-        onStats={() => setScreen('stats')} />
+        onStats={() => setScreen('stats')} onFriend={() => setScreen('lobby')} />
     );
   }
   return (
