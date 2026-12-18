@@ -27,6 +27,8 @@ test.each(Object.keys(ALLOWED))('src/%s only imports from the layers below it', 
       const spec = match[1];
       checked++;
       if (spec.startsWith('./')) continue;
+      // Augment definitions are data, not code.
+      if (layer === 'augments' && spec.startsWith('../../data/')) continue;
       const target = spec.match(/^\.\.\/(\w+)/)?.[1];
       expect(
         target && ALLOWED[layer].includes(target),

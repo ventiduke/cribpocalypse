@@ -10,7 +10,9 @@ export type ScoreKind =
   // The cut
   | 'heels'
   // Pegging
-  | 'thirtyOne' | 'go' | 'lastCard';
+  | 'thirtyOne' | 'go' | 'lastCard'
+  // Points added, or a score replaced, by an augment
+  | 'augment';
 
 export interface ScoreItem {
   kind: ScoreKind;
@@ -19,6 +21,8 @@ export interface ScoreItem {
   cards: Card[];
   /** Short text such as "Fifteen" or "Run of 4". Points are not included. */
   label: string;
+  /** Id of the augment that made this item, when kind is 'augment'. */
+  augment?: string;
 }
 
 export interface ScoreBreakdown {

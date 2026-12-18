@@ -1,0 +1,43 @@
+// Every augment in the game. Each one is a JSON file in data/augments: to add
+// a card, add its file and list it here. The engine does not change.
+
+import doubleDown from '../../data/augments/double-down.json';
+import recut from '../../data/augments/recut.json';
+import shootTheMoon from '../../data/augments/shoot-the-moon.json';
+import { AugmentDef, WINDOWS, WindowId } from './types';
+
+const RAW: unknown[] = [doubleDown, shootTheMoon, recut];
+
+/** Checks a definition's shape. Throws with the card's id on anything missing. */
+export function validateDef(raw: unknown): AugmentDef {
+  const d = raw as Partial<AugmentDef>;
+  const where = `augment "${d?.id ?? '?'}"`;
+  if (!d || typeof d.id !== 'string' || !/^[a-z0-9-]+$/.test(d.id)) throw new Error(`${where}: bad id`);
+  if (typeof d.name !== 'string' || !d.name) throw new Error(`${where}: missing name`);
+  if (typeof d.text !== 'string' || !d.text) throw new Error(`${where}: missing text`);
+  const windows = Array.isArray(d.window) ? d.window : [d.window];
+  if (windows.length === 0 || windows.some((w) => !WINDOWS.includes(w as WindowId))) {
+    throw new Error(`${where}: unknown window ${JSON.stringify(d.window)}`);
+  }
+  if (d.duration !== 'instant' && d.duration !== 'thisRound') throw new Error(`${where}: bad duration`);
+  if (!d.effect || typeof d.effect.handler !== 'string') throw new Error(`${where}: missing effect handler`);
+  if (!['common', 'uncommon', 'rare'].includes(d.rarity as string)) throw new Error(`${where}: bad rarity`);
+  if (!Array.isArray(d.tags)) throw new Error(`${where}: tags must be a list`);
+  return d as AugmentDef;
+}
+
+export const AUGMENTS: Record<string, AugmentDef> = Object.fromEntries(
+  RAW.map(validateDef).map((def) => [def.id, def]),
+);
+
+export const ALL_AUGMENT_IDS = Object.keys(AUGMENTS);
+
+export function augmentDef(id: string): AugmentDef {
+  const def = AUGMENTS[id];
+  if (!def) throw new Error(`Unknown augment "${id}"`);
+  return def;
+}
+
+export function windowsOf(def: AugmentDef): WindowId[] {
+  return Array.isArray(def.window) ? def.window : [def.window];
+}

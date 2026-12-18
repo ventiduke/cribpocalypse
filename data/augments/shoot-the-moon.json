@@ -1,0 +1,10 @@
+{
+  "id": "shoot-the-moon",
+  "name": "Shoot the Moon",
+  "text": "Play before the cut. If your hand scores 2, gain 5. If 1, gain 8. If 0, gain 12. Otherwise your hand scores 0.",
+  "window": "beforeCut",
+  "duration": "thisRound",
+  "effect": { "handler": "lowHandBonus", "table": { "2": 5, "1": 8, "0": 12 } },
+  "rarity": "rare",
+  "tags": ["gamble", "scoring"]
+}

@@ -86,6 +86,10 @@ export interface GameState {
   /** Undealt cards. The starter is cut from here. */
   deck: Card[];
   starter: Card | null;
+  /** A different starter for the crib only, when one has been cut. */
+  cribStarter: Card | null;
+  /** Starters that were replaced this round. */
+  burned: Card[];
   peg: PegState;
   /** Next thing to count: 0..players-1 are hands in order, players is the crib. */
   countIndex: number;
@@ -115,11 +119,11 @@ export type GameEvent =
   | { type: 'cutForDeal'; cuts: Card[]; dealer: number }
   | { type: 'dealt'; round: number; dealer: number }
   | { type: 'discarded'; player: number; cards: Card[] }
-  | { type: 'starter'; card: Card }
+  | { type: 'starter'; card: Card; redraw?: boolean; cribOnly?: boolean; replaced?: Card }
   | { type: 'played'; player: number; card: Card; count: number }
   | { type: 'go'; player: number }
   | { type: 'sequenceEnd'; count: number }
-  | { type: 'counted'; what: 'hand' | 'crib'; player: number; cards: Card[]; starter: Card; breakdown: ScoreBreakdown }
+  | { type: 'counted'; what: 'hand' | 'crib'; player: number; cards: Card[]; starter: Card; breakdown: ScoreBreakdown; /** The score before any augment changed it. */ natural: number }
   | { type: 'score'; player: number; team: number; points: number; source: ScoreSource; items: ScoreItem[]; total: number }
   | { type: 'roundEnd'; round: number }
   | { type: 'gameOver'; winner: number; scores: number[]; skunks: number[] };
@@ -127,6 +131,21 @@ export type GameEvent =
 export interface StepResult {
   state: GameState;
   events: GameEvent[];
+}
+
+/** A score about to be pegged. */
+export interface Award {
+  player: number;
+  source: ScoreSource;
+  items: ScoreItem[];
+}
+
+/**
+ * Extension points for the augment layer. The engine knows nothing about
+ * augments: it only offers every score for rewriting before it is pegged.
+ */
+export interface Hooks {
+  modifyScore?(state: GameState, award: Award): ScoreItem[];
 }
 
 // ---------------------------------------------------------------- helpers
@@ -154,6 +173,8 @@ export function createGame(config: Partial<GameConfig> = {}): GameState {
     crib: [],
     deck: [],
     starter: null,
+    cribStarter: null,
+    burned: [],
     peg: emptyPeg(full.players),
     countIndex: 0,
     scores: new Array(teams).fill(0),
@@ -172,6 +193,7 @@ function clone(state: GameState): GameState {
     thrown: state.thrown.map((h) => [...h]),
     crib: [...state.crib],
     deck: [...state.deck],
+    burned: [...state.burned],
     peg: { ...state.peg, played: [...state.peg.played], go: [...state.peg.go] },
     scores: [...state.scores],
     backPegs: [...state.backPegs],
@@ -235,6 +257,14 @@ export function skunkLevel(score: number, target: number): number {
 
 /** Adds points for a player's team. Ends the game if the team reaches the target. */
 function award(
+  s: GameState, events: GameEvent[], player: number, rawItems: ScoreItem[], source: ScoreSource, hooks?: Hooks,
+): ScoreItem[] {
+  const items = hooks?.modifyScore ? hooks.modifyScore(s, { player, source, items: rawItems }) : rawItems;
+  pegPoints(s, events, player, items, source);
+  return items;
+}
+
+function pegPoints(
   s: GameState, events: GameEvent[], player: number, items: ScoreItem[], source: ScoreSource,
 ): void {
   const points = totalOf(items);
@@ -288,6 +318,8 @@ function deal(s: GameState, events: GameEvent[]): void {
   s.thrown = Array.from({ length: n }, () => []);
   s.crib = [];
   s.starter = null;
+  s.cribStarter = null;
+  s.burned = [];
   s.peg = emptyPeg(n);
   s.countIndex = 0;
   const order = seatsFromDealer(s);
@@ -317,7 +349,7 @@ function discard(s: GameState, events: GameEvent[], player: number, ids: string[
   if (s.hands.every((h) => h.length === HAND_SIZE)) s.phase = 'cut';
 }
 
-function cut(s: GameState, events: GameEvent[]): void {
+function cut(s: GameState, events: GameEvent[], hooks?: Hooks): void {
   if (s.phase !== 'cut') fail('not time to cut');
   let index: number;
   [index, s.rng] = nextInt(s.rng, s.deck.length);
@@ -329,11 +361,11 @@ function cut(s: GameState, events: GameEvent[]): void {
   s.peg.turn = (s.dealer + 1) % s.config.players;
   events.push({ type: 'starter', card: starter });
   if (starter.rank === 11) {
-    award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [starter], label: 'His heels' }], 'heels');
+    award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [starter], label: 'His heels' }], 'heels', hooks);
   }
 }
 
-function play(s: GameState, events: GameEvent[], player: number, id: string): void {
+function play(s: GameState, events: GameEvent[], player: number, id: string, hooks?: Hooks): void {
   if (s.phase !== 'pegging') fail('not pegging');
   const peg = s.peg;
   if (peg.awaitingReset) fail('the count has ended; clear it first');
@@ -385,7 +417,7 @@ function play(s: GameState, events: GameEvent[], player: number, id: string): vo
     peg.awaitingReset = true;
     events.push({ type: 'sequenceEnd', count: peg.count });
   }
-  award(s, events, player, items, 'pegging');
+  award(s, events, player, items, 'pegging', hooks);
 }
 
 function nextSequence(s: GameState): void {
@@ -410,21 +442,25 @@ function nextSequence(s: GameState): void {
   }
 }
 
-function count(s: GameState, events: GameEvent[]): void {
+function count(s: GameState, events: GameEvent[], hooks?: Hooks): void {
   if (s.phase !== 'count') fail('not counting');
   const n = s.config.players;
-  const starter = s.starter!;
-  if (s.countIndex < n) {
-    const player = seatsFromDealer(s)[s.countIndex];
-    const breakdown = scoreHand(s.kept[player], starter, false);
-    events.push({ type: 'counted', what: 'hand', player, cards: s.kept[player], starter, breakdown });
-    s.countIndex += 1;
-    award(s, events, player, breakdown.items, 'hand');
-  } else {
-    const breakdown = scoreHand(s.crib, starter, true);
-    events.push({ type: 'counted', what: 'crib', player: s.dealer, cards: s.crib, starter, breakdown });
-    s.countIndex += 1;
-    award(s, events, s.dealer, breakdown.items, 'crib');
+  const isCrib = s.countIndex >= n;
+  const player = isCrib ? s.dealer : seatsFromDealer(s)[s.countIndex];
+  const cards = isCrib ? s.crib : s.kept[player];
+  const starter = (isCrib && s.cribStarter) || s.starter!;
+  const source: ScoreSource = isCrib ? 'crib' : 'hand';
+  const natural = scoreHand(cards, starter, isCrib);
+  const items = hooks?.modifyScore
+    ? hooks.modifyScore(s, { player, source, items: natural.items })
+    : natural.items;
+  events.push({
+    type: 'counted', what: source as 'hand' | 'crib', player, cards, starter,
+    breakdown: { items, total: totalOf(items) }, natural: natural.total,
+  });
+  s.countIndex += 1;
+  pegPoints(s, events, player, items, source);
+  if (isCrib) {
     if (s.phase === 'count') {
       s.phase = 'roundEnd';
       events.push({ type: 'roundEnd', round: s.round });
@@ -439,18 +475,48 @@ function nextRound(s: GameState): void {
 }
 
 /** Applies one action. Throws on an illegal action and leaves `state` untouched. */
-export function applyAction(state: GameState, action: Action): StepResult {
+export function applyAction(state: GameState, action: Action, hooks?: Hooks): StepResult {
   const s = clone(state);
   const events: GameEvent[] = [];
   switch (action.type) {
     case 'cutForDeal': cutForDeal(s, events); break;
     case 'deal': deal(s, events); break;
     case 'discard': discard(s, events, action.player, action.cards); break;
-    case 'cut': cut(s, events); break;
-    case 'play': play(s, events, action.player, action.card); break;
+    case 'cut': cut(s, events, hooks); break;
+    case 'play': play(s, events, action.player, action.card, hooks); break;
     case 'nextSequence': nextSequence(s); break;
-    case 'count': count(s, events); break;
+    case 'count': count(s, events, hooks); break;
     case 'nextRound': nextRound(s); break;
+  }
+  return { state: s, events };
+}
+
+/**
+ * Cuts a new starter from the undealt cards. With `cribOnly` the old starter
+ * stays for the hands and the new one counts for the crib alone. Otherwise the
+ * old starter is set aside, and a jack earns the dealer his heels as usual.
+ * The engine never calls this itself: it exists for augments.
+ */
+export function redrawStarter(state: GameState, cribOnly: boolean, hooks?: Hooks): StepResult {
+  if (!state.starter) fail('there is no starter to replace');
+  if (state.deck.length === 0) fail('no cards left to cut');
+  const s = clone(state);
+  const events: GameEvent[] = [];
+  let index: number;
+  [index, s.rng] = nextInt(s.rng, s.deck.length);
+  const card = s.deck[index];
+  s.deck.splice(index, 1);
+  if (cribOnly) {
+    if (s.cribStarter) s.burned.push(s.cribStarter);
+    events.push({ type: 'starter', card, redraw: true, cribOnly: true, replaced: s.cribStarter ?? s.starter! });
+    s.cribStarter = card;
+  } else {
+    events.push({ type: 'starter', card, redraw: true, replaced: s.starter! });
+    s.burned.push(s.starter!);
+    s.starter = card;
+    if (card.rank === 11) {
+      award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [card], label: 'His heels' }], 'heels', hooks);
+    }
   }
   return { state: s, events };
 }

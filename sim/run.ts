@@ -8,11 +8,14 @@
 //   --seed N         seed of the first game; game i uses seed + i (default 1)
 //   --players N      2, 3 or 4 (default 2)
 //   --levels a,b     AI level by seat: easy, medium or hard (default medium for all)
+//   --augments       play with augments (shared deck, every augment in the pool)
+//   --pool a,b       augment ids to use; implies --augments
 //   --json FILE      also write one row per game as JSON
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AI_LEVELS, AiLevel } from '../src/ai';
+import { ALL_AUGMENT_IDS, AUGMENTS } from '../src/augments';
 import { simulate } from './simulate';
 
 function arg(name: string, fallback: string): string {
@@ -30,14 +33,22 @@ for (const level of named) {
 }
 const levels = Array.from({ length: players }, (_, i) => named[i] ?? named[0] ?? 'medium');
 
+const pool = arg('pool', '').split(',').filter(Boolean);
+for (const id of pool) {
+  if (!AUGMENTS[id]) throw new Error(`Unknown augment "${id}". Use ${ALL_AUGMENT_IDS.join(', ')}.`);
+}
+const withAugments = process.argv.includes('--augments') || pool.length > 0;
+const augments = withAugments ? { enabled: true, pool: pool.length ? pool : ALL_AUGMENT_IDS } : undefined;
+
 const started = Date.now();
-const { summary, results } = simulate({ games, seed, levels, players });
+const { summary, results } = simulate({ games, seed, levels, players, augments });
 const seconds = (Date.now() - started) / 1000;
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const num = (x: number) => x.toFixed(2);
 
-console.log(`\n${games} games, ${players} players, seeds ${seed}..${seed + games - 1} (${seconds.toFixed(1)}s)\n`);
+console.log(`\n${games} games, ${players} players, seeds ${seed}..${seed + games - 1} (${seconds.toFixed(1)}s)`);
+console.log(withAugments ? `Augments: ${augments!.pool.join(', ')} (shared deck)\n` : 'Vanilla cribbage, no augments\n');
 if (players === 4) {
   console.log(`Team 0 (seats 0 and 2: ${levels[0]}, ${levels[2]})  wins ${pct(summary.winRate[0])}`);
   console.log(`Team 1 (seats 1 and 3: ${levels[1]}, ${levels[3]})  wins ${pct(summary.winRate[1])}`);
@@ -56,6 +67,14 @@ summary.perRound.forEach((p, seat) => {
 if (players === 2) {
   console.log(`\nDealer scores ${num(summary.dealerPerRound)} a round, non-dealer ${num(summary.ponePerRound)}`);
   console.log(`Dealer advantage    ${num(summary.dealerPerRound - summary.ponePerRound)} points a round`);
+}
+
+if (withAugments) {
+  console.log('\nAugment            drawn/game  played/game  points/play');
+  for (const [id, a] of Object.entries(summary.augments)) {
+    console.log(`  ${id.padEnd(16)} ${num(a.drawnPerGame).padStart(10)} ${num(a.playedPerGame).padStart(12)} ${num(a.pointsPerPlay).padStart(12)}`);
+  }
+  console.log(`Held unplayed at the end: ${num(summary.heldAtEnd)} per player`);
 }
 
 const jsonPath = arg('json', '');

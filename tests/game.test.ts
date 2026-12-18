@@ -200,6 +200,7 @@ describe('whole games', () => {
     const all = [
       ...state.hands.flat(), ...state.crib, ...state.deck,
       ...state.peg.played.map((p) => p.card), ...(state.starter ? [state.starter] : []),
+      ...state.burned, ...(state.cribStarter ? [state.cribStarter] : []),
     ];
     const ids = new Set(all.map((c) => c.id));
     if (all.length !== 52 || ids.size !== 52) {

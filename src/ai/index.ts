@@ -2,15 +2,18 @@
 // player at the table would know. Randomness comes from a seeded generator
 // that the caller owns, which keeps simulations repeatable.
 
+import { Match, MatchAction } from '../augments';
 import { Action, GameState, discardCount } from '../engine/game';
 import { RngState, nextInt } from '../engine/rng';
 import { PlayerView, viewFor } from '../engine/view';
+import { chooseAugmentAction } from './augments';
 import { rankDiscards } from './discard';
 import { estimatePlays, greedyPlay, legalCards } from './pegging';
 
 export { rankDiscards, cribValue } from './discard';
 export type { DiscardOption } from './discard';
 export { estimatePlays, greedyPlay, legalCards } from './pegging';
+export { chooseAugmentAction, estimateGain, PLAY_THRESHOLD } from './augments';
 
 export const AI_LEVELS = ['easy', 'medium', 'hard'] as const;
 export type AiLevel = (typeof AI_LEVELS)[number];
@@ -51,4 +54,16 @@ export function chooseAction(
   }
   const [card, next] = choosePlay(view, level, rng);
   return [{ type: 'play', player, card }, next];
+}
+
+/**
+ * The action an AI takes in a match: an augment decision when one is open,
+ * otherwise a normal turn. The easy AI plays any augment as soon as it can.
+ */
+export function chooseMatchAction(
+  match: Match, player: number, level: AiLevel, rng: RngState,
+): [MatchAction, RngState] {
+  const augment = chooseAugmentAction(match, player, level === 'easy');
+  if (augment) return [augment, rng];
+  return chooseAction(match.game, player, level, rng);
 }

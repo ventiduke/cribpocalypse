@@ -1,0 +1,10 @@
+{
+  "id": "recut",
+  "name": "Recut",
+  "text": "Play after the cut to replace the starter. Or play before the crib is counted to cut a new starter for the crib only.",
+  "window": ["afterCut", "cribCount"],
+  "duration": "instant",
+  "effect": { "handler": "redrawStarter" },
+  "rarity": "common",
+  "tags": ["cards"]
+}
