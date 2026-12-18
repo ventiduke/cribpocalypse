@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { nextAutoAction, pendingPlayers } from '../src/engine/game';
-import { Session, newSession, reduceSession } from '../src/ui/session';
+import { nextMatchAuto, pendingInMatch } from '../src/augments';
+import { Session, matchOf, newSession, reduceSession } from '../src/ui/session';
+
+const nextAutoAction = (s: Session) => nextMatchAuto(matchOf(s));
+const pendingPlayers = (s: Session) => pendingInMatch(matchOf(s));
 
 /** Drives a session the way the screen does, with the AI playing both seats. */
-function playOut(seed: number): Session {
-  let s = newSession(seed);
+function playOut(seed: number, augments = false): Session {
+  let s = newSession(seed, augments);
   for (let guard = 0; s.game.phase !== 'gameOver' || s.counting; guard++) {
     if (guard > 20000) throw new Error('session did not finish');
     if (s.counting) {
@@ -18,10 +21,10 @@ function playOut(seed: number): Session {
       s = reduceSession(s, { type: 'ackCount' });
       continue;
     }
-    const auto = nextAutoAction(s.game);
+    const auto = nextAutoAction(s);
     s = auto
       ? reduceSession(s, { type: 'engine', action: auto })
-      : reduceSession(s, { type: 'ai', player: pendingPlayers(s.game)[0], level: 'medium' });
+      : reduceSession(s, { type: 'ai', player: pendingPlayers(s)[0], level: 'medium' });
   }
   return s;
 }
@@ -46,6 +49,13 @@ describe('play session', () => {
     }
   });
 
+  test('a whole game with augments runs, and augments get drawn and played', () => {
+    const s = playOut(6, true);
+    expect(s.game.scores[s.game.winner!]).toBe(121);
+    expect(s.log.some((e) => /drew/.test(e.text))).toBe(true);
+    expect(s.stats[0].augmentsPlayed + s.stats[1].augmentsPlayed).toBeGreaterThan(0);
+  });
+
   test('an illegal action leaves the session unchanged', () => {
     const s = newSession(1);
     expect(reduceSession(s, { type: 'engine', action: { type: 'play', player: 0, card: 'AS' } })).toBe(s);
@@ -54,18 +64,18 @@ describe('play session', () => {
   test('a session survives a JSON round trip', () => {
     let s = newSession(9);
     for (let i = 0; i < 12; i++) {
-      const auto = nextAutoAction(s.game);
+      const auto = nextAutoAction(s);
       s = auto
         ? reduceSession(s, { type: 'engine', action: auto })
-        : reduceSession(s, { type: 'ai', player: pendingPlayers(s.game)[0], level: 'hard' });
+        : reduceSession(s, { type: 'ai', player: pendingPlayers(s)[0], level: 'hard' });
       if (s.counting) s = reduceSession(s, { type: 'ackCount' });
     }
     const copy = JSON.parse(JSON.stringify(s)) as Session;
     const next = (x: Session) => {
-      const auto = nextAutoAction(x.game);
+      const auto = nextAutoAction(x);
       return auto
         ? reduceSession(x, { type: 'engine', action: auto })
-        : reduceSession(x, { type: 'ai', player: pendingPlayers(x.game)[0], level: 'hard' });
+        : reduceSession(x, { type: 'ai', player: pendingPlayers(x)[0], level: 'hard' });
     };
     expect(next(copy).game).toEqual(next(s).game);
   });

@@ -4,6 +4,13 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 
 **Play the current build:** https://ventiduke.github.io/cribpocalypse/
 
+## What is here
+
+- Two-player cribbage to 121 against an AI at three levels, built for phones in either orientation.
+- Three augments (Double Down, Shoot the Moon, Recut) dealt from a shared deck. Each augment is a
+  JSON file in `data/augments`.
+- A headless simulator that runs the same rules, for balance numbers.
+
 ## Plans
 
 - [Product plan](docs/plans/01-augmented-cribbage-plan.md): what the game is, in three phases.
@@ -16,7 +23,7 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 npm install
 npm run dev        # local dev server
 npm test           # unit tests
-npm run sim        # AI-vs-AI simulation
+npm run sim        # AI-vs-AI simulation (add -- --augments to play with augments)
 npm run check      # types, tests and build; run before pushing to main
 ```
 

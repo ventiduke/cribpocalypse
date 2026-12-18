@@ -17,6 +17,8 @@
   --you: #f0683c;
   --opp: #4fb3e8;
   --danger: #d6573f;
+  --aug: #c9a0ff;
+  --aug-deep: #3a2466;
   color-scheme: dark;
 }
 
@@ -82,7 +84,7 @@ button { font: inherit; color: inherit; }
 
 .card {
   display: block;
-  width: 100%; height: 100%;
+  width: var(--cw); height: 100%;
   padding: 0; border: 0;
   border-radius: calc(var(--cw) * 0.09);
   background: linear-gradient(160deg, var(--card), var(--card-shade));
@@ -178,7 +180,8 @@ button.card:disabled { opacity: 1; }
 .seat { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .seat-opp { grid-area: opp; --cw: calc(var(--base) * 0.52); }
 .seat-you { grid-area: you; --cw: var(--base); flex-direction: column; align-items: stretch; gap: 4px; }
-.seat-you .badge { align-self: flex-start; }
+.you-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.seat-you .badge { flex: none; }
 
 .badge {
   position: relative;
@@ -211,6 +214,9 @@ button.card:disabled { opacity: 1; }
   animation: callout 2.6s ease forwards;
 }
 .callout.tone-go { background: #f4ecd8; }
+.callout.tone-augment { background: var(--aug); color: #1e1038; }
+/* Yours float above the badge so they never cover your augments or your hand. */
+.seat-you .callout { left: 0; top: auto; bottom: calc(100% + 6px); translate: none; transform-origin: left bottom; }
 @keyframes callout {
   0% { opacity: 0; transform: scale(0.6); }
   8% { opacity: 1; transform: scale(1.08); }
@@ -223,6 +229,9 @@ button.card:disabled { opacity: 1; }
 .hand .card-slot + .card-slot { margin-left: calc(var(--cw) * -0.14); }
 .opp-hand { flex: 1; justify-content: flex-start; min-height: calc(var(--cw) * 1.4); }
 .opp-hand .card-slot + .card-slot { margin-left: calc(var(--cw) * -0.35); }
+/* When the badge grows, the face-down cards squeeze together instead of running off the edge. */
+.opp-hand .card-slot { flex: 0 1 var(--cw); min-width: calc(var(--cw) * 0.5); }
+.opp-hand .card-slot:last-child { flex-shrink: 0; }
 .your-hand { min-height: calc(var(--cw) * 1.4); padding-top: calc(var(--cw) * 0.24); }
 
 /* ------------------------------------------------------------ the table */
@@ -338,6 +347,7 @@ button.card:disabled { opacity: 1; }
 .count-items li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 8px; border-radius: 6px; animation: rise 0.25s ease; }
 .count-items li.now { background: rgba(224, 184, 92, 0.16); color: var(--brass); }
 .count-items li.none { color: var(--muted); }
+.count-items li.aug { color: var(--aug); font-weight: 700; }
 .count-items b { font-variant-numeric: tabular-nums; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .count-total { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 8px 0; border-top: 1px solid var(--panel-line); }
@@ -377,6 +387,73 @@ button.card:disabled { opacity: 1; }
 .log-entry.round.p0, .log-entry.round.p1 { border-left: 0; }
 .log-entry ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.82rem; }
 
+/* ------------------------------------------------------------ augments */
+
+.chip.active { background: var(--aug); color: #1e1038; }
+.aug-count { color: var(--aug); font-weight: 700; font-size: 0.85rem; }
+
+.aug-tray { display: flex; gap: 6px; min-width: 0; overflow-x: auto; padding: 3px 2px; scrollbar-width: none; }
+.aug-chip {
+  flex: none; min-height: 34px; padding: 0 11px;
+  border-radius: 10px; border: 1px solid rgba(201, 160, 255, 0.45);
+  background: linear-gradient(#34225c, #241640);
+  color: #e6d6ff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+  animation: chip-in 0.6s ease backwards;
+}
+@keyframes chip-in { 0% { opacity: 0; transform: scale(0.5) translateY(-14px); } 60% { transform: scale(1.1); } }
+.aug-chip.playable {
+  border-color: #fff; color: #fff;
+  background: linear-gradient(#7a4fd0, #4c2c96);
+  animation: chip-in 0.6s ease backwards, glow 1.3s ease-in-out infinite;
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 160, 255, 0.0), 0 2px 6px rgba(0, 0, 0, 0.4); }
+  50% { box-shadow: 0 0 0 4px rgba(201, 160, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.4); }
+}
+
+.aug-card {
+  width: min(100%, 300px);
+  display: grid; gap: 8px; justify-items: center; text-align: center;
+  padding: 16px 16px 12px;
+  border-radius: 14px;
+  background: radial-gradient(120% 90% at 50% 0%, #4a2f86, #22133f 75%);
+  border: 1.5px solid var(--aug);
+  box-shadow: 0 0 0 4px rgba(201, 160, 255, 0.12), 0 12px 30px rgba(0, 0, 0, 0.55);
+  color: #f1e8ff;
+}
+.aug-card h3 { margin: 0; font-family: Georgia, serif; font-size: 1.35rem; }
+.aug-card p { font-size: 0.92rem; line-height: 1.4; }
+.aug-when, .aug-rarity { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--aug); }
+.aug-card.rarity-rare { border-color: var(--brass); }
+.aug-card.rarity-rare .aug-rarity { color: var(--brass); }
+
+.announce {
+  position: fixed; left: 50%; top: 38%; z-index: 120;
+  translate: -50% -50%;
+  width: min(86vw, 320px);
+  display: grid; gap: 8px; justify-items: center;
+  pointer-events: none;
+  animation: announce 3s ease forwards;
+}
+.announce-who {
+  padding: 4px 14px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7); font-weight: 700; font-size: 0.9rem;
+}
+.announce.p0 .announce-who { color: var(--you); }
+.announce.p1 .announce-who { color: var(--opp); }
+@keyframes announce {
+  0% { opacity: 0; transform: scale(0.7) translateY(20px); }
+  9% { opacity: 1; transform: scale(1.04); }
+  14% { transform: none; }
+  85% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+
+.crib-window .count-score p { text-align: left; }
+.crib-window .count-score b { color: var(--brass); font-size: 1.1em; }
+.starter .card, .starter-copy .card { animation: pop 0.45s ease; }
+@keyframes pop { 0% { transform: scale(0.6) rotate(-8deg); } 60% { transform: scale(1.08); } 100% { transform: none; } }
+
 /* ------------------------------------------------------------ title screen */
 
 .home {
@@ -410,7 +487,9 @@ button.card:disabled { opacity: 1; }
   .icon-btn { height: 30px; }
   .board { max-height: 25dvh; }
   .seat-you { flex-direction: row; align-items: flex-end; gap: 12px; }
-  .seat-you .badge { align-self: center; }
+  .you-top { flex-direction: column; align-items: flex-start; align-self: center; gap: 4px; max-width: 34vw; }
+  .aug-tray { flex-wrap: wrap; }
+  .announce { top: 50%; }
   .your-hand { flex: 1; }
   .play {
     grid-template-columns: auto auto minmax(0, 1fr) auto;

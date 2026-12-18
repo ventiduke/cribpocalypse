@@ -2,9 +2,12 @@
 // engine does not track (log, stats, callouts, what is being counted).
 // This file is pure. React state management lives in App.tsx.
 
-import { AiLevel, chooseAction } from '../ai';
+import { AiLevel, chooseMatchAction } from '../ai';
+import {
+  AugmentState, Match, MatchAction, MatchEvent, applyMatchAction, augmentDef, createMatch,
+} from '../augments';
 import { Card, cardText } from '../engine/cards';
-import { Action, GameEvent, GameState, applyAction, createGame, teamOf } from '../engine/game';
+import { GameEvent, GameState, teamOf } from '../engine/game';
 import { RngState, seedRng } from '../engine/rng';
 import { ScoreItem, itemText } from '../engine/scoring';
 
@@ -25,7 +28,14 @@ export interface LogEntry {
 export interface Callout {
   id: number;
   text: string;
-  tone: 'score' | 'go';
+  tone: 'score' | 'go' | 'augment';
+}
+
+/** A played augment, announced in the middle of the table. */
+export interface Announcement {
+  id: number;
+  player: number;
+  augment: string;
 }
 
 export interface PlayerStats {
@@ -35,6 +45,7 @@ export interface PlayerStats {
   handsCounted: number;
   cribsCounted: number;
   bestHand: number;
+  augmentsPlayed: number;
 }
 
 export interface RoundStats {
@@ -45,6 +56,8 @@ export interface RoundStats {
 
 export interface Session {
   game: GameState;
+  /** Held augments, active effects and the augment deck. */
+  aug: AugmentState;
   aiRng: RngState;
   log: LogEntry[];
   nextId: number;
@@ -52,34 +65,39 @@ export interface Session {
   pegs: { front: number[]; back: number[] };
   counting: { event: CountedEvent; revealed: boolean } | null;
   callouts: (Callout | null)[];
+  announcement: Announcement | null;
   stats: PlayerStats[];
   roundStats: RoundStats[];
   /** Events from the latest step, for sound. `step` changes on every step. */
-  lastEvents: GameEvent[];
+  lastEvents: MatchEvent[];
   step: number;
 }
 
+export const matchOf = (session: Session): Match => ({ game: session.game, aug: session.aug });
+
 export type SessionAction =
-  | { type: 'engine'; action: Action }
+  | { type: 'engine'; action: MatchAction }
   | { type: 'ai'; player: number; level: AiLevel }
   | { type: 'revealCount' }
   | { type: 'ackCount' };
 
 const emptyStats = (): PlayerStats => ({
-  pegging: 0, hands: 0, cribs: 0, handsCounted: 0, cribsCounted: 0, bestHand: 0,
+  pegging: 0, hands: 0, cribs: 0, handsCounted: 0, cribsCounted: 0, bestHand: 0, augmentsPlayed: 0,
 });
 const emptyRound = (): RoundStats => ({ pegging: 0, hand: 0, crib: 0 });
 
-export function newSession(seed: number): Session {
-  const game = createGame({ players: 2, seed });
+export function newSession(seed: number, augments = true): Session {
+  const { game, aug } = createMatch({ players: 2, seed }, { enabled: augments });
   return {
     game,
+    aug,
     aiRng: seedRng(seed ^ 0x5eed),
     log: [],
     nextId: 1,
     pegs: { front: [...game.scores], back: [...game.backPegs] },
     counting: null,
     callouts: [null, null],
+    announcement: null,
     stats: [emptyStats(), emptyStats()],
     roundStats: [emptyRound(), emptyRound()],
     lastEvents: [],
@@ -95,7 +113,7 @@ function describeItems(items: ScoreItem[]): string {
 }
 
 /** Folds one step's events into the log, stats and callouts. */
-function absorb(s: Session, events: GameEvent[]): void {
+function absorb(s: Session, events: MatchEvent[]): void {
   const log = (entry: Omit<LogEntry, 'id'>) => s.log.push({ id: s.nextId++, ...entry });
   for (const e of events) {
     switch (e.type) {
@@ -120,8 +138,38 @@ function absorb(s: Session, events: GameEvent[]): void {
         });
         break;
       case 'starter':
-        log({ kind: 'info', text: `Starter: ${cardText(e.card)}` });
+        if (e.redraw) {
+          log({
+            kind: 'info',
+            text: e.cribOnly
+              ? `New starter for the crib: ${cardText(e.card)}`
+              : `New starter: ${cardText(e.card)} replaces ${cardText(e.replaced!)}`,
+          });
+        } else {
+          log({ kind: 'info', text: `Starter: ${cardText(e.card)}` });
+        }
         break;
+      case 'augmentDrawn': {
+        const name = augmentDef(e.id).name;
+        const why = e.reason === 'zeroHand' ? ' for a hand that scored nothing' : '';
+        if (e.player === HUMAN) s.callouts[HUMAN] = { id: s.nextId++, text: `Drew ${name}`, tone: 'augment' };
+        log({
+          kind: 'info', player: e.player,
+          text: e.player === HUMAN ? `You drew ${name}${why}.` : `Opponent drew an augment${why}.`,
+        });
+        break;
+      }
+      case 'augmentPlayed': {
+        const def = augmentDef(e.id);
+        s.stats[e.player].augmentsPlayed += 1;
+        s.announcement = { id: s.nextId++, player: e.player, augment: e.id };
+        log({
+          kind: 'score', player: e.player,
+          text: `${NAMES[e.player]} ${verb(e.player, 'play', 'plays')} ${def.name}`,
+          detail: [def.text],
+        });
+        break;
+      }
       case 'played':
         log({
           kind: 'info', player: e.player,
@@ -190,16 +238,17 @@ function absorb(s: Session, events: GameEvent[]): void {
   }
 }
 
-function step(session: Session, action: Action, aiRng: RngState): Session {
+function step(session: Session, action: MatchAction, aiRng: RngState): Session {
   let result;
   try {
-    result = applyAction(session.game, action);
+    result = applyMatchAction(matchOf(session), action);
   } catch {
     return session; // An illegal tap changes nothing.
   }
   const s: Session = {
     ...session,
-    game: result.state,
+    game: result.match.game,
+    aug: result.match.aug,
     aiRng,
     log: [...session.log],
     callouts: [...session.callouts],
@@ -220,7 +269,7 @@ export function reduceSession(session: Session, a: SessionAction): Session {
     case 'engine':
       return step(session, a.action, session.aiRng);
     case 'ai': {
-      const [action, rng] = chooseAction(session.game, a.player, a.level, session.aiRng);
+      const [action, rng] = chooseMatchAction(matchOf(session), a.player, a.level, session.aiRng);
       return step(session, action, rng);
     }
     case 'revealCount':

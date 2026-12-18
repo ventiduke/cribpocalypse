@@ -17,7 +17,9 @@ function layoutBox(node: HTMLElement): Box {
     x += el.offsetLeft;
     y += el.offsetTop;
   }
-  return { x, y, w: node.offsetWidth };
+  // Measure the card itself: a squeezed slot can be narrower than its card.
+  const card = node.firstElementChild as HTMLElement | null;
+  return { x, y, w: card?.offsetWidth || node.offsetWidth };
 }
 
 export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown, duration: number): void {

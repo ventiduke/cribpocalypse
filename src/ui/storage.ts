@@ -9,9 +9,13 @@ export interface Settings {
   sound: boolean;
   /** Shake cards in your hand that would score during pegging. */
   hints: boolean;
+  /** Play with augment cards. Takes effect from the next new game. */
+  augments: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { level: 'medium', speed: 'normal', sound: true, hints: true };
+export const DEFAULT_SETTINGS: Settings = {
+  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true,
+};
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };
 
@@ -20,16 +24,20 @@ export interface AppState {
   session: Session | null;
 }
 
-const KEY = 'cribpocalypse:v1';
+const KEY = 'cribpocalypse:v2';
+const VERSION = 2;
 
 export function loadApp(): AppState {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const saved = JSON.parse(raw) as { v: number } & AppState;
-      if (saved.v === 1) {
-        const session = saved.session && saved.session.game?.config ? saved.session : null;
-        if (session) session.callouts = [null, null];
+      if (saved.v === VERSION) {
+        const session = saved.session && saved.session.game?.config && saved.session.aug ? saved.session : null;
+        if (session) {
+          session.callouts = [null, null];
+          session.announcement = null;
+        }
         return { settings: { ...DEFAULT_SETTINGS, ...saved.settings }, session };
       }
     }
@@ -41,7 +49,7 @@ export function loadApp(): AppState {
 
 export function saveApp(state: AppState): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ v: 1, ...state }));
+    localStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...state }));
   } catch {
     // Storage can be full or blocked; the game still works without saving.
   }

@@ -1,7 +1,9 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AI_LEVELS, AiLevel } from '../../ai';
+import { AugmentDef, HeldAugment, augmentDef } from '../../augments';
 import { Card } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
+import { scoreHand } from '../../engine/scoring';
 import { CountedEvent, HUMAN, LogEntry, NAMES, PlayerStats, RoundStats, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
@@ -96,7 +98,7 @@ export function CountPanel({ event, stepMs, onRevealed, onContinue }: {
         <div className="count-score">
           <ol ref={listRef} className="count-items">
             {items.slice(0, shown).map((item, i) => (
-              <li key={i} className={i === shown - 1 && !done ? 'now' : ''}>
+              <li key={i} className={`${i === shown - 1 && !done ? 'now' : ''} ${item.kind === 'augment' ? 'aug' : ''}`}>
                 <span>{item.label}</span><b>{item.points}</b>
               </li>
             ))}
@@ -149,8 +151,8 @@ export function RoundSummary({ game, round, onNext }: {
 
 // ------------------------------------------------------------ game over
 
-export function GameOver({ game, stats, onAgain, onHome }: {
-  game: GameState; stats: PlayerStats[]; onAgain: () => void; onHome: () => void;
+export function GameOver({ game, stats, augments, onAgain, onHome }: {
+  game: GameState; stats: PlayerStats[]; augments: boolean; onAgain: () => void; onHome: () => void;
 }) {
   const won = game.winner === HUMAN;
   const loser = won ? 1 : 0;
@@ -163,6 +165,7 @@ export function GameOver({ game, stats, onAgain, onHome }: {
     ['Average hand', (p) => avg(p.hands, p.handsCounted)],
     ['Average crib', (p) => avg(p.cribs, p.cribsCounted)],
     ['Best hand', (p) => p.bestHand],
+    ...(augments ? [['Augments played', (p: PlayerStats) => p.augmentsPlayed] as [string, (p: PlayerStats) => number]] : []),
   ];
   return (
     <Sheet label="Game over" className={`gameover ${won ? 'won' : 'lost'}`}>
@@ -209,11 +212,17 @@ export const LEVEL_OPTIONS = AI_LEVELS.map((l) => [l, LEVEL_NAMES[l]] as const);
 const SPEED_OPTIONS = [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] as const;
 const ON_OFF = [['on', 'On'], ['off', 'Off']] as const;
 
-export function SettingsFields({ settings, onChange }: {
+export function SettingsFields({ settings, onChange, newGame }: {
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
+  /** Also show the choices that only apply to a new game. */
+  newGame?: boolean;
 }) {
   return (
     <>
+      {newGame && (
+        <Segmented label="Augments" value={settings.augments ? 'on' : 'off'} options={ON_OFF}
+          onChange={(v) => onChange({ augments: v === 'on' })} />
+      )}
       <Segmented label="Opponent" value={settings.level} options={LEVEL_OPTIONS} onChange={(level) => onChange({ level })} />
       <Segmented label="Speed" value={settings.speed} options={SPEED_OPTIONS} onChange={(speed: Speed) => onChange({ speed })} />
       <Segmented label="Sound" value={settings.sound ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ sound: v === 'on' })} />
@@ -267,6 +276,100 @@ export function LogDrawer({ log, onClose }: { log: LogEntry[]; onClose: () => vo
           <div ref={end} />
         </div>
       </aside>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ augments
+
+const WINDOW_TEXT: Record<string, string> = {
+  roundStart: 'At the start of a round',
+  discard: 'While choosing crib cards',
+  beforeCut: 'Before the cut',
+  afterCut: 'After the cut',
+  pegging: 'On your turn in pegging',
+  handCount: 'Before a hand is counted',
+  cribCount: 'Before the crib is counted',
+  roundEnd: 'At the end of a round',
+};
+
+export function windowsText(def: AugmentDef): string {
+  const list = Array.isArray(def.window) ? def.window : [def.window];
+  return list.map((w) => WINDOW_TEXT[w]).join(' · ');
+}
+
+/** The face of an augment card. */
+export function AugmentCard({ def }: { def: AugmentDef }) {
+  return (
+    <div className={`aug-card rarity-${def.rarity}`}>
+      <span className="aug-when">{windowsText(def)}</span>
+      <h3>{def.name}</h3>
+      <p>{def.text}</p>
+      <span className="aug-rarity">{def.rarity}</span>
+    </div>
+  );
+}
+
+export function AugmentSheet({ held, playable, onPlay, onClose }: {
+  held: HeldAugment; playable: boolean; onPlay: () => void; onClose: () => void;
+}) {
+  const def = augmentDef(held.id);
+  return (
+    <Sheet label={def.name} className="aug-sheet" onClose={onClose}>
+      <AugmentCard def={def} />
+      {!playable && <p className="muted small">You can't play this right now.</p>}
+      <div className="row">
+        <button type="button" className="btn" onClick={onClose}>Keep it</button>
+        <button type="button" className="btn primary" disabled={!playable} onClick={onPlay}>Play it now</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Shown briefly in the middle of the table when anyone plays an augment. */
+export function AugmentAnnouncement({ player, augment }: { player: number; augment: string }) {
+  const def = augmentDef(augment);
+  return (
+    <div className={`announce p${player}`} role="status">
+      <span className="announce-who">{player === HUMAN ? 'You play' : 'Opponent plays'}</span>
+      <AugmentCard def={def} />
+    </div>
+  );
+}
+
+/** Before the crib is counted: the crib is turned up and a held Recut can change its starter. */
+export function CribWindow({ game, recuts, onPlay, onPass }: {
+  game: GameState; recuts: HeldAugment[]; onPlay: (held: HeldAugment) => void; onPass: () => void;
+}) {
+  const starter = game.cribStarter ?? game.starter!;
+  const total = scoreHand(game.crib, starter, true).total;
+  const mine = game.dealer === HUMAN;
+  return (
+    <div className="overlay count-overlay">
+      <div className="sheet count-panel crib-window" role="dialog" aria-label="Before the crib is counted">
+        <div className="count-cards">
+          <h2>{possessive(game.dealer)} crib</h2>
+          <div className="count-row">
+            {game.crib.map((card) => <CardView key={card.id} card={card} />)}
+            <span className="count-plus">+</span>
+            <CardView key={starter.id} card={starter} flip={false} className="starter-copy" />
+          </div>
+        </div>
+        <div className="count-score">
+          <p>
+            With this starter {mine ? 'your' : "your opponent's"} crib scores <b>{total}</b>.
+            {' '}You can cut a new starter for the crib alone.
+          </p>
+          <div className="row">
+            <button type="button" className="btn" onClick={onPass}>Count it</button>
+            {recuts.slice(0, 1).map((held) => (
+              <button key={held.uid} type="button" className="btn primary" onClick={() => onPlay(held)}>
+                Play {augmentDef(held.id).name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

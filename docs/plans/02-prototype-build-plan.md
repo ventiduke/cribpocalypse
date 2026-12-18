@@ -22,8 +22,8 @@ Update this table whenever a milestone lands.
 | M4 | Playable two-player game in the browser | Done |
 | M5 | Polish: animation, sound, settings, summaries | Done, pending a playtest on real phones |
 | M6 | Three- and four-player games | Engine and simulation done; table UI not started |
-| M7 | Augment system with the three starter augments | Not started |
-| M8 | Delivery experiments and simulation metrics | Not started |
+| M7 | Augment system with the three starter augments | Done, pending a playtest |
+| M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Not started |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
@@ -34,7 +34,8 @@ Phase 3.
 The prototype is done when someone can open the Pages link on a phone, play a full game of
 two-player cribbage against the AI with the three starter augments in play, and when the same rules
 can be run headless to compare delivery models. In milestone terms that is M0–M5 plus M7, with M8's
-first delivery model.
+first delivery model. **All of that is built as of Dec 18, 2026. What it has not had is a playtest
+by a person on a real phone**, which is the exit test for Phases 1 and 2.
 
 The first playable target is smaller: **M4, a full vanilla game against the AI on the live link.**
 Everything before M4 exists to make that build correct, and everything after it adds to a game that
@@ -197,27 +198,74 @@ smoothly on a phone.
 
 ### M7 — Augment system
 
-- [ ] Hook dispatch on the engine's events, with the eight timing windows from the product plan.
-- [ ] Augment definitions as JSON in `data/augments`, loaded into a registry and validated.
-- [ ] Effect handlers for the starter three: Double Down (score modifier), Shoot the Moon
+- [x] Score hooks in the engine, and timing windows in the augment layer. The four windows the
+      starter set uses are live (before cut, after cut, pegging, crib count). The other four are
+      named in the types and get wired up when a card needs them.
+- [x] Augment definitions as JSON in `data/augments`, loaded into a registry and validated.
+- [x] Effect handlers for the starter three: Double Down (score modifier), Shoot the Moon
       (conditional bonus), Recut (card manipulation).
-- [ ] Held augments in the UI: an augment hand, highlighted when playable in the current window.
-- [ ] Delivery interface, and the simple shared deck as its first module.
-- [ ] AI augment play by sampled score gain against a threshold.
+- [x] Held augments in the UI: an augment hand, highlighted when playable in the current window.
+- [x] Delivery interface, and the simple shared deck as its first module.
+- [x] AI augment play by expected score gain against a threshold.
 
 **Done when** Phase 2's exit test holds: the three starter augments work in the UI and in
 simulation, with tests, under the shared-deck model.
 
+How it is built:
+
+- A **match** is a game plus its augment state (`src/augments/match.ts`). `applyMatchAction` wraps
+  the engine's `applyAction` and adds two actions: play an augment, and pass.
+- The engine stays unaware of augments. It offers two extension points: a `modifyScore` hook that
+  sees every score before it is pegged, and `redrawStarter` for cutting a new starter.
+- Some windows **hold the game up** (before cut, after cut, crib count): play stops until everyone
+  holding a card for that window has played or passed. The pegging window does not hold anything
+  up; it is simply open on your turn.
+- With augments off, a match replays move for move like the bare engine. A test checks this, so
+  vanilla numbers and augment numbers come from the same code.
+
+Measured on Dec 18, 2026, medium vs medium over 2,000 games, all three augments, four copies each
+(`npm run sim -- --games 2000 --levels medium,medium --augments`):
+
+| | Vanilla | With augments |
+| --- | --- | --- |
+| Rounds per game | 8.8 | 7.9 |
+| Dealer / non-dealer points per round | 15.8 / 10.3 | 17.4 / 11.4 |
+| Skunk rate | 15.1% | 17.5% |
+
+| Augment | Drawn per game | Played per game | Points per play |
+| --- | --- | --- | --- |
+| Double Down | 6.0 | 6.0 | +3.0 |
+| Recut | 5.7 | 4.7 | +2.4 |
+| Shoot the Moon | 4.1 | 0.3 | +2.1 |
+
+Two things stand out. The AI almost never finds a hand worth shooting the moon with, so Shoot the
+Moon piles up: players end a game holding 2.4 unplayed augments on average, nearly all of them
+this card. And Double Down is played every time it is drawn, which makes it less a decision than a
+flat +3. Both are worth a look before more cards are added.
+
 ### M8 — Delivery experiments
 
-- [ ] Config files for the simulation; per-game and per-augment-play rows as CSV or JSON.
-- [ ] Remaining metrics: comeback rate, hoarding, augment draw, play and gain rates.
+- [ ] Config files for the simulation; per-augment-play rows as CSV. (Per-game rows as JSON are in:
+      `--json FILE`.)
+- [x] Augment draw, play and gain rates, and augments held at the end of a game.
+- [ ] Comeback rate, and the largest single-window combo.
 - [ ] Prepared deck, card-attached and Dominion-style delivery modules, in that order.
 - [ ] Developer menu to switch delivery model and augment pool at runtime.
 
 ### M9 — Stretch
 
 - [ ] Speed count and discard trainer mini-games.
+
+## What to do next
+
+1. **Playtest on a phone.** Things only a person can judge: whether taps land, whether the pace
+   feels right, whether the augment prompts interrupt too much.
+2. **Decide the open calls** in the decisions table at the end, and the visual direction.
+3. **Tune the starter set** using the numbers under M7, then add the four proposed augments
+   (Mulligan, Wild Card, Long Count, Nobs Plus). Each needs a new window or handler, which is the
+   real test of "augments are data".
+4. **M8:** the prepared-deck delivery model and simulation config files.
+5. **M6:** three- and four-player tables.
 
 ## Testing
 
@@ -248,3 +296,12 @@ simulation, with tests, under the shared-deck model.
 | Cutting the starter | Automatic |
 | Pair scoring display | Grouped by rank: a pair is one item for 2, three of a kind one item for 6 |
 | Theme for the prototype | Casino felt with a brass board, as a placeholder |
+| Shoot the Moon's bonus | Added to the hand: a 2-point hand with the bonus scores 7 |
+| Double Down and his heels | Heels are not pegging points, so they are not doubled |
+| Recut and his heels | A jack cut by Recut earns the dealer 2 as usual. The crib-only cut does not |
+| Recut at the crib count | The crib is turned face up first, so the player sees what they are changing |
+| Two Double Downs in one round | Allowed, and they multiply. The AI never stacks them |
+| Shared deck size | Four copies of each augment; played cards are reshuffled when the pile runs out |
+
+The last six are calls made while building. Any of them can be changed in a line or two; say if
+one is wrong.

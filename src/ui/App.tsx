@@ -12,7 +12,7 @@ type AppAction =
 function reduce(state: AppState, a: AppAction): AppState {
   switch (a.type) {
     case 'new':
-      return { ...state, session: newSession(a.seed) };
+      return { ...state, session: newSession(a.seed, state.settings.augments) };
     case 'session': {
       if (!state.session) return state;
       const session = reduceSession(state.session, a.action);

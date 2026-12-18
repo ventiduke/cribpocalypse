@@ -38,6 +38,7 @@ export const sfx = {
   card: () => tone(190, 0, 0.07, 'triangle', 0.12),
   deal: () => { for (let i = 0; i < 6; i++) tone(240 + i * 12, i * 0.06, 0.05, 'triangle', 0.06); },
   go: () => tone(150, 0, 0.18, 'sine', 0.1),
+  augment: () => [330, 494, 740].forEach((f, i) => tone(f, i * 0.07, 0.35, 'triangle', 0.09)),
   /** A short rising chime; more points, more notes. */
   score: (points: number) => {
     const notes = [523, 659, 784, 1047, 1319];

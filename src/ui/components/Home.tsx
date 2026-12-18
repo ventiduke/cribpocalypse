@@ -17,9 +17,9 @@ export function Home({ settings, saved, onSettings, onNew, onContinue }: Props) 
       <div className="home-card">
         <div className="home-pips" aria-hidden="true">{'♠\uFE0E ♥\uFE0E ♦\uFE0E ♣\uFE0E'}</div>
         <h1>Cribpocalypse</h1>
-        <p className="tagline">Cribbage to 121 against the house. Augments are coming.</p>
+        <p className="tagline">Cribbage to 121 against the house, with augment cards that bend the rules.</p>
         <div className="home-fields">
-          <SettingsFields settings={settings} onChange={onSettings} />
+          <SettingsFields settings={settings} onChange={onSettings} newGame />
         </div>
         <div className="home-actions">
           {resumable && (
