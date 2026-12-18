@@ -6,7 +6,7 @@ import {
 import { cardText, sortCards } from '../../engine/cards';
 import { currentSequence, discardCount, legalPlays } from '../../engine/game';
 import { scorePegPlay } from '../../engine/pegging';
-import { scoreHand, totalOf } from '../../engine/scoring';
+import { scoreHand } from '../../engine/scoring';
 import { useFlip } from '../flip';
 import { HUMAN, Session, SessionAction, countingIds, matchOf } from '../session';
 import { sfx, setSoundEnabled } from '../sound';
@@ -14,6 +14,7 @@ import { AUGMENT_SECONDS, SPEED_FACTOR, Settings } from '../storage';
 import { Board } from './Board';
 import { CardView } from './Card';
 import { CountRing } from './CountRing';
+import { FullscreenButton } from './Fullscreen';
 import {
   AugmentDock, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
   distinctAugments, windowsShort,
@@ -110,6 +111,19 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   const legal = useMemo(() => new Set(legalPlays(game, HUMAN).map((c) => c.id)), [game]);
   const sequence = useMemo(() => currentSequence(game), [game]);
   const myHand = useMemo(() => sortCards(game.hands[HUMAN]), [game.hands]);
+  // A hint that does not give the answer away: on your turn, the played cards
+  // that some card of yours would score with shake. Which card is for you to find.
+  const scoringWith = useMemo(() => {
+    const ids = new Set<string>();
+    if (!settings.hints || !myTurn) return ids;
+    for (const card of game.hands[HUMAN]) {
+      if (!legal.has(card.id)) continue;
+      for (const item of scorePegPlay(sequence, card)) {
+        for (const c of item.cards) if (c.id !== card.id) ids.add(c.id);
+      }
+    }
+    return ids;
+  }, [settings.hints, myTurn, game.hands, legal, sequence]);
   const need = discardCount(game.config);
   const discarding = phase === 'discard' && game.hands[HUMAN].length > 4;
   const showPile = phase === 'pegging' || (phase === 'gameOver' && game.countIndex === 0);
@@ -206,8 +220,13 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
   const cribUp = cribOpen ? sortCards(game.crib) : [];
   const cribScore = cribOpen && starter ? scoreHand(game.crib, starter, true).total : 0;
 
+  // The latest thing said at the table: a score, a go, an augment drawn.
+  const said = session.callouts
+    .map((callout, player) => (callout ? { ...callout, player } : null))
+    .filter((c) => c !== null)
+    .sort((a, b) => b.id - a.id)[0] ?? null;
+
   const seat = (player: number) => {
-    const callout = session.callouts[player];
     return (
       <div className={`badge p${player}`}>
         <span className="dot" style={{ background: PEG_COLORS[player] }} />
@@ -222,7 +241,6 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
             ✦ {session.aug.hands[AI].length}
           </span>
         )}
-        {callout && <span key={callout.id} className={`callout tone-${callout.tone}`}>{callout.text}</span>}
       </div>
     );
   };
@@ -241,7 +259,10 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
         <div className="title">
           {game.round > 0 ? <>Round {game.round} <span>· {dealerIsMe ? 'your' : "opponent's"} crib</span></> : 'Cribpocalypse'}
         </div>
-        <button type="button" className="icon-btn text" onClick={() => setShowLog(true)}>Log</button>
+        <div className="top-right">
+          <FullscreenButton />
+          <button type="button" className="icon-btn text" onClick={() => setShowLog(true)}>Log</button>
+        </div>
       </header>
 
       <div className="board-wrap">
@@ -276,6 +297,15 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
 
         <CountRing count={phase === 'pegging' || showPile ? game.peg.count : 0} active={phase === 'pegging'} />
 
+        <p className="ticker" aria-live="polite">
+          {said && (
+            <span key={said.id} className={`say p${said.player} tone-${said.tone}`}>
+              <i className="dot" style={{ background: PEG_COLORS[said.player] }} />
+              <b>{said.player === HUMAN ? 'You' : 'Opponent'}</b><span>{said.text}</span>
+            </span>
+          )}
+        </p>
+
         <div className={`pile ${cribOpen ? 'crib-open' : ''}`} aria-label={cribOpen ? 'The crib' : 'Cards played'}>
           {cribOpen && (
             <>
@@ -290,6 +320,7 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
           )}
           {showPile && game.peg.played.map((p, i) => (
             <CardView key={p.card.id} card={p.card}
+              wiggle={scoringWith.has(p.card.id)}
               className={[
                 p.player === HUMAN ? 'mine' : 'theirs',
                 p.seq !== game.peg.seq ? 'old' : '',
@@ -301,8 +332,8 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
       </section>
 
       <section className="seat seat-you" aria-label="You">
-        {banner(HUMAN)}
         <div className="you-top">
+          {banner(HUMAN)}
           {seat(HUMAN)}
           {augmentsOn && held.length > 0 && (
             <div className="aug-tray" aria-label="Your augments">
@@ -322,12 +353,10 @@ export function GameScreen({ session, settings, dispatch, onSettings, onNewGame,
         <div className={`hand your-hand ${myTurn ? 'my-turn' : ''}`}>
           {myHand.map((card) => {
             const playable = myTurn && legal.has(card.id);
-            const hint = playable && settings.hints ? totalOf(scorePegPlay(sequence, card)) : 0;
             return (
               <CardView key={card.id} card={card}
                 selected={selected.includes(card.id)}
                 dimmed={phase === 'pegging' && myTurn && !playable}
-                hint={hint}
                 onClick={() => tapCard(card.id)}
                 disabled={!(discarding || playable)} />
             );

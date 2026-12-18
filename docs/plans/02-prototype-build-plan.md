@@ -246,6 +246,27 @@ could be played, no time limit, and a pop-up that hid whether it had been played
 - **The crib is shown on the table** at the crib-count window, with what it scores now, in place of
   a pop-up.
 
+Changes after the second playtest:
+
+- **Shoot the Moon pays in place of the hand.** A hand of 2 scores 5 in all, 1 scores 8 and 0
+  scores 12. Before, the payout was added on top.
+- **Call-outs have their own line.** Scores, goes and draws are called out on one line above the
+  played cards, which has its own row in the layout. They used to float beside the badges and
+  could lie over other text. An augment announcement now covers the row of the player who played
+  it, whole, so nothing shows through.
+- **Sheets fit without scrolling.** Counting a hand shows like items as one chip ("Fifteen ×3"),
+  the menu puts each setting on one line, and every sheet was measured at phone and desktop sizes.
+- **Scores are easier to read.** Bigger score numbers, bigger pegs, and a coloured trail on the
+  board from the start to each front peg.
+- **The table fits the window.** Card size now follows the window's height as well as its width,
+  and a wide window (a desktop browser) uses the sideways layout. On a desktop the old layout was
+  taller than the window, which is what put things on top of each other.
+- **The pegging hint points at the table, not your hand.** On your turn the played cards shake
+  when a card of yours would score with them. Which card is left for you to find.
+- **Full screen.** A button on the title screen and in the top bar. An iPhone's browser does not
+  allow it, so there the button is hidden; adding the page to the home screen opens it without
+  the browser's bars.
+
 Measured on Dec 18, 2026, medium vs medium over 2,000 games, all three augments, four copies each
 (`npm run sim -- --games 2000 --levels medium,medium --augments`):
 
@@ -259,9 +280,10 @@ Measured on Dec 18, 2026, medium vs medium over 2,000 games, all three augments,
 | --- | --- | --- | --- |
 | Double Down | 6.0 | 6.0 | +3.0 |
 | Recut | 5.7 | 4.7 | +2.4 |
-| Shoot the Moon | 4.1 | 0.3 | +2.1 |
+| Shoot the Moon | 4.1 | 0.3 | +1.4 |
 
-Two things stand out. The AI almost never finds a hand worth shooting the moon with, so Shoot the
+Two things stand out. The AI almost never finds a hand worth shooting the moon with (and a play is
+worth less now that the payout replaces the hand: 1.4 points, down from 2.1), so Shoot the
 Moon piles up: players end a game holding 2.4 unplayed augments on average, nearly all of them
 this card. And Double Down is played every time it is drawn, which makes it less a decision than a
 flat +3. Both are worth a look before more cards are added.
@@ -331,7 +353,7 @@ what it returns.
 | Cutting the starter | Automatic |
 | Pair scoring display | Grouped by rank: a pair is one item for 2, three of a kind one item for 6 |
 | Theme for the prototype | Casino felt with a brass board, as a placeholder |
-| Shoot the Moon's bonus | Added to the hand: a 2-point hand with the bonus scores 7 |
+| Shoot the Moon's payout | Paid in place of the hand's own points: a 2-point hand scores 5 in all, not 7. Changed after the second playtest |
 | Double Down and his heels | Heels are not pegging points, so they are not doubled |
 | Recut and his heels | A jack cut by Recut earns the dealer 2 as usual. The crib-only cut does not |
 | Recut at the crib count | The crib is turned face up on the table first, for both players, so everyone sees what is being changed |

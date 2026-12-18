@@ -7,7 +7,7 @@ export interface Settings {
   level: AiLevel;
   speed: Speed;
   sound: boolean;
-  /** Shake cards in your hand that would score during pegging. */
+  /** On your turn, shake the played cards that a card in your hand would score with. */
   hints: boolean;
   /** Play with augment cards. Takes effect from the next new game. */
   augments: boolean;

@@ -61,7 +61,6 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
   const items = event.breakdown.items;
   const [shown, setShown] = useState(0);
   const done = shown >= items.length;
-  const listRef = useRef<HTMLOListElement>(null);
 
   // Reveal one item at a time.
   useEffect(() => {
@@ -74,47 +73,55 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
     if (done) onRevealed();
   }, [done, onRevealed]);
 
-  useEffect(() => {
-    listRef.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
-  }, [shown]);
-
   const current = !done && shown > 0 ? items[shown - 1] : null;
   const lit = new Set(current ? current.cards.map((c) => c.id) : []);
   const running = items.slice(0, shown).reduce((sum, i) => sum + i.points, 0);
   const title = `${possessive(event.player)} ${event.what}`;
 
+  // Like items share a chip ("Fifteen ×3"), so even a big hand fits without scrolling.
+  const chips: { label: string; count: number; points: number; aug: boolean; now: boolean }[] = [];
+  items.slice(0, shown).forEach((item, i) => {
+    const now = i === shown - 1 && !done;
+    const same = chips.find((c) => c.label === item.label);
+    if (same) {
+      same.count += 1;
+      same.points += item.points;
+      same.now ||= now;
+    } else {
+      chips.push({ label: item.label, count: 1, points: item.points, aug: item.kind === 'augment', now });
+    }
+  });
+
   return (
     <div className="overlay count-overlay" onClick={() => (done ? onContinue() : setShown(items.length))}>
       <div className="sheet count-panel" role="dialog" aria-label={`Counting ${title}`} onClick={(e) => e.stopPropagation()}>
-        <div className="count-cards">
+        <div className="count-head">
           <h2>{title}</h2>
-          {recut && <p className="recut-note">Counted with its own starter, cut by Recut.</p>}
-          <div className="count-row">
-            {event.cards.map((card) => (
-              <CardView key={card.id} card={card} highlight={lit.has(card.id)} dimmed={!!current && !lit.has(card.id)} />
-            ))}
-            <span className="count-plus">+</span>
-            <CardView card={event.starter} flip={false} className="starter-copy"
-              highlight={lit.has(event.starter.id)} dimmed={!!current && !lit.has(event.starter.id)} />
-          </div>
-        </div>
-        <div className="count-score">
-          <ol ref={listRef} className="count-items">
-            {items.slice(0, shown).map((item, i) => (
-              <li key={i} className={`${i === shown - 1 && !done ? 'now' : ''} ${item.kind === 'augment' ? 'aug' : ''}`}>
-                <span>{item.label}</span><b>{item.points}</b>
-              </li>
-            ))}
-            {items.length === 0 && <li className="none"><span>Nothing this time</span><b>0</b></li>}
-          </ol>
           <div className="count-total">
             <span>{done ? 'Total' : 'So far'}</span>
             <b key={running}>{done ? event.breakdown.total : running}</b>
           </div>
-          <button type="button" className="btn primary" onClick={() => (done ? onContinue() : setShown(items.length))}>
-            {done ? 'Continue' : 'Skip'}
-          </button>
+          {recut && <p className="recut-note">Counted with its own starter, cut by Recut.</p>}
         </div>
+        <div className="count-row">
+          {event.cards.map((card) => (
+            <CardView key={card.id} card={card} highlight={lit.has(card.id)} dimmed={!!current && !lit.has(card.id)} />
+          ))}
+          <span className="count-plus">+</span>
+          <CardView card={event.starter} flip={false} className="starter-copy"
+            highlight={lit.has(event.starter.id)} dimmed={!!current && !lit.has(event.starter.id)} />
+        </div>
+        <ol className="count-items">
+          {chips.map((chip) => (
+            <li key={chip.label} className={`${chip.now ? 'now' : ''} ${chip.aug ? 'aug' : ''}`}>
+              <span>{chip.label}{chip.count > 1 ? ` ×${chip.count}` : ''}</span><b>{chip.points}</b>
+            </li>
+          ))}
+          {items.length === 0 && <li className="none"><span>Nothing this time</span><b>0</b></li>}
+        </ol>
+        <button type="button" className="btn primary" onClick={() => (done ? onContinue() : setShown(items.length))}>
+          {done ? 'Continue' : 'Skip'}
+        </button>
       </div>
     </div>
   );
@@ -146,7 +153,7 @@ export function RoundSummary({ game, round, onNext }: {
           <tr className="total"><th>Score</th><td>{game.scores[0]}</td><td>{game.scores[1]}</td></tr>
         </tbody>
       </table>
-      <p className="muted">{game.dealer === HUMAN ? 'Your opponent deals next.' : 'You deal next.'}</p>
+      <p className="muted small">{game.dealer === HUMAN ? 'Your opponent deals next.' : 'You deal next.'}</p>
       <button type="button" className="btn primary" onClick={onNext}>Next round</button>
     </Sheet>
   );
@@ -172,10 +179,12 @@ export function GameOver({ game, stats, augments, onAgain, onHome }: {
   ];
   return (
     <Sheet label="Game over" className={`gameover ${won ? 'won' : 'lost'}`}>
-      <p className="eyebrow">{game.round} rounds</p>
-      <h2>{won ? 'You win' : 'Opponent wins'}</h2>
-      <p className="final">{game.scores[0]} – {game.scores[1]}</p>
-      {skunk > 0 && <p className="skunk">{skunk === 2 ? 'Double skunk' : 'Skunk'}: {won ? 'they' : 'you'} finished under {skunk === 2 ? 61 : 91}.</p>}
+      <div className="gameover-head">
+        <p className="eyebrow">{game.round} {game.round === 1 ? 'round' : 'rounds'}</p>
+        <h2>{won ? 'You win' : 'Opponent wins'}</h2>
+        <p className="final">{game.scores[0]} – {game.scores[1]}</p>
+        {skunk > 0 && <p className="skunk">{skunk === 2 ? 'Double skunk' : 'Skunk'}: {won ? 'they' : 'you'} finished under {skunk === 2 ? 61 : 91}.</p>}
+      </div>
       <table>
         <thead><tr><th /><th>You</th><th>Opponent</th></tr></thead>
         <tbody>

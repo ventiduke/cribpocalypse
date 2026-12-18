@@ -1,8 +1,8 @@
 {
   "id": "shoot-the-moon",
   "name": "Shoot the Moon",
-  "text": "Play before the cut. If your hand scores 2, gain 5. If 1, gain 8. If 0, gain 12. Otherwise your hand scores 0.",
-  "summary": "A hand of 0, 1 or 2 earns a bonus. Any other hand scores nothing.",
+  "text": "Play before the cut. If your hand scores 0, you get 12 instead. If 1, you get 8. If 2, you get 5. Any other hand scores 0.",
+  "summary": "A hand of 0, 1 or 2 is paid 12, 8 or 5 instead. Any other hand scores nothing.",
   "window": "beforeCut",
   "duration": "thisRound",
   "effect": {

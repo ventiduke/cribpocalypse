@@ -1,12 +1,13 @@
 // The cribbage board: three streets of 40 holes, one track per team, and a
-// finish hole. Each team has two pegs that leapfrog.
+// finish hole. Each team has two pegs that leapfrog, and a coloured trail from
+// the start to its front peg so the standing reads at a glance.
 
 const HOLE = 10;
 const GROUP_GAP = 5;
-const TRACK_GAP = 10;
-const STREET_GAP = 33;
+const TRACK_GAP = 13;
+const STREET_GAP = 38;
 const LEFT = 34;
-const TOP = 14;
+const TOP = 15;
 
 const along = (i: number) => i * HOLE + Math.floor(i / 5) * GROUP_GAP;
 const STREET_LENGTH = along(39);
@@ -73,15 +74,18 @@ export function Board({ scores, backPegs, colors }: Props) {
         const front = holeAt(team, teams, score, height);
         // Before the first points both pegs sit in the two starting holes.
         const back = holeAt(team, teams, score === backPegs[team] ? score - 1 : backPegs[team], height);
+        const reached = Math.min(score, 121);
+        const trail = Array.from({ length: reached + 1 }, (_, n) => holeAt(team, teams, n, height));
         return (
           <g key={team} fill={colors[team]}>
+            <polyline className="board-trail" stroke={colors[team]}
+              points={trail.map((p) => `${p.x},${p.y}`).join(' ')} />
             <g className="peg back" style={{ transform: `translate(${back.x}px, ${back.y}px)` }}>
-              <circle r="3.8" />
+              <circle r="3.6" />
             </g>
             <g className="peg front" style={{ transform: `translate(${front.x}px, ${front.y}px)` }}>
-              <circle r="5.4" className="peg-glow" />
-              <circle r="4" />
-              <circle r="1.3" cx="-1.1" cy="-1.1" fill="#fff" opacity="0.7" />
+              <circle r="7.4" className="peg-glow" />
+              <circle r="4.9" />
             </g>
           </g>
         );

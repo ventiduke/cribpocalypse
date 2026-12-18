@@ -1,0 +1,9 @@
+{
+  "name": "Cribpocalypse",
+  "short_name": "Cribpocalypse",
+  "start_url": ".",
+  "display": "fullscreen",
+  "background_color": "#061a14",
+  "theme_color": "#0b2a21",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

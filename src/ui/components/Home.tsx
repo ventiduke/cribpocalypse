@@ -1,5 +1,6 @@
 import { Session } from '../session';
 import { PracticeBest, Settings } from '../storage';
+import { FullscreenButton } from './Fullscreen';
 import { SettingsFields } from './panels';
 import { DRILL_NAMES, Drill } from './Practice';
 
@@ -22,6 +23,7 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
   const resumable = saved && saved.game.phase !== 'gameOver';
   return (
     <main className="home">
+      <FullscreenButton className="home-fullscreen" />
       <div className="home-card">
         <div className="home-pips" aria-hidden="true">{'♠\uFE0E ♥\uFE0E ♦\uFE0E ♣\uFE0E'}</div>
         <h1>Cribpocalypse</h1>

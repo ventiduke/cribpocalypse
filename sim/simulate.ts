@@ -73,9 +73,12 @@ export function playGame(
         for (const item of e.items) if (item.augment) tally(item.augment).points += item.points;
       }
       if (e.type === 'counted') {
-        // A hand an augment wiped out: the points it cost.
-        const wiped = e.breakdown.items.find((i) => i.augment && e.breakdown.total < e.natural);
-        if (wiped) tally(wiped.augment!).points -= e.natural - totalOf(e.breakdown.items);
+        // An augment that rewrote a hand is worth the difference it made, not the
+        // points on its own line, which the score event above has already added.
+        const rewrote = e.breakdown.items.filter((i) => i.augment);
+        if (rewrote.length > 0) {
+          tally(rewrote[0].augment!).points += e.breakdown.total - e.natural - totalOf(rewrote);
+        }
       }
       if (e.type === 'augmentDrawn') tally(e.id).drawn += 1;
       if (e.type === 'augmentPlayed') tally(e.id).played += 1;

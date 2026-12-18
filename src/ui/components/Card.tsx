@@ -9,8 +9,8 @@ interface Props {
   selected?: boolean;
   dimmed?: boolean;
   highlight?: boolean;
-  /** Points this card would score if played; shows a badge and a wiggle. */
-  hint?: number;
+  /** Shake the card, to draw the eye to it. */
+  wiggle?: boolean;
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
@@ -18,7 +18,7 @@ interface Props {
 }
 
 export function CardView({
-  card, faceDown, flip = true, selected, dimmed, highlight, hint, onClick, disabled, className, style,
+  card, faceDown, flip = true, selected, dimmed, highlight, wiggle, onClick, disabled, className, style,
 }: Props) {
   const classes = [
     'card',
@@ -26,7 +26,7 @@ export function CardView({
     selected && 'selected',
     dimmed && 'dimmed',
     highlight && 'highlight',
-    hint ? 'would-score' : '',
+    wiggle && 'would-score',
     onClick && !disabled && 'tappable',
   ].filter(Boolean).join(' ');
 
@@ -47,7 +47,6 @@ export function CardView({
       ) : (
         <div className={classes} role="img" aria-label={label}>{face}</div>
       )}
-      {hint ? <span className="hint">+{hint}</span> : null}
     </div>
   );
 }

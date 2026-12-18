@@ -36,16 +36,18 @@ export const HANDLERS: Record<string, EffectHandler> = {
   },
 
   /**
-   * Conditional bonus: a very low hand earns a bonus, and any other hand
-   * scores nothing. Params: table, from hand score to bonus points.
+   * A gamble on a bad hand: a very low hand is paid a fixed amount in place
+   * of its own points, and any other hand scores nothing.
+   * Params: table, from the hand's own score to what it is paid.
    */
   lowHandBonus: {
     modifyScore(def, effect, award) {
       if (award.source !== 'hand' || award.player !== effect.player) return award.items;
       const table = (def.effect.table ?? {}) as Record<string, number>;
-      const bonus = table[String(totalOf(award.items))];
-      if (bonus === undefined) return [augmentItem(def, 0, `${def.name} missed: the hand scores nothing`)];
-      return [...award.items, augmentItem(def, bonus)];
+      const own = totalOf(award.items);
+      const paid = table[String(own)];
+      if (paid === undefined) return [augmentItem(def, 0, `${def.name} missed: the hand scores nothing`)];
+      return [augmentItem(def, paid, `${def.name}: a hand of ${own} pays`)];
     },
   },
 

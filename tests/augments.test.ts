@@ -118,9 +118,9 @@ describe('Shoot the Moon', () => {
   }
 
   test.each([
-    ['a zero hand gains 12', '2S 4H 6D 8C', 'KS', 0, 12],
-    ['a one-point hand gains 8', '2S 4H 8D JC', 'KC', 1, 9],
-    ['a two-point hand gains 5', '2S 2H 6D 10C', 'QS', 2, 7],
+    ['a zero hand is paid 12', '2S 4H 6D 8C', 'KS', 0, 12],
+    ['a one-point hand is paid 8, not 8 on top of its point', '2S 4H 8D JC', 'KC', 1, 8],
+    ['a two-point hand is paid 5, not 5 on top of its pair', '2S 2H 6D 10C', 'QS', 2, 5],
     ['any other hand scores nothing', '5S 5H 5D JC', '5C', 29, 0],
     ['a four-point hand scores nothing', '7S 8H 2D 2C', 'KS', 4, 0],
   ])('%s', (_name, hand, starter, natural, total) => {
@@ -129,7 +129,8 @@ describe('Shoot the Moon', () => {
     expect(c.natural).toBe(natural);
     expect(c.breakdown.total).toBe(total);
     expect(r.match.game.scores[0]).toBe(total);
-    expect(c.breakdown.items.some((i) => i.augment === 'shoot-the-moon')).toBe(true);
+    // The payout stands in for the hand's own items.
+    expect(c.breakdown.items.map((i) => i.augment)).toEqual(['shoot-the-moon']);
   });
 
   test('only changes the hand of the player who played it', () => {

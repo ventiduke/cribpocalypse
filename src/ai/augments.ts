@@ -48,7 +48,8 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
         const score = scoreHandTotal(hand, starter, false);
         plain += score;
         const bonus = table[String(score)];
-        if (bonus !== undefined) withBonus += score + bonus;
+        // The payout replaces the hand's own points.
+        if (bonus !== undefined) withBonus += bonus;
       }
       return (withBonus - plain) / starters.length;
     }
