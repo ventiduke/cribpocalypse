@@ -3,16 +3,16 @@
 // that the caller owns, which keeps simulations repeatable.
 
 import { Match, MatchAction } from '../augments';
-import { Action, GameState, discardCount } from '../engine/game';
+import { Action, GameState } from '../engine/game';
 import { RngState, nextInt } from '../engine/rng';
 import { PlayerView, viewFor } from '../engine/view';
 import { chooseAugmentAction } from './augments';
 import { rankDiscards } from './discard';
-import { estimatePlays, greedyPlay, legalCards } from './pegging';
+import { bestDoublePlay, estimatePlays, greedyPlay, legalCards } from './pegging';
 
 export { rankDiscards, cribValue } from './discard';
 export type { DiscardOption } from './discard';
-export { estimatePlays, greedyPlay, legalCards } from './pegging';
+export { bestDoublePlay, estimatePlays, greedyPlay, legalCards } from './pegging';
 export { chooseAugmentAction, estimateGain, PLAY_THRESHOLD } from './augments';
 
 export const AI_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -23,7 +23,7 @@ export function chooseDiscard(view: PlayerView, level: AiLevel, rng: RngState): 
     const hand = [...view.hand];
     const picked: string[] = [];
     let s = rng;
-    for (let i = 0; i < discardCount(view.config); i++) {
+    for (let i = 0; i < view.discardNeed; i++) {
       let j: number;
       [j, s] = nextInt(s, hand.length);
       picked.push(hand.splice(j, 1)[0].id);
@@ -65,5 +65,18 @@ export function chooseMatchAction(
 ): [MatchAction, RngState] {
   const augment = chooseAugmentAction(match, player, level === 'easy');
   if (augment) return [augment, rng];
-  return chooseAction(match.game, player, level, rng);
+  const game = match.game;
+  if (level !== 'easy' && game.phase === 'pegging') {
+    const view = viewFor(game, player);
+    // Two turns in a row: lead with the card that sets up the second.
+    if (game.peg.again === player) {
+      const double = bestDoublePlay(view);
+      if (double) return [{ type: 'play', player, card: double.first.id }, rng];
+    }
+    // A card that scores double should be the one that scores most.
+    if (match.aug.active.some((e) => e.player === player && e.playsLeft !== undefined)) {
+      return [{ type: 'play', player, card: greedyPlay(view).id }, rng];
+    }
+  }
+  return chooseAction(game, player, level, rng);
 }

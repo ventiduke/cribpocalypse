@@ -63,6 +63,7 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
     ...view.thrown.map((c) => c.id),
     ...view.peg.played.map((p) => p.card.id),
     ...(view.starter ? [view.starter.id] : []),
+    ...(view.extraStarter ? [view.extraStarter.id] : []),
   ]);
   const unseen = fullDeck().filter((c) => !seen.has(c.id));
   const n = view.config.players;
@@ -103,4 +104,26 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
     const value = now - risk + goChance + cardValue(card) * 0.02;
     return { card, now, risk, goChance, value };
   }).sort((a, b) => b.value - a.value);
+}
+
+/**
+ * The best two cards to play back to back, for a player who gets two turns
+ * in a row: the points the pair makes together, and which card goes first.
+ */
+export function bestDoublePlay(view: PlayerView): { first: Card; points: number } | null {
+  const sequence = sequenceOf(view);
+  let best: { first: Card; points: number } | null = null;
+  for (const first of legalCards(view)) {
+    const count = view.peg.count + cardValue(first);
+    const now = immediatePoints(view, first);
+    let second = 0;
+    if (count < 31) {
+      for (const card of view.hand) {
+        if (card === first || !canPlay(count, card)) continue;
+        second = Math.max(second, totalOf(scorePegPlay([...sequence, first], card)));
+      }
+    }
+    if (!best || now + second > best.points) best = { first, points: now + second };
+  }
+  return best;
 }

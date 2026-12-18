@@ -2,7 +2,7 @@
 // flush and nobs is its own item with the cards that made it. The UI highlights
 // from these items, and augments will rewrite them.
 
-import { Card, cardValue, rankName } from './cards';
+import { Card, Rank, cardValue, rankName } from './cards';
 
 export type ScoreKind =
   // Counting a hand or crib
@@ -35,8 +35,13 @@ export function totalOf(items: readonly ScoreItem[]): number {
 }
 
 const PAIR_LABELS: Record<number, string> = {
-  2: 'Pair', 3: 'Pair royal', 4: 'Double pair royal',
+  2: 'Pair', 3: 'Three of a kind', 4: 'Four of a kind',
 };
+
+/** "Pair of fives", "Three of a kind", "Four of a kind". */
+export function pairLabel(count: number, rank: Rank): string {
+  return count === 2 ? `Pair of ${plural(rankName(rank))}` : PAIR_LABELS[count];
+}
 
 function plural(name: string): string {
   return name === 'six' ? 'sixes' : `${name}s`;
@@ -73,78 +78,89 @@ function fifteens(cards: readonly Card[]): ScoreItem[] {
   return items;
 }
 
-function pairs(cards: readonly Card[]): ScoreItem[] {
+const MULTIPLE_WORDS: Record<number, string> = { 2: 'Double', 3: 'Triple', 4: 'Quadruple' };
+
+/**
+ * Pairs and runs together, because a run with a paired card is counted as one
+ * thing: a double run is the two runs and the pair, called once. Every
+ * unbroken stretch of three or more ranks is a run, so six cards can hold two.
+ */
+function pairsAndRuns(cards: readonly Card[]): ScoreItem[] {
   const byRank = new Map<number, Card[]>();
   for (const c of cards) byRank.set(c.rank, [...(byRank.get(c.rank) ?? []), c]);
-  const items: ScoreItem[] = [];
-  for (const group of byRank.values()) {
-    const n = group.length;
-    if (n < 2) continue;
-    items.push({
-      kind: 'pair',
-      points: n * (n - 1),
-      cards: group,
-      label: `${PAIR_LABELS[n]} of ${plural(rankName(group[0].rank))}`,
+
+  const runItems: ScoreItem[] = [];
+  const inMultiRun = new Set<number>();
+  for (let rank = 1; rank <= 13; rank++) {
+    if (!byRank.has(rank) || byRank.has(rank - 1)) continue;
+    let end = rank;
+    while (byRank.has(end + 1)) end++;
+    const length = end - rank + 1;
+    if (length < 3) continue;
+    const groups: Card[][] = [];
+    for (let r = rank; r <= end; r++) groups.push(byRank.get(r)!);
+    const ways = groups.reduce((product, g) => product * g.length, 1);
+    const runCards = groups.flat();
+    if (ways === 1) {
+      runItems.push({ kind: 'run', points: length, cards: runCards, label: `Run of ${length}` });
+      continue;
+    }
+    // The pairs inside the run are counted with it.
+    const repeats = groups.map((g) => g.length).filter((n) => n > 1).sort((a, b) => a - b);
+    const pairPoints = repeats.reduce((sum, n) => sum + n * (n - 1), 0);
+    const name = repeats.map((n, i) => (i === 0 ? MULTIPLE_WORDS[n] : MULTIPLE_WORDS[n].toLowerCase())).join(' ');
+    for (let r = rank; r <= end; r++) inMultiRun.add(r);
+    runItems.push({
+      kind: 'run',
+      points: length * ways + pairPoints,
+      cards: runCards,
+      label: length === 3 ? `${name} run` : `${name} run of ${length}`,
     });
   }
-  return items;
-}
 
-function isRun(cards: readonly Card[]): boolean {
-  const ranks = cards.map((c) => c.rank).sort((a, b) => a - b);
-  for (let i = 1; i < ranks.length; i++) {
-    if (ranks[i] !== ranks[i - 1] + 1) return false;
+  const pairItems: ScoreItem[] = [];
+  for (const group of byRank.values()) {
+    const n = group.length;
+    if (n < 2 || inMultiRun.has(group[0].rank)) continue;
+    pairItems.push({ kind: 'pair', points: n * (n - 1), cards: group, label: pairLabel(n, group[0].rank) });
   }
-  return true;
+  return [...pairItems, ...runItems];
 }
 
-function runs(cards: readonly Card[]): ScoreItem[] {
-  // Only the longest runs count. A double run shows up as two items.
-  for (let size = cards.length; size >= 3; size--) {
-    const found = subsets(cards, size).filter(isRun);
-    if (found.length > 0) {
-      return found.map((combo) => ({
-        kind: 'run' as const,
-        points: size,
-        cards: combo,
-        label: `Run of ${size}`,
-      }));
-    }
-  }
-  return [];
-}
-
-function flush(hand: readonly Card[], starter: Card, isCrib: boolean): ScoreItem[] {
+function flush(hand: readonly Card[], starters: readonly Card[], isCrib: boolean): ScoreItem[] {
   const suit = hand[0].suit;
   if (!hand.every((c) => c.suit === suit)) return [];
-  if (starter.suit === suit) {
-    return [{ kind: 'flush', points: hand.length + 1, cards: [...hand, starter], label: 'Flush' }];
-  }
-  // The crib only scores a flush when the starter matches too.
-  if (isCrib) return [];
-  return [{ kind: 'flush', points: hand.length, cards: [...hand], label: 'Flush' }];
+  const matching = starters.filter((c) => c.suit === suit);
+  // The crib only scores a flush when a starter matches too.
+  // (A hand counted without a starter is five cards, and needs all five.)
+  if (isCrib && starters.length > 0 && matching.length === 0) return [];
+  return [{ kind: 'flush', points: hand.length + matching.length, cards: [...hand, ...matching], label: 'Flush' }];
 }
 
-function nobs(hand: readonly Card[], starter: Card): ScoreItem[] {
-  const jack = hand.find((c) => c.rank === 11 && c.suit === starter.suit);
-  return jack ? [{ kind: 'nobs', points: 1, cards: [jack], label: 'His nobs' }] : [];
+function nobs(hand: readonly Card[], starters: readonly Card[]): ScoreItem[] {
+  const jacks = hand.filter((c) => c.rank === 11 && starters.some((s) => s.suit === c.suit));
+  return jacks.map((jack) => ({ kind: 'nobs' as const, points: 1, cards: [jack], label: 'His nobs' }));
 }
 
 /**
- * Scores a four-card hand (or crib) with the starter.
- * Items come in the order a player counts them aloud: fifteens, pairs, runs,
- * flush, nobs.
+ * Scores a hand or crib with any number of starters: one in the normal game,
+ * none or two when an augment says so. Items come in the order a player counts
+ * them aloud: fifteens, pairs, runs, flush, nobs.
  */
-export function scoreHand(hand: readonly Card[], starter: Card, isCrib = false): ScoreBreakdown {
-  const all = [...hand, starter];
+export function scoreCards(hand: readonly Card[], starters: readonly Card[], isCrib = false): ScoreBreakdown {
+  const all = [...hand, ...starters];
   const items = [
     ...fifteens(all),
-    ...pairs(all),
-    ...runs(all),
-    ...flush(hand, starter, isCrib),
-    ...nobs(hand, starter),
+    ...pairsAndRuns(all),
+    ...flush(hand, starters, isCrib),
+    ...nobs(hand, starters),
   ];
   return { items, total: totalOf(items) };
+}
+
+/** Scores a four-card hand (or crib) with the starter. */
+export function scoreHand(hand: readonly Card[], starter: Card, isCrib = false): ScoreBreakdown {
+  return scoreCards(hand, [starter], isCrib);
 }
 
 /** "Fifteen for 2", "Run of 4 for 4". */
@@ -199,6 +215,50 @@ export function scoreHandTotal(hand: readonly Card[], starter: Card, isCrib = fa
   }
   for (let i = 0; i < 4; i++) {
     if (hand[i].rank === 11 && hand[i].suit === starter.suit) total += 1;
+  }
+  return total;
+}
+
+const values = new Int8Array(8);
+
+/** The same total as scoreCards, without building the breakdown. */
+export function scoreCardsTotal(hand: readonly Card[], starters: readonly Card[], isCrib = false): number {
+  if (hand.length === 4 && starters.length === 1) return scoreHandTotal(hand, starters[0], isCrib);
+  const n = hand.length + starters.length;
+  rankCounts.fill(0);
+  for (let i = 0; i < n; i++) {
+    const rank = i < hand.length ? hand[i].rank : starters[i - hand.length].rank;
+    values[i] = rank > 10 ? 10 : rank;
+    rankCounts[rank]++;
+  }
+  let total = 0;
+  for (let mask = 3; mask < 1 << n; mask++) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) sum += values[i];
+    if (sum === 15) total += 2;
+  }
+  let runLength = 0;
+  let runWays = 1;
+  for (let rank = 1; rank <= 14; rank++) {
+    const count = rankCounts[rank];
+    if (count > 0) {
+      total += count * (count - 1);
+      runLength++;
+      runWays *= count;
+    } else {
+      if (runLength >= 3) total += runLength * runWays;
+      runLength = 0;
+      runWays = 1;
+    }
+  }
+  const suit = hand[0].suit;
+  if (hand.every((c) => c.suit === suit)) {
+    let matching = 0;
+    for (const s of starters) if (s.suit === suit) matching++;
+    if (!(isCrib && starters.length > 0 && matching === 0)) total += hand.length + matching;
+  }
+  for (const c of hand) {
+    if (c.rank === 11 && starters.some((s) => s.suit === c.suit)) total += 1;
   }
   return total;
 }

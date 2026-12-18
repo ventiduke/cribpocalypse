@@ -2,7 +2,7 @@
 // they cannot peek at the deck, the crib or another hand.
 
 import { Card } from './cards';
-import { GameConfig, GameState, PegState, Phase } from './game';
+import { GameConfig, GameState, PegState, Phase, cribOwnerOf, discardNeed, startersFor } from './game';
 
 export interface PlayerView {
   config: GameConfig;
@@ -12,11 +12,21 @@ export interface PlayerView {
   dealer: number;
   /** Cards the player still holds. */
   hand: Card[];
-  /** The four cards the player kept. */
+  /** The cards the player kept for the count. */
   kept: Card[];
   /** The cards the player gave to the crib. */
   thrown: Card[];
   starter: Card | null;
+  /** The starters this player's hand counts with: none, one or two. */
+  starters: Card[];
+  /** True when the player's hand counts without a starter this round. */
+  noStarter: boolean;
+  /** A second starter, when one has been cut. */
+  extraStarter: Card | null;
+  /** Cards the player still has to throw to the crib. */
+  discardNeed: number;
+  /** Who the crib will be counted for. */
+  cribOwner: number;
   peg: PegState;
   scores: number[];
   /** How many cards each player still holds. */
@@ -34,6 +44,11 @@ export function viewFor(state: GameState, player: number): PlayerView {
     kept: state.kept[player],
     thrown: state.thrown[player],
     starter: state.starter,
+    starters: startersFor(state, player),
+    noStarter: state.noStarter[player],
+    extraStarter: state.extraStarter,
+    discardNeed: discardNeed(state, player),
+    cribOwner: cribOwnerOf(state),
     peg: state.peg,
     scores: state.scores,
     handSizes: state.hands.map((h) => h.length),

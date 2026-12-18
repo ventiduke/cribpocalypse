@@ -7,8 +7,8 @@ import {
   AugmentState, Match, MatchAction, MatchEvent, applyMatchAction, augmentDef, createMatch,
 } from '../augments';
 import { Card, cardText } from '../engine/cards';
-import { GameEvent, GameState, teamOf } from '../engine/game';
-import { RngState, seedRng } from '../engine/rng';
+import { GameEvent, GameState, cutForDealPack, teamOf } from '../engine/game';
+import { RngState, nextInt, seedRng } from '../engine/rng';
 import { ScoreItem, itemText } from '../engine/scoring';
 
 export const HUMAN = 0;
@@ -80,6 +80,8 @@ export const matchOf = (session: Session): Match => ({ game: session.game, aug: 
 export type SessionAction =
   | { type: 'engine'; action: MatchAction }
   | { type: 'ai'; player: number; level: AiLevel }
+  /** The player cut for the deal at this place in the pack; the opponent cuts somewhere else. */
+  | { type: 'cutForDeal'; index: number }
   | { type: 'revealCount' }
   | { type: 'ackCount' };
 
@@ -114,8 +116,16 @@ function describeItems(items: ScoreItem[]): string {
   return items.map((i) => i.label).join(' + ');
 }
 
+/** A short call-out for a pegging score: what was made, how many times over, and the points. */
+function calloutText(items: ScoreItem[], points: number): string {
+  const own = items.filter((i) => !i.augment);
+  const base = own.reduce((sum, i) => sum + i.points, 0);
+  if (own.length === items.length || base === 0 || points % base !== 0) return `${describeItems(items)} for ${points}`;
+  return `${describeItems(own)} ×${points / base} for ${points}`;
+}
+
 /** Folds one step's events into the log, stats and callouts. */
-function absorb(s: Session, events: MatchEvent[]): void {
+function absorb(s: Session, events: MatchEvent[], before: Session): void {
   const log = (entry: Omit<LogEntry, 'id'>) => s.log.push({ id: s.nextId++, ...entry });
   /** The augment played in this step, if any. */
   const step: { played: Announcement | null } = { played: null };
@@ -128,6 +138,12 @@ function absorb(s: Session, events: MatchEvent[]): void {
             e.dealer === HUMAN ? 'You deal' : 'Opponent deals'} first.`,
         });
         break;
+      case 'cutTie':
+        log({
+          kind: 'info',
+          text: `Cut for deal: you ${cardText(e.cuts[HUMAN])}, opponent ${cardText(e.cuts[1])}. A tie: cut again.`,
+        });
+        break;
       case 'dealt':
         s.roundStats = [emptyRound(), emptyRound()];
         s.callouts = [null, null];
@@ -138,11 +154,47 @@ function absorb(s: Session, events: MatchEvent[]): void {
           kind: 'info', player: e.player,
           text: e.player === HUMAN
             ? `You threw ${e.cards.map(cardText).join(' ')} to the crib.`
-            : `Opponent threw ${e.cards.length} cards to the crib.`,
+            : `Opponent threw ${e.cards.length} ${e.cards.length === 1 ? 'card' : 'cards'} to the crib.`,
         });
         break;
+      case 'cribTopUp':
+        log({ kind: 'info', text: 'The crib is made up with a card from the pack.' });
+        break;
+      case 'cribOwner':
+        if (step.played) {
+          s.announcement = step.played = {
+            ...step.played,
+            detail: e.player === HUMAN ? 'The crib counts for you this round.' : 'The crib counts for your opponent this round.',
+          };
+        }
+        log({ kind: 'info', player: e.player, text: `${possessive(e.player)} crib now.` });
+        break;
+      case 'cardMoved': {
+        const pending = before.aug.pending;
+        if (pending) {
+          // The card coming back: say what the whole swap was.
+          const detail = pending.player === HUMAN
+            ? `You took the ${cardText(pending.taken)} and gave back the ${cardText(e.card)}.`
+            : `Took your ${cardText(pending.taken)} and gave you the ${cardText(e.card)}.`;
+          s.announcement = { id: s.nextId++, player: pending.player, augment: pending.id, detail };
+          log({ kind: 'info', player: pending.player, text: detail });
+        } else if (step.played) {
+          s.announcement = step.played = {
+            ...step.played,
+            detail: e.to === HUMAN
+              ? `You took the ${cardText(e.card)}. Choose a card to give back.`
+              : `Took your ${cardText(e.card)}.`,
+          };
+        }
+        break;
+      }
       case 'starter':
-        if (e.redraw) {
+        if (e.extra) {
+          if (step.played) {
+            s.announcement = step.played = { ...step.played, detail: `A second starter: ${cardText(e.card)}.` };
+          }
+          log({ kind: 'info', text: `Second starter: ${cardText(e.card)}` });
+        } else if (e.redraw) {
           // Tell the table exactly what the recut changed.
           if (step.played) {
             s.announcement = step.played = {
@@ -209,7 +261,7 @@ function absorb(s: Session, events: MatchEvent[]): void {
           stats.pegging += e.points;
           round.pegging += e.points;
           s.callouts[e.player] = {
-            id: s.nextId++, text: `${describeItems(e.items)} for ${e.points}`, tone: 'score',
+            id: s.nextId++, text: calloutText(e.items, e.points), tone: 'score',
           };
           log({
             kind: 'score', player: e.player,
@@ -270,7 +322,7 @@ function step(session: Session, action: MatchAction, aiRng: RngState): Session {
     lastEvents: result.events,
     step: session.step + 1,
   };
-  absorb(s, result.events);
+  absorb(s, result.events, session);
   if (s.log.length > 400) s.log = s.log.slice(-400);
   // While a hand is being counted the pegs wait for the count to be shown.
   if (!s.counting) s.pegs = { front: [...s.game.scores], back: [...s.game.backPegs] };
@@ -284,6 +336,13 @@ export function reduceSession(session: Session, a: SessionAction): Session {
     case 'ai': {
       const [action, rng] = chooseMatchAction(matchOf(session), a.player, a.level, session.aiRng);
       return step(session, action, rng);
+    }
+    case 'cutForDeal': {
+      // The opponent takes a different card, chosen by the seeded generator.
+      const pack = cutForDealPack(session.game).length;
+      const [offset, rng] = nextInt(session.aiRng, pack - 1);
+      const theirs = (a.index + 1 + offset) % pack;
+      return step(session, { type: 'cutForDeal', picks: [a.index, theirs] }, rng);
     }
     case 'revealCount':
       if (!session.counting || session.counting.revealed) return session;

@@ -1,6 +1,6 @@
-import { Card, parseCard, parseCards } from '../src/engine/cards';
+import { Card, fullDeck, parseCard, parseCards } from '../src/engine/cards';
 import {
-  Action, GameConfig, GameEvent, GameState, applyAction, createGame, discardCount,
+  Action, GameConfig, GameEvent, GameState, applyAction, createGame, discardNeed,
   legalPlays, nextAutoAction, pendingPlayers,
 } from '../src/engine/game';
 import { RngState, nextInt, seedRng } from '../src/engine/rng';
@@ -19,6 +19,8 @@ export function peggingState(
   s.kept = dealt.map((h) => [...h]);
   s.starter = parseCard(opts.starter ?? '4C');
   s.crib = [];
+  const used = new Set([...dealt.flat(), s.starter].map((c) => c.id));
+  s.deck = fullDeck().filter((c) => !used.has(c.id));
   s.peg.turn = (s.dealer + 1) % players;
   if (opts.scores) s.scores = [...opts.scores];
   return s;
@@ -75,7 +77,7 @@ export function randomGame(
       if (state.phase === 'discard') {
         const hand: Card[] = [...state.hands[player]];
         const cards: string[] = [];
-        for (let i = 0; i < discardCount(state.config); i++) {
+        for (let i = 0; i < discardNeed(state, player); i++) {
           const c = pick(hand);
           hand.splice(hand.indexOf(c), 1);
           cards.push(c.id);

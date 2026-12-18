@@ -30,21 +30,21 @@ export interface AppState {
 }
 
 const KEY = 'cribpocalypse:v2';
-const VERSION = 2;
+/** Bumped when a saved game from an older build can no longer be resumed. Settings carry over. */
+const VERSION = 3;
 
 export function loadApp(): AppState {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const saved = JSON.parse(raw) as { v: number } & AppState;
-      if (saved.v === VERSION) {
-        const session = saved.session && saved.session.game?.config && saved.session.aug ? saved.session : null;
-        if (session) {
-          session.callouts = [null, null];
-          session.announcement = null;
-        }
-        return { settings: { ...DEFAULT_SETTINGS, ...saved.settings }, session };
+      const settings = { ...DEFAULT_SETTINGS, ...saved.settings };
+      const session = saved.v === VERSION && saved.session?.game?.config && saved.session.aug ? saved.session : null;
+      if (session) {
+        session.callouts = [null, null];
+        session.announcement = null;
       }
+      return { settings, session };
     }
   } catch {
     // A broken save is not worth crashing for: start fresh.

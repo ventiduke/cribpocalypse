@@ -1,7 +1,7 @@
 // Scoring for a single play during pegging.
 
-import { Card, cardValue, rankName } from './cards';
-import { ScoreItem } from './scoring';
+import { Card, cardValue } from './cards';
+import { ScoreItem, pairLabel } from './scoring';
 
 export const PEG_LIMIT = 31;
 
@@ -12,10 +12,6 @@ export function pegCount(sequence: readonly Card[]): number {
 export function canPlay(count: number, card: Card): boolean {
   return count + cardValue(card) <= PEG_LIMIT;
 }
-
-const PAIR_LABELS: Record<number, string> = {
-  2: 'Pair', 3: 'Pair royal', 4: 'Double pair royal',
-};
 
 /**
  * Points for playing `card` onto `sequence` (the cards already played in the
@@ -38,7 +34,7 @@ export function scorePegPlay(sequence: readonly Card[], card: Card): ScoreItem[]
       kind: 'pair',
       points: same * (same - 1),
       cards: cards.slice(-same),
-      label: `${PAIR_LABELS[same]} of ${rankName(card.rank)}${card.rank === 6 ? 'es' : 's'}`,
+      label: pairLabel(same, card.rank),
     });
     return items; // A pair at the end rules out a run.
   }

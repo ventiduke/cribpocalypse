@@ -1,0 +1,18 @@
+{
+  "id": "double-tap",
+  "name": "Double Tap",
+  "text": "Play on your turn during pegging. The next card you play scores double.",
+  "summary": "The next card scores double.",
+  "window": "pegging",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "multiplyPegging",
+    "factor": 2,
+    "plays": 1
+  },
+  "rarity": "common",
+  "tags": [
+    "pegging",
+    "scoring"
+  ]
+}

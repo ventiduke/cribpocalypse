@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { fullDeck, parseCard, parseCards } from '../src/engine/cards';
 import {
-  GameState, applyAction, createGame, legalPlays, nextAutoAction, pendingPlayers, skunkLevel,
+  GameState, applyAction, createGame, cutForDealPack, cutterOf, legalPlays, nextAutoAction, pendingPlayers,
+  skunkLevel,
 } from '../src/engine/game';
 import { peggingState, playCards, randomGame, run, scoreEvents } from './helpers';
 
@@ -13,6 +14,46 @@ describe('setup', () => {
     expect(cuts[state.dealer].rank).toBeLessThan(cuts[1 - state.dealer].rank);
     expect(state.phase).toBe('deal');
     expect(events[0].type).toBe('cutForDeal');
+  });
+
+  test('cut for deal by choice: each player gets the card at the place they picked', () => {
+    const start = createGame({ seed: 5 });
+    const pack = cutForDealPack(start);
+    expect(pack).toHaveLength(52);
+    // Find two places with different ranks, and two with the same rank.
+    const other = pack.findIndex((c) => c.rank !== pack[10].rank);
+    const { state, events } = run(start, [{ type: 'cutForDeal', picks: [10, other] }]);
+    expect(state.cutCards).toEqual([pack[10], pack[other]]);
+    expect(state.dealer).toBe(pack[10].rank < pack[other].rank ? 0 : 1);
+    expect(state.phase).toBe('deal');
+    expect(events.map((e) => e.type)).toEqual(['cutForDeal']);
+
+    const twin = pack.findIndex((c, i) => i !== 10 && c.rank === pack[10].rank);
+    const tie = run(start, [{ type: 'cutForDeal', picks: [10, twin] }]);
+    expect(tie.events).toEqual([{ type: 'cutTie', cuts: [pack[10], pack[twin]] }]);
+    expect(tie.state.phase).toBe('cutForDeal');
+    // The pack is shuffled again for the next cut.
+    expect(cutForDealPack(tie.state)).not.toEqual(pack);
+    expect(() => run(start, [{ type: 'cutForDeal', picks: [3, 3] }])).toThrow(/one card of their own/);
+    expect(() => run(start, [{ type: 'cutForDeal', picks: [3, 52] }])).toThrow(/one card of their own/);
+  });
+
+  test('the starter cut by choice turns up the card at that place', () => {
+    let { state } = run(createGame({ seed: 5 }), [{ type: 'cutForDeal' }, { type: 'deal' }]);
+    state = run(state, [0, 1].map((player) => ({
+      type: 'discard' as const, player, cards: state.hands[player].slice(0, 2).map((c) => c.id),
+    }))).state;
+    expect(cutterOf(state)).toBe(1 - state.dealer);
+    const deck = state.deck;
+    expect(deck).toHaveLength(40);
+    for (const index of [0, 17, 39]) {
+      const cut = run(state, [{ type: 'cut', index }]).state;
+      expect(cut.starter).toBe(deck[index]);
+      expect(cut.deck).toHaveLength(39);
+      expect(cut.deck).not.toContain(deck[index]);
+    }
+    expect(() => run(state, [{ type: 'cut', index: 40 }])).toThrow(/somewhere in the pack/);
+    expect(() => run(state, [{ type: 'cut', index: -1 }])).toThrow(/somewhere in the pack/);
   });
 
   test('two players get six cards and throw two each', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Card, cardValue, fullDeck, parseCard, parseCards } from '../src/engine/cards';
 import { seedRng, shuffle } from '../src/engine/rng';
-import { scoreHand, scoreHandTotal } from '../src/engine/scoring';
+import { itemText, scoreCards, scoreCardsTotal, scoreHand, scoreHandTotal } from '../src/engine/scoring';
 
 function score(hand: string, starter: string, isCrib = false) {
   return scoreHand(parseCards(hand), parseCard(starter), isCrib);
@@ -63,23 +63,30 @@ describe('hand scoring: itemized breakdown', () => {
     expect(items.find((i) => i.kind === 'nobs')!.cards.map((c) => c.id)).toEqual(['JS']);
   });
 
-  test('a double run is two run items, each naming its own cards', () => {
-    const { items } = score('3S 3H 4D 5C', 'KS');
-    const runItems = items.filter((i) => i.kind === 'run');
-    expect(runItems).toHaveLength(2);
-    expect(runItems.map((r) => r.cards.map((c) => c.id).sort())).toEqual([
-      ['3S', '4D', '5C'],
-      ['3H', '4D', '5C'],
-    ]);
+  test('a run with a paired card is called once, pair included', () => {
+    const texts = (hand: string, starter: string) =>
+      score(hand, starter).items.filter((i) => i.kind === 'run' || i.kind === 'pair').map(itemText);
+    expect(texts('3S 3H 4D 5C', 'KS')).toEqual(['Double run for 8']);
+    expect(texts('2S 3H 4D 4C', '5S')).toEqual(['Double run of 4 for 10']);
+    expect(texts('3S 3H 3D 4C', '5S')).toEqual(['Triple run for 15']);
+    expect(texts('3S 3H 4D 4C', '5S')).toEqual(['Double double run for 16']);
+    expect(score('3S 3H 4D 5C', 'KS').items.find((i) => i.kind === 'run')!.cards.map((c) => c.id))
+      .toEqual(['3S', '3H', '4D', '5C']);
+  });
+
+  test('a pair outside the run is still counted on its own', () => {
+    const texts = score('9S 10H JD 2C', '2S').items.map(itemText);
+    expect(texts).toEqual(['Pair of twos for 2', 'Run of 3 for 3']);
   });
 
   test('pairs are grouped by rank and labelled', () => {
     const { items } = score('9S 9H 9D KC', 'KS');
     const pairItems = items.filter((i) => i.kind === 'pair');
     expect(pairItems.map((p) => [p.label, p.points])).toEqual([
-      ['Pair royal of nines', 6],
+      ['Three of a kind', 6],
       ['Pair of kings', 2],
     ]);
+    expect(score('9S 9H 9D 9C', 'KS').items.map(itemText)).toEqual(['Four of a kind for 12']);
   });
 
   test('items are counted in spoken order', () => {
@@ -163,5 +170,43 @@ describe('hand scoring: agreement with a second scorer', () => {
     // 19, 25, 26 and 27 cannot be scored in cribbage.
     for (const impossible of [19, 25, 26, 27]) expect(seen.has(impossible)).toBe(false);
     expect(Math.max(...seen)).toBeLessThanOrEqual(29);
+  });
+});
+
+describe('hand scoring: other hand shapes', () => {
+  const cards = (hand: string, starters: string, isCrib = false) =>
+    scoreCards(parseCards(hand), starters ? parseCards(starters) : [], isCrib);
+
+  test('five cards with no starter', () => {
+    expect(cards('4S 5H 6D 6C JS', '').total).toBe(8 + 4 + 2);
+    // No starter, so no nobs; a flush needs all five.
+    expect(cards('2H 4H 6H 8H JH', '').items.map(itemText)).toEqual(['Flush for 5']);
+    expect(cards('2H 4H 6H 8H JS', '').total).toBe(0);
+  });
+
+  test('two starters: both count for everything', () => {
+    // Two separate runs of three.
+    expect(cards('AS 2H 3D 9C', '10S JH').items.filter((i) => i.kind === 'run').map(itemText))
+      .toEqual(['Run of 3 for 3', 'Run of 3 for 3']);
+    expect(cards('2H 4H 6H 8H', 'KH QH').items.find((i) => i.kind === 'flush')!.points).toBe(6);
+    expect(cards('2H 4H 6H 8H', 'KS QH').items.find((i) => i.kind === 'flush')!.points).toBe(5);
+    expect(cards('2H 4H 6H 8H', 'KS QS', true).items.filter((i) => i.kind === 'flush')).toEqual([]);
+    expect(cards('JH JS 2D 8C', '6H 7S').items.filter((i) => i.kind === 'nobs')).toHaveLength(2);
+    expect(cards('3S 3H 3D 4C', '5S 5H').items.find((i) => i.kind === 'run')!.label).toBe('Double triple run');
+  });
+
+  test('the fast total agrees on every shape', () => {
+    let rng = seedRng(77);
+    for (let i = 0; i < 4000; i++) {
+      let deck: Card[];
+      [deck, rng] = shuffle(fullDeck(), rng);
+      for (const [h, s] of [[4, 1], [5, 0], [4, 2], [5, 1], [5, 2]]) {
+        const hand = deck.slice(0, h);
+        const starters = deck.slice(h, h + s);
+        for (const isCrib of [false, true]) {
+          expect(scoreCardsTotal(hand, starters, isCrib)).toBe(scoreCards(hand, starters, isCrib).total);
+        }
+      }
+    }
   });
 });

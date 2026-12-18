@@ -1,0 +1,15 @@
+{
+  "id": "sticky-fingers",
+  "name": "Sticky Fingers",
+  "text": "Play after the cut, before pegging starts. Take a random card from your opponent's hand, then give them back any card you like.",
+  "summary": "A random card is taken, and one is given back.",
+  "window": "afterCut",
+  "duration": "instant",
+  "effect": {
+    "handler": "stealCard"
+  },
+  "rarity": "uncommon",
+  "tags": [
+    "cards"
+  ]
+}

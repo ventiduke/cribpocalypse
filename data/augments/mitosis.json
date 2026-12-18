@@ -1,0 +1,16 @@
+{
+  "id": "mitosis",
+  "name": "Mitosis",
+  "text": "Play after the cut. A second starter is cut, and every hand and the crib count with both.",
+  "summary": "A second starter is cut. Everyone counts with both.",
+  "window": "afterCut",
+  "duration": "instant",
+  "effect": {
+    "handler": "extraStarter"
+  },
+  "rarity": "rare",
+  "tags": [
+    "cards",
+    "scoring"
+  ]
+}

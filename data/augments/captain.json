@@ -1,0 +1,18 @@
+{
+  "id": "captain",
+  "name": "I'm the Captain Now",
+  "text": "Play after the throw, before pegging starts. The crib is yours this round: it counts for you instead of the dealer.",
+  "summary": "The crib changes hands for this round.",
+  "window": [
+    "beforeCut",
+    "afterCut"
+  ],
+  "duration": "instant",
+  "effect": {
+    "handler": "takeCrib"
+  },
+  "rarity": "rare",
+  "tags": [
+    "crib"
+  ]
+}

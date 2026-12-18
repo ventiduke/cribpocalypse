@@ -2,6 +2,7 @@
 // (when it can be played and what it does) and its delivery (how a player
 // gets it). Neither knows about the other.
 
+import { Card } from '../engine/cards';
 import { Action, GameEvent, GameState } from '../engine/game';
 import { RngState } from '../engine/rng';
 
@@ -36,6 +37,21 @@ export interface ActiveEffect {
   uid: number;
   id: string;
   player: number;
+  /** For an effect that lasts a set number of the player's cards: how many are left. */
+  playsLeft?: number;
+}
+
+/** A decision an augment has left its player to make before the game goes on. */
+export interface PendingChoice {
+  kind: 'giveCard';
+  /** Who must choose. */
+  player: number;
+  /** Who receives the card. */
+  to: number;
+  /** The augment that asked. */
+  id: string;
+  /** The card that was taken from `to`. */
+  taken: Card;
 }
 
 export type DeliveryModel = 'sharedDeck';
@@ -67,6 +83,8 @@ export interface AugmentState {
   active: ActiveEffect[];
   /** Players who have declined to play in the window named by `key`. */
   passed: { key: string; players: number[] };
+  /** A choice the game is waiting on, or null. */
+  pending: PendingChoice | null;
   nextUid: number;
 }
 
@@ -79,7 +97,9 @@ export interface Match {
 export type MatchAction =
   | Action
   | { type: 'augment'; player: number; uid: number }
-  | { type: 'pass'; player: number };
+  | { type: 'pass'; player: number }
+  /** Answers a pending choice: hands over one card. */
+  | { type: 'give'; player: number; card: string };
 
 export type MatchEvent =
   | GameEvent

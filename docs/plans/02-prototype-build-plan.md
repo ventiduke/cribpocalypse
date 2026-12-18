@@ -22,7 +22,7 @@ Update this table whenever a milestone lands.
 | M4 | Playable two-player game in the browser | Done |
 | M5 | Polish: animation, sound, settings, summaries | Done, pending a playtest on real phones |
 | M6 | Three- and four-player games | Engine and simulation done; table UI not started |
-| M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest |
+| M7 | Augment system with the three starter augments | Done; play flow reworked after the first playtest, eight more augments after the third |
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 
@@ -199,9 +199,9 @@ smoothly on a phone.
 
 ### M7 — Augment system
 
-- [x] Score hooks in the engine, and timing windows in the augment layer. The four windows the
-      starter set uses are live (before cut, after cut, pegging, crib count). The other four are
-      named in the types and get wired up when a card needs them.
+- [x] Score hooks in the engine, and timing windows in the augment layer. Five windows are live
+      (before the throw, before cut, after cut, pegging, crib count). The other three are named in
+      the types and get wired up when a card needs them.
 - [x] Augment definitions as JSON in `data/augments`, loaded into a registry and validated.
 - [x] Effect handlers for the starter three: Double Down (score modifier), Shoot the Moon
       (conditional bonus), Recut (card manipulation).
@@ -217,8 +217,16 @@ How it is built:
 
 - A **match** is a game plus its augment state (`src/augments/match.ts`). `applyMatchAction` wraps
   the engine's `applyAction` and adds two actions: play an augment, and pass.
-- The engine stays unaware of augments. It offers two extension points: a `modifyScore` hook that
-  sees every score before it is pegged, and `redrawStarter` for cutting a new starter.
+- The engine stays unaware of augments. It offers a `modifyScore` hook that sees every score
+  before it is pegged (with the cards and starters, for hands and cribs), and a handful of
+  helpers that only augments call: `redrawStarter`, `drawExtraStarter`, `takeCrib`,
+  `keepExtraCards`, `moveCard` and `grantPlayAgain`. Each is a small piece of state the engine
+  already respects (a second starter, a crib owner, a longer hand, an extra turn), so new cards
+  can combine them without the engine learning any card's name.
+- An augment can leave its player a **choice to make** (Sticky Fingers: which card to give back).
+  The match holds everything else until that player answers with a `give` action.
+- A handler can say **when its card cannot be played** (`canPlay`): the dealer cannot take their
+  own crib, a second Mitosis has nothing to add. Such a card does not hold a window open.
 - Some windows **hold the game up** (before cut, after cut, crib count): play stops until everyone
   holding a card for that window has played or passed. The pegging window does not hold anything
   up; it is simply open on your turn.
@@ -267,26 +275,75 @@ Changes after the second playtest:
   allow it, so there the button is hidden; adding the page to the home screen opens it without
   the browser's bars.
 
-Measured on Dec 18, 2026, medium vs medium over 2,000 games, all three augments, four copies each
+Changes after the third playtest:
+
+- **Runs with a pair are called once.** A double run is one item ("Double run for 8", "Double run
+  of 4 for 10"), and so are "Triple run for 15" and "Double double run for 16". Three and four of
+  a kind are called that. The scorer does this itself, so the count panel, the log, the pegging
+  call-outs and the drills all agree.
+- **Sheets cannot be taller than the screen.** The augment card's sheet could run past the bottom
+  on a short screen. A sheet's height is now capped to the window, and every augment's sheet was
+  measured at phone and sideways sizes.
+- **The discard trainer has a clock you can see.** The speed bonus counts down as a number beside
+  its bar, is worth up to 50 points a hand (it was 20), and the verdict shows throw points and
+  speed points apart.
+- **You cut by choosing a card.** For the deal, and for the starter when you are not the dealer,
+  the pack is spread face down and you tap a card. The order is fixed before the spread is shown
+  (the pack is shuffled first, and the place you tap is the card you get), so the choice is real.
+  A tie in the cut for deal is cut again.
+- **Eight new augments**, listed below. They needed one new window (before the throw), a way for
+  a card to ask its player a question, and five small engine helpers.
+- **Many augments in hand.** Held augments and the tags for what is in force sit in one row that
+  scrolls sideways, playable ones first, and so do the play buttons under the hand. Before, four
+  or more held augments pushed the table out of shape.
+
+The eight, and the rulings made where the idea left room:
+
+| Augment | When | What it does | Rulings |
+| --- | --- | --- | --- |
+| Double Trouble | Your turn in pegging | Everyone's pegging points are doubled for the round | Stacks with Double Down (×4 for that player) |
+| Double Tap | Your turn in pegging | Your next card scores double | Spent on the next card whatever it scores, go and last card included |
+| Skip the Line | Your turn in pegging | After your next card you play again at once | Only if you hold a card that fits. If the first card makes 31 you lead the next count instead |
+| I'm the Captain Now | After the throw, before pegging | The crib counts for you this round | Only the player without the crib can play it, so it can be taken back. His heels still go to the dealer |
+| Sticky Fingers | After the cut | Take a random card from your opponent, give back any card | You may hand back the card you took. Both players see which cards moved |
+| Flush with Points | After the cut | Your flushes pay 3, 8 or 15 for three, four or five cards | The flush is the most cards of one suit among your cards and the starter. Your crib counts the same way, starter or not. It replaces the usual flush |
+| Finders Keepers | Before you throw | Throw one card fewer; the crib gets a card from the pack; your hand counts without the starter | You peg with five cards. A five-card flush needs all five; no nobs without a starter |
+| Mitosis | After the cut | A second starter is cut; every hand and the crib count with both | One second starter a round. A jack earns his heels. Two separate runs both count. Not used by a Finders Keepers hand |
+
+Measured on Dec 18, 2026, medium vs medium over 2,000 games, all eleven augments, four copies each
 (`npm run sim -- --games 2000 --levels medium,medium --augments`):
 
-| | Vanilla | With augments |
-| --- | --- | --- |
-| Rounds per game | 8.8 | 7.9 |
-| Dealer / non-dealer points per round | 15.8 / 10.3 | 17.4 / 11.4 |
-| Skunk rate | 15.1% | 17.5% |
+| | Vanilla | Three augments | Eleven augments |
+| --- | --- | --- | --- |
+| Rounds per game | 8.8 | 7.9 | 7.4 |
+| Dealer / non-dealer points per round | 15.8 / 10.3 | 17.4 / 11.4 | 17.8 / 12.9 |
+| Skunk rate | 15.1% | 17.5% | 19.8% |
 
 | Augment | Drawn per game | Played per game | Points per play |
 | --- | --- | --- | --- |
-| Double Down | 6.0 | 6.0 | +3.0 |
-| Recut | 5.7 | 4.7 | +2.4 |
-| Shoot the Moon | 4.1 | 0.3 | +1.4 |
+| I'm the Captain Now | 1.4 | 1.3 | +8.1 |
+| Flush with Points | 1.4 | 1.1 | +3.7 |
+| Sticky Fingers | 1.4 | 1.3 | +3.6 |
+| Mitosis | 1.4 | 1.2 | +3.5 |
+| Double Down | 1.3 | 1.3 | +3.1 |
+| Double Trouble | 1.3 | 1.1 | +2.9 |
+| Double Tap | 1.3 | 1.2 | +2.9 |
+| Recut | 1.4 | 1.2 | +2.5 |
+| Skip the Line | 1.4 | 1.3 | +2.5 |
+| Shoot the Moon | 1.3 | 0.1 | +1.6 |
+| Finders Keepers | 1.4 | 0.4 | not measured |
 
-Two things stand out. The AI almost never finds a hand worth shooting the moon with (and a play is
-worth less now that the payout replaces the hand: 1.4 points, down from 2.1), so Shoot the
-Moon piles up: players end a game holding 2.4 unplayed augments on average, nearly all of them
-this card. And Double Down is played every time it is drawn, which makes it less a decision than a
-flat +3. Both are worth a look before more cards are added.
+Points per play is the swing in the player's favour: for cards that pay both sides (Double
+Trouble, Mitosis) it is what the player gained less what the opponent did; for the crib it is
+twice the crib; for Sticky Fingers it is the change in both hands; for Skip the Line it is what the
+second card pegged. Finders Keepers has no fair measure yet, because the hand it replaced was
+never played.
+
+What stands out. **I'm the Captain Now is worth 8 points a play**, more than twice any other card,
+and the AI plays it nearly every time: it needs a cost or a rarer place in the deck. The AI still
+almost never shoots the moon. With eleven kinds in the deck a player holds 1.7 unplayed augments
+at the end, down from 2.4. Games are a round and a half shorter than plain cribbage, and skunks
+are more common, which is the price of this many points entering the game.
 
 ### M8 — Delivery experiments
 
@@ -304,7 +361,8 @@ flat +3. Both are worth a look before more cards are added.
       keep from six, so they look like real ones.
 - [x] Discard trainer: ten hands of six, told whose crib it is, throw two. Each throw is graded
       against all fifteen by average value (hand over every starter, plus or minus the crib
-      table the AI uses): 100 points less 30 for each point given up, plus up to 20 for speed.
+      table the AI uses): 100 points less 30 for each point given up, plus up to 50 for speed
+      (the bonus drains from 4 to 20 seconds, and is scaled by how good the throw was).
 - [x] Best scores saved on the device and shown on the title screen.
 - [ ] Ideas not built: a pegging drill; a daily hand everyone shares.
 
@@ -317,9 +375,8 @@ what it returns.
    clock is too short or too long, whether the dock is noticed, and whether the mini-games are fun
    for more than one run.
 2. **Decide the open calls** in the decisions table at the end, and the visual direction.
-3. **Tune the starter set** using the numbers under M7, then add the four proposed augments
-   (Mulligan, Wild Card, Long Count, Nobs Plus). Each needs a new window or handler, which is the
-   real test of "augments are data".
+3. **Tune the eleven augments** using the numbers under M7: I'm the Captain Now first, then Shoot
+   the Moon. The AI's sense of when to play Mitosis and Double Trouble rests on rough constants.
 4. **M8:** the prepared-deck delivery model and simulation config files.
 5. **M6:** three- and four-player tables.
 
@@ -350,8 +407,9 @@ what it returns.
 | --- | --- |
 | How the site is deployed | Built output committed to the root of `main` |
 | Go during pegging | Called automatically for a player with no legal card, and shown on screen |
-| Cutting the starter | Automatic |
-| Pair scoring display | Grouped by rank: a pair is one item for 2, three of a kind one item for 6 |
+| Cutting the starter | The non-dealer taps a card in a face-down spread; the AI cuts at random. The same for the cut for deal |
+| Pair and run display | Grouped: a pair is one item for 2, three of a kind one item for 6, and a run with a paired card is one item (double run for 8, triple run for 15, double double run for 16) |
+| "Single card counts for double" | Read as: the points your next card scores are doubled (Double Tap). The other reading, a card counting twice toward 15 and 31, is not built |
 | Theme for the prototype | Casino felt with a brass board, as a placeholder |
 | Shoot the Moon's payout | Paid in place of the hand's own points: a 2-point hand scores 5 in all, not 7. Changed after the second playtest |
 | Double Down and his heels | Heels are not pegging points, so they are not doubled |

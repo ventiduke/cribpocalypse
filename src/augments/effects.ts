@@ -1,9 +1,14 @@
 // Effect handlers: what an augment does. A definition names a handler and its
 // parameters, so several cards can share one handler.
 
-import { Award, GameEvent, GameState, Hooks, redrawStarter } from '../engine/game';
+import { Card } from '../engine/cards';
+import {
+  Award, GameEvent, GameState, Hooks, cribOwnerOf, discardNeed, drawExtraStarter, grantPlayAgain,
+  keepExtraCards, moveCard, redrawStarter, takeCrib, teamOf,
+} from '../engine/game';
+import { nextInt } from '../engine/rng';
 import { ScoreItem, totalOf } from '../engine/scoring';
-import { ActiveEffect, AugmentDef, WindowId } from './types';
+import { ActiveEffect, AugmentDef, PendingChoice, WindowId } from './types';
 
 export interface PlayContext {
   game: GameState;
@@ -13,22 +18,59 @@ export interface PlayContext {
   hooks: Hooks;
 }
 
+export interface PlayResult {
+  game: GameState;
+  events: GameEvent[];
+  /** A choice the player now has to make. */
+  pending?: PendingChoice;
+}
+
 export interface EffectHandler {
+  /** Whether the augment can be played at all right now. Left out, it always can in its window. */
+  canPlay?(game: GameState, player: number, def: AugmentDef): boolean;
   /** Runs once when the augment is played. Returns the new game state and what happened. */
-  onPlay?(ctx: PlayContext): { game: GameState; events: GameEvent[] };
+  onPlay?(ctx: PlayContext): PlayResult;
   /** Rewrites a score while the effect is active. */
   modifyScore?(def: AugmentDef, effect: ActiveEffect, award: Award): ScoreItem[];
 }
 
-function augmentItem(def: AugmentDef, points: number, label = def.name): ScoreItem {
-  return { kind: 'augment', points, cards: [], label, augment: def.id };
+function augmentItem(def: AugmentDef, points: number, label = def.name, cards: Card[] = []): ScoreItem {
+  return { kind: 'augment', points, cards, label, augment: def.id };
+}
+
+function opponentsOf(game: GameState, player: number): number[] {
+  const team = teamOf(game.config, player);
+  return game.hands.map((_h, seat) => seat).filter((seat) => teamOf(game.config, seat) !== team);
+}
+
+/** The most cards of one suit among `cards`, and which cards they are. */
+export function longestSuit(cards: readonly Card[]): Card[] {
+  let best: Card[] = [];
+  for (const suit of new Set(cards.map((c) => c.suit))) {
+    const same = cards.filter((c) => c.suit === suit);
+    if (same.length > best.length) best = same;
+  }
+  return best;
+}
+
+/** What a flush of `size` cards pays under a flushBonus effect. */
+export function flushBonusPoints(def: AugmentDef, size: number): number {
+  const multipliers = (def.effect.multipliers ?? {}) as Record<string, number>;
+  const top = Math.max(...Object.keys(multipliers).map(Number));
+  const factor = multipliers[String(Math.min(size, top))];
+  return factor ? size * factor : 0;
 }
 
 export const HANDLERS: Record<string, EffectHandler> = {
-  /** Score modifier: multiplies the player's pegging points. Params: factor. */
+  /**
+   * Score modifier: multiplies pegging points. Params: factor; everyone (not
+   * just the player who played it); plays (how many of the player's cards it
+   * lasts for, which the match counts down).
+   */
   multiplyPegging: {
     modifyScore(def, effect, award) {
-      if (award.source !== 'pegging' || award.player !== effect.player) return award.items;
+      if (award.source !== 'pegging') return award.items;
+      if (award.player !== effect.player && !def.effect.everyone) return award.items;
       const factor = Number(def.effect.factor ?? 2);
       const extra = totalOf(award.items) * (factor - 1);
       return extra > 0 ? [...award.items, augmentItem(def, extra)] : award.items;
@@ -53,9 +95,89 @@ export const HANDLERS: Record<string, EffectHandler> = {
 
   /** Card manipulation: cuts a new starter, for the crib alone when played at the crib count. */
   redrawStarter: {
+    canPlay: (game) => game.deck.length > 0,
     onPlay(ctx) {
       const result = redrawStarter(ctx.game, ctx.window === 'cribCount', ctx.hooks);
       return { game: result.state, events: result.events };
+    },
+  },
+
+  /** Card manipulation: cuts a second starter that everyone counts with. */
+  extraStarter: {
+    canPlay: (game) => !game.extraStarter && game.deck.length > 0,
+    onPlay(ctx) {
+      const result = drawExtraStarter(ctx.game, ctx.hooks);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /** The crib is counted for the player instead of its owner. */
+  takeCrib: {
+    canPlay: (game, player) => teamOf(game.config, cribOwnerOf(game)) !== teamOf(game.config, player),
+    onPlay(ctx) {
+      const result = takeCrib(ctx.game, ctx.player);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /**
+   * Takes a random card from an opponent's hand. The player then owes that
+   * opponent one card of their choice, which the match waits for.
+   */
+  stealCard: {
+    canPlay: (game, player) => opponentsOf(game, player).some((seat) => game.hands[seat].length > 0),
+    onPlay(ctx) {
+      const victims = opponentsOf(ctx.game, ctx.player).filter((seat) => ctx.game.hands[seat].length > 0);
+      let rng = ctx.game.rng;
+      let pick: number;
+      [pick, rng] = nextInt(rng, victims.length);
+      const from = victims[pick];
+      [pick, rng] = nextInt(rng, ctx.game.hands[from].length);
+      const taken = ctx.game.hands[from][pick];
+      const result = moveCard({ ...ctx.game, rng }, from, ctx.player, taken.id);
+      return {
+        game: result.state,
+        events: result.events,
+        pending: { kind: 'giveCard', player: ctx.player, to: from, id: ctx.def.id, taken },
+      };
+    },
+  },
+
+  /** The player throws fewer cards and counts without the starter. Params: extra. */
+  keepExtra: {
+    canPlay: (game, player) =>
+      game.phase === 'discard' && discardNeed(game, player) > 0 && game.extraKeep[player] === 0,
+    onPlay(ctx) {
+      const result = keepExtraCards(ctx.game, ctx.player, Number(ctx.def.effect.extra ?? 1), true);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /** After their next card the player plays again at once. */
+  playAgain: {
+    canPlay: (game, player) => game.peg.again !== player && game.hands[player].length >= 2,
+    onPlay(ctx) {
+      const result = grantPlayAgain(ctx.game, ctx.player);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /**
+   * Flushes for the player's hand and crib: the most cards of one suit among
+   * the cards and their starters count, from three up, and the crib needs no
+   * starter to match. Params: multipliers, from flush size to points per card.
+   */
+  flushBonus: {
+    modifyScore(def, effect, award) {
+      if ((award.source !== 'hand' && award.source !== 'crib') || award.player !== effect.player) return award.items;
+      if (!award.cards) return award.items;
+      const suited = longestSuit([...award.cards, ...(award.starters ?? [])]);
+      const points = flushBonusPoints(def, suited.length);
+      if (points === 0) return award.items;
+      return [
+        ...award.items.filter((item) => item.kind !== 'flush'),
+        augmentItem(def, points, `${def.name}: flush of ${suited.length}`, suited),
+      ];
     },
   },
 };

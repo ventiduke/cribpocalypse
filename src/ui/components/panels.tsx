@@ -21,31 +21,77 @@ export function Sheet({ children, className, onClose, label }: {
 
 // ------------------------------------------------------------ cut for deal
 
-export function CutPanel({ cuts, dealer, onCut, onDeal }: {
-  cuts: Card[] | null; dealer: number; onCut: () => void; onDeal: () => void;
+/**
+ * The pack spread face down. Each card is its own button, so the one tapped
+ * is the one cut: the order was fixed before the spread was shown.
+ */
+export function CutLine({ count, onPick, label }: { count: number; onPick: (index: number) => void; label: string }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const pick = (index: number) => {
+    if (picked !== null) return;
+    setPicked(index);
+    // A beat to see the card lift before it turns.
+    setTimeout(() => onPick(index), 260);
+  };
+  return (
+    <div className={`cut-line ${picked !== null ? 'done' : ''}`} role="group" aria-label={label}>
+      {Array.from({ length: count }, (_, i) => (
+        <button key={i} type="button" className={`cut-pick ${picked === i ? 'picked' : ''}`}
+          aria-label={`Card ${i + 1} of ${count}`} onClick={() => pick(i)}>
+          <span className="card back" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CutPanel({ cuts, tied, dealer, pack, onPick, onDeal }: {
+  /** The cards cut, once both players have cut. */
+  cuts: Card[] | null;
+  /** True when those cards tied and everyone cuts again. */
+  tied: boolean;
+  dealer: number;
+  /** How many cards are in the spread. */
+  pack: number;
+  onPick: (index: number) => void; onDeal: () => void;
 }) {
+  const shown = cuts && (
+    <div className="cut-cards">
+      {[HUMAN, 1].map((seat) => (
+        <figure key={seat} className={!tied && seat === dealer ? 'low' : ''}>
+          <CardView card={cuts[seat]} flip={false} />
+          <figcaption>{NAMES[seat]}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
   return (
     <Sheet label="Cut for deal" className="cut-panel">
       <h2>Cut for the deal</h2>
-      {cuts ? (
+      {cuts && !tied ? (
         <>
-          <div className="cut-cards">
-            {[HUMAN, 1].map((seat) => (
-              <figure key={seat} className={seat === dealer ? 'low' : ''}>
-                <CardView card={cuts[seat]} flip={false} />
-                <figcaption>{NAMES[seat]}</figcaption>
-              </figure>
-            ))}
-          </div>
+          {shown}
           <p>{dealer === HUMAN ? 'Low card deals. The first crib is yours.' : 'Low card deals. The first crib is your opponent\'s.'}</p>
           <button type="button" className="btn primary" onClick={onDeal}>Deal</button>
         </>
       ) : (
         <>
-          <p>Low card deals first and gets the first crib.</p>
-          <button type="button" className="btn primary" onClick={onCut}>Cut the deck</button>
+          {tied && shown}
+          <p>{tied ? 'A tie. Cut again: tap any card.' : 'Low card deals first and gets the first crib. Tap any card to cut.'}</p>
+          <CutLine key={cuts ? cuts.map((c) => c.id).join() : 'first'} count={pack} onPick={onPick} label="The pack, face down" />
         </>
       )}
+    </Sheet>
+  );
+}
+
+/** The non-dealer cuts the starter: the undealt cards spread face down. */
+export function StarterCut({ count, onPick }: { count: number; onPick: (index: number) => void }) {
+  return (
+    <Sheet label="Cut the starter" className="cut-panel">
+      <h2>Cut the starter</h2>
+      <p>Your cut. Tap any card to turn it up.</p>
+      <CutLine count={count} onPick={onPick} label="The pack, face down" />
     </Sheet>
   );
 }
@@ -77,6 +123,7 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
   const lit = new Set(current ? current.cards.map((c) => c.id) : []);
   const running = items.slice(0, shown).reduce((sum, i) => sum + i.points, 0);
   const title = `${possessive(event.player)} ${event.what}`;
+  const wide = event.cards.length + event.starters.length > 5;
 
   // Like items share a chip ("Fifteen ×3"), so even a big hand fits without scrolling.
   const chips: { label: string; count: number; points: number; aug: boolean; now: boolean }[] = [];
@@ -94,7 +141,7 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
 
   return (
     <div className="overlay count-overlay" onClick={() => (done ? onContinue() : setShown(items.length))}>
-      <div className="sheet count-panel" role="dialog" aria-label={`Counting ${title}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet count-panel ${wide ? 'wide' : ''}`} role="dialog" aria-label={`Counting ${title}`} onClick={(e) => e.stopPropagation()}>
         <div className="count-head">
           <h2>{title}</h2>
           <div className="count-total">
@@ -102,14 +149,17 @@ export function CountPanel({ event, stepMs, recut, onRevealed, onContinue }: {
             <b key={running}>{done ? event.breakdown.total : running}</b>
           </div>
           {recut && <p className="recut-note">Counted with its own starter, cut by Recut.</p>}
+          {event.starters.length === 0 && <p className="recut-note">Five cards kept, so no starter.</p>}
         </div>
         <div className="count-row">
           {event.cards.map((card) => (
             <CardView key={card.id} card={card} highlight={lit.has(card.id)} dimmed={!!current && !lit.has(card.id)} />
           ))}
-          <span className="count-plus">+</span>
-          <CardView card={event.starter} flip={false} className="starter-copy"
-            highlight={lit.has(event.starter.id)} dimmed={!!current && !lit.has(event.starter.id)} />
+          {event.starters.length > 0 && <span className="count-plus">+</span>}
+          {event.starters.map((card) => (
+            <CardView key={card.id} card={card} flip={false} className="starter-copy"
+              highlight={lit.has(card.id)} dimmed={!!current && !lit.has(card.id)} />
+          ))}
         </div>
         <ol className="count-items">
           {chips.map((chip) => (
@@ -308,7 +358,7 @@ export function LogDrawer({ log, onClose }: { log: LogEntry[]; onClose: () => vo
 
 const WINDOW_TEXT: Record<string, string> = {
   roundStart: 'At the start of a round',
-  discard: 'While choosing crib cards',
+  discard: 'Before you throw to the crib',
   beforeCut: 'Before the cut',
   afterCut: 'After the cut',
   pegging: 'On your turn in pegging',
@@ -319,7 +369,7 @@ const WINDOW_TEXT: Record<string, string> = {
 
 const WINDOW_SHORT: Record<string, string> = {
   roundStart: 'round start',
-  discard: 'discard',
+  discard: 'before throw',
   beforeCut: 'before cut',
   afterCut: 'after cut',
   pegging: 'your turn',

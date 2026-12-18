@@ -7,14 +7,15 @@
 // vanilla cribbage runs through the same code path as every experiment.
 
 import {
-  Action, GameConfig, GameState, Hooks, applyAction, createGame, nextAutoAction, pendingPlayers,
+  Action, GameConfig, GameState, Hooks, applyAction, createGame, discardNeed, moveCard, nextAutoAction,
+  pendingPlayers,
 } from '../engine/game';
 import { seedRng } from '../engine/rng';
 import { DELIVERY } from './delivery';
 import { handlerFor } from './effects';
 import { ALL_AUGMENT_IDS, augmentDef, windowsOf } from './registry';
 import {
-  AugmentConfig, AugmentState, HeldAugment, Match, MatchAction, MatchEvent, MatchStep, WindowId,
+  ActiveEffect, AugmentConfig, AugmentState, HeldAugment, Match, MatchAction, MatchEvent, MatchStep, WindowId,
 } from './types';
 
 export const DEFAULT_AUGMENT_CONFIG: AugmentConfig = {
@@ -41,6 +42,7 @@ export function createMatch(config: Partial<GameConfig> = {}, augments: Partial<
     hands: Array.from({ length: game.config.players }, () => []),
     active: [],
     passed: { key: '', players: [] },
+    pending: null,
     nextUid: 1,
   };
   if (augConfig.enabled) DELIVERY[augConfig.delivery].setup(aug, game.config.players);
@@ -93,14 +95,18 @@ export function openWindows(game: GameState, player: number): WindowId[] {
   const blocking = blockingWindow(game);
   if (blocking) open.push(blocking);
   if (game.phase === 'pegging' && !game.peg.awaitingReset && game.peg.turn === player) open.push('pegging');
+  if (game.phase === 'discard' && discardNeed(game, player) > 0) open.push('discard');
   return open;
 }
 
 /** The window this augment would be played in right now, or null if it cannot be played. */
 export function playWindow(match: Match, player: number, held: HeldAugment): WindowId | null {
-  if (!match.aug.config.enabled || match.game.phase === 'gameOver') return null;
+  if (!match.aug.config.enabled || match.game.phase === 'gameOver' || match.aug.pending) return null;
+  const def = augmentDef(held.id);
+  const canPlay = handlerFor(def).canPlay;
+  if (canPlay && !canPlay(match.game, player, def)) return null;
   const open = openWindows(match.game, player);
-  return windowsOf(augmentDef(held.id)).find((w) => open.includes(w)) ?? null;
+  return windowsOf(def).find((w) => open.includes(w)) ?? null;
 }
 
 export function playableAugments(match: Match, player: number): HeldAugment[] {
@@ -113,14 +119,18 @@ function windowKey(game: GameState, window: WindowId): string {
 
 /** Players the game is waiting on in the current blocking window. */
 export function windowBlockers(match: Match): number[] {
-  if (!match.aug.config.enabled) return [];
+  if (!match.aug.config.enabled || match.aug.pending) return [];
   const window = blockingWindow(match.game);
   if (!window) return [];
   const passed = match.aug.passed.key === windowKey(match.game, window) ? match.aug.passed.players : [];
   const out: number[] = [];
   for (let player = 0; player < match.game.config.players; player++) {
     if (passed.includes(player)) continue;
-    const canPlayHere = match.aug.hands[player].some((held) => windowsOf(augmentDef(held.id)).includes(window));
+    const canPlayHere = match.aug.hands[player].some((held) => {
+      const def = augmentDef(held.id);
+      const canPlay = handlerFor(def).canPlay;
+      return windowsOf(def).includes(window) && (!canPlay || canPlay(match.game, player, def));
+    });
     if (canPlayHere) out.push(player);
   }
   return out;
@@ -128,11 +138,13 @@ export function windowBlockers(match: Match): number[] {
 
 /** The automatic step that is due, or null while a player has something to decide. */
 export function nextMatchAuto(match: Match): Action | null {
+  if (match.aug.pending) return null;
   return windowBlockers(match).length > 0 ? null : nextAutoAction(match.game);
 }
 
 /** Players who must act: on an open window first, otherwise in the game itself. */
 export function pendingInMatch(match: Match): number[] {
+  if (match.aug.pending) return [match.aug.pending.player];
   const blockers = windowBlockers(match);
   return blockers.length > 0 ? blockers : pendingPlayers(match.game);
 }
@@ -147,6 +159,15 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
   const aug = cloneAug(match.aug);
   const events: MatchEvent[] = [];
 
+  if (action.type === 'give') {
+    const pending = aug.pending ?? fail('there is no card to give');
+    if (pending.player !== action.player) fail(`player ${action.player} has no card to give`);
+    const result = moveCard(match.game, action.player, pending.to, action.card);
+    aug.pending = null;
+    return { match: { game: result.state, aug }, events: result.events };
+  }
+  if (aug.pending) fail(`waiting for player ${aug.pending.player} to give a card`);
+
   if (action.type === 'augment') {
     const held = aug.hands[action.player]?.find((h) => h.uid === action.uid) ?? fail('that augment is not in hand');
     const window = playWindow(match, action.player, held) ?? fail(`${held.id} cannot be played now`);
@@ -154,13 +175,18 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
     aug.hands[action.player] = aug.hands[action.player].filter((h) => h.uid !== held.uid);
     aug.discard.push(held.id);
     events.push({ type: 'augmentPlayed', player: action.player, uid: held.uid, id: held.id, window });
-    if (def.duration === 'thisRound') aug.active.push({ uid: held.uid, id: held.id, player: action.player });
+    if (def.duration === 'thisRound') {
+      const effect: ActiveEffect = { uid: held.uid, id: held.id, player: action.player };
+      if (def.effect.plays !== undefined) effect.playsLeft = Number(def.effect.plays);
+      aug.active.push(effect);
+    }
     let game = match.game;
     const onPlay = handlerFor(def).onPlay;
     if (onPlay) {
       const result = onPlay({ game, player: action.player, def, window, hooks: hooksFor(aug) ?? {} });
       game = result.game;
       events.push(...result.events);
+      if (result.pending) aug.pending = result.pending;
     }
     return { match: { game, aug }, events };
   }
@@ -176,6 +202,12 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
 
   if (windowBlockers(match).length > 0) fail('waiting for augments to be played or passed');
   const step = applyAction(match.game, action, hooksFor(aug));
+  if (action.type === 'play') {
+    // Effects that last a set number of the player's cards run down here.
+    aug.active = aug.active
+      .map((e) => (e.player === action.player && e.playsLeft !== undefined ? { ...e, playsLeft: e.playsLeft - 1 } : e))
+      .filter((e) => e.playsLeft === undefined || e.playsLeft > 0);
+  }
   const next: Match = { game: step.state, aug };
   for (const event of step.events) {
     events.push(event);
@@ -185,6 +217,7 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
       if (aug.active.length > 0) events.push({ type: 'augmentsCleared' });
       aug.active = [];
       aug.passed = { key: '', players: [] };
+      aug.pending = null;
     }
     DELIVERY[aug.config.delivery].onEvent(event, next, events);
   }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { nextMatchAuto, pendingInMatch } from '../src/augments';
+import { cutForDealPack } from '../src/engine/game';
 import { Session, matchOf, newSession, reduceSession } from '../src/ui/session';
 
 const nextAutoAction = (s: Session) => nextMatchAuto(matchOf(s));
@@ -103,6 +104,12 @@ describe('play session', () => {
         if (played.id === 'recut') {
           recuts += 1;
           expect(s.announcement!.detail).toMatch(/starter is now/);
+        } else if (played.id === 'mitosis') {
+          expect(s.announcement!.detail).toMatch(/second starter/);
+        } else if (played.id === 'captain') {
+          expect(s.announcement!.detail).toMatch(/crib counts for/);
+        } else if (played.id === 'sticky-fingers') {
+          expect(s.announcement!.detail).toMatch(/took/i);
         } else {
           others += 1;
           expect(s.announcement!.detail).toBeUndefined();
@@ -111,5 +118,42 @@ describe('play session', () => {
     }
     expect(recuts).toBeGreaterThan(5);
     expect(others).toBeGreaterThan(5);
+  });
+
+  test('cutting for the deal: the player takes their card and the opponent another', () => {
+    const start = newSession(21, false);
+    const pack = cutForDealPack(start.game);
+    let s = reduceSession(start, { type: 'cutForDeal', index: 30 });
+    expect(s.game.cutCards![0]).toEqual(pack[30]);
+    expect(s.game.cutCards![1]).not.toEqual(pack[30]);
+    expect(pack).toContainEqual(s.game.cutCards![1]);
+    // A tie leaves the cut open and says so; cutting again settles it.
+    for (let guard = 0; s.game.phase === 'cutForDeal'; guard++) {
+      if (guard > 50) throw new Error('never settled');
+      expect(s.log.at(-1)!.text).toMatch(/tie/i);
+      s = reduceSession(s, { type: 'cutForDeal', index: guard });
+    }
+    expect(s.game.phase).toBe('deal');
+    expect(s.log.at(-1)!.text).toMatch(/deals? first/);
+  });
+
+  test('a card swap is announced to the player it happened to', () => {
+    let s = newSession(8, true);
+    for (let guard = 0; s.game.phase !== 'pegging'; guard++) {
+      if (guard > 200) throw new Error('never reached pegging');
+      const auto = nextAutoAction(s);
+      s = auto
+        ? reduceSession(s, { type: 'engine', action: auto })
+        : reduceSession(s, { type: 'ai', player: pendingPlayers(s)[0], level: 'medium' });
+      if (s.game.phase === 'cut') s = { ...s, aug: { ...s.aug, hands: [[], [{ uid: 900, id: 'sticky-fingers' }]] } };
+    }
+    s = reduceSession(s, { type: 'engine', action: { type: 'augment', player: 1, uid: 900 } });
+    expect(s.announcement).toMatchObject({ player: 1, augment: 'sticky-fingers' });
+    expect(s.announcement!.detail).toMatch(/^Took your /);
+    expect(s.aug.pending).toMatchObject({ player: 1, to: 0 });
+    s = reduceSession(s, { type: 'ai', player: 1, level: 'medium' });
+    expect(s.aug.pending).toBeNull();
+    expect(s.announcement!.detail).toMatch(/^Took your .+ and gave you the /);
+    expect(s.game.hands.map((h) => h.length)).toEqual([4, 4]);
   });
 });

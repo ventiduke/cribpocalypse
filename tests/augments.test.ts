@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { chooseAugmentAction, estimateGain } from '../src/ai';
+import { chooseAugmentAction, chooseMatchAction, estimateGain } from '../src/ai';
 import {
   ALL_AUGMENT_IDS, AUGMENTS, Match, MatchAction, MatchEvent, applyMatchAction, blockingWindow, createMatch,
   nextMatchAuto, pendingInMatch, playableAugments, validateDef, windowBlockers,
 } from '../src/augments';
 import { parseCard, parseCards } from '../src/engine/cards';
-import { GameEvent } from '../src/engine/game';
+import { GameEvent, cribOwnerOf, discardNeed } from '../src/engine/game';
+import { seedRng } from '../src/engine/rng';
+import { itemText } from '../src/engine/scoring';
 import { simulate } from '../sim/simulate';
 import { peggingState, randomGame } from './helpers';
 
@@ -37,8 +39,11 @@ const counted = (events: MatchEvent[]) =>
 const uidOf = (match: Match, player: number, id: string) => match.aug.hands[player].find((h) => h.id === id)!.uid;
 
 describe('definitions', () => {
-  test('the three starter augments are registered', () => {
-    expect(ALL_AUGMENT_IDS.sort()).toEqual(['double-down', 'recut', 'shoot-the-moon']);
+  test('every augment is registered', () => {
+    expect([...ALL_AUGMENT_IDS].sort()).toEqual([
+      'captain', 'double-down', 'double-tap', 'double-trouble', 'finders-keepers', 'flush-with-points',
+      'mitosis', 'recut', 'shoot-the-moon', 'skip-the-line', 'sticky-fingers',
+    ]);
     for (const def of Object.values(AUGMENTS)) expect(def.text.length).toBeGreaterThan(10);
   });
 
@@ -194,7 +199,7 @@ describe('Recut', () => {
     expect(nextMatchAuto(m)).toEqual({ type: 'count' });
     let r = apply(m, [{ type: 'count' }, { type: 'count' }]);
     m = r.match;
-    expect(counted(r.events).every((c) => c.starter.id === 'QC')).toBe(true);
+    expect(counted(r.events).every((c) => c.starters[0].id === 'QC')).toBe(true);
     expect(blockingWindow(m.game)).toBe('cribCount');
     expect(nextMatchAuto(m)).toBeNull();
     m = apply(m, [{ type: 'augment', player: 1, uid: uidOf(m, 1, 'recut') }]).match;
@@ -202,9 +207,321 @@ describe('Recut', () => {
     expect(m.game.cribStarter!.id).toBe('5D');
     r = apply(m, [{ type: 'count' }]);
     const crib = counted(r.events)[0];
-    expect(crib.starter.id).toBe('5D');
+    expect(crib.starters[0].id).toBe('5D');
     // 5 5 5 J K: three fives is 6, fifteens 5+J x3, 5+K x3, 5+5+5 = 14: 20 in all.
     expect(crib.breakdown.total).toBe(20);
+  });
+});
+
+describe('Double Trouble and Double Tap', () => {
+  test('Double Trouble doubles both players for the round', () => {
+    let m = matchWith(peggingState(['7S 2S KS QS', '8H 7H 3H 4H'], { dealer: 1 }), [['double-trouble'], []]);
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'double-trouble') }]).match;
+    const r = apply(m, [
+      { type: 'play', player: 0, card: '7S' },
+      { type: 'play', player: 1, card: '8H' }, // fifteen for the opponent, doubled
+      { type: 'play', player: 0, card: 'KS' },
+      { type: 'play', player: 1, card: '3H' },
+      { type: 'play', player: 0, card: '2S' }, // 30, and the opponent cannot go: a go, doubled
+    ]);
+    expect(scores(r.events).map((e) => [e.player, e.points])).toEqual([[1, 4], [0, 2]]);
+    expect(scores(r.events)[0].items.map((i) => i.augment)).toEqual([undefined, 'double-trouble']);
+  });
+
+  const tapped = (first: [number, string][]) => {
+    let m = matchWith(peggingState(['8S 7S KS QS', '7H 8H 3H 4H'], { dealer: 1 }), [['double-tap'], []]);
+    m = apply(m, first.map(([player, card]) => ({ type: 'play' as const, player, card }))).match;
+    return apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'double-tap') }]).match;
+  };
+
+  test('Double Tap doubles the next card', () => {
+    const m = tapped([[0, 'KS'], [1, '7H']]);
+    expect(m.aug.active).toMatchObject([{ id: 'double-tap', player: 0, playsLeft: 1 }]);
+    const r = apply(m, [
+      { type: 'play', player: 0, card: '7S' }, // a pair, doubled to 4
+      { type: 'play', player: 1, card: '4H' },
+    ]);
+    expect(scores(r.events).map((e) => [e.player, e.points])).toEqual([[0, 4]]);
+    expect(r.match.aug.active).toEqual([]);
+  });
+
+  test('Double Tap is spent on a card that scores nothing, and only by its own player', () => {
+    let m = tapped([[0, 'KS'], [1, '3H']]);
+    m = apply(m, [{ type: 'play', player: 0, card: '8S' }]).match; // 21: nothing
+    expect(m.aug.active).toEqual([]);
+    // Player 1 holding the tap: player 0's cards leave it alone.
+    let other = matchWith(peggingState(['8S 7S KS QS', '7H 8H 3H 4H'], { dealer: 1 }), [[], ['double-tap']]);
+    other = apply(other, [{ type: 'play', player: 0, card: 'KS' }]).match;
+    other = apply(other, [{ type: 'augment', player: 1, uid: uidOf(other, 1, 'double-tap') }]).match;
+    other = apply(other, [{ type: 'play', player: 1, card: '3H' }, { type: 'play', player: 0, card: '8S' }]).match;
+    expect(other.aug.active).toEqual([]);
+    let waiting = matchWith(peggingState(['8S 7S KS QS', '7H 8H 3H 4H'], { dealer: 1 }), [['double-tap'], []]);
+    waiting = apply(waiting, [{ type: 'augment', player: 0, uid: uidOf(waiting, 0, 'double-tap') }]).match;
+    expect(waiting.aug.active).toHaveLength(1);
+  });
+});
+
+describe('Skip the Line', () => {
+  test('the player plays twice in a row, then the turn passes on', () => {
+    let m = matchWith(peggingState(['7S 8S KS QS', '9H 2H 3H 4H'], { dealer: 1 }), [['skip-the-line'], []]);
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'skip-the-line') }]).match;
+    expect(m.game.peg.again).toBe(0);
+    let r = apply(m, [{ type: 'play', player: 0, card: '7S' }]);
+    expect(r.match.game.peg.turn).toBe(0);
+    r = apply(r.match, [{ type: 'play', player: 0, card: '8S' }]);
+    expect(scores(r.events).map((e) => e.points)).toEqual([2]); // fifteen, made alone
+    expect(r.match.game.peg.turn).toBe(1);
+    expect(r.match.game.peg.again).toBe(-1);
+  });
+
+  test('31 with the extra turn pending: the same player leads the next count', () => {
+    let m = matchWith(peggingState(['AS 8S KS QS', '10H JH 3H 4H'], { dealer: 1 }), [['skip-the-line'], []]);
+    m = apply(m, [
+      { type: 'play', player: 0, card: 'KS' }, { type: 'play', player: 1, card: '10H' },
+      { type: 'play', player: 0, card: 'QS' },
+    ]).match;
+    // 30: the opponent cannot play a jack, so it is player 0 again.
+    expect(m.game.peg.turn).toBe(0);
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'skip-the-line') }]).match;
+    const r = apply(m, [{ type: 'play', player: 0, card: 'AS' }, { type: 'nextSequence' }]);
+    expect(r.match.game.peg.turn).toBe(0);
+    expect(r.match.game.peg.lead).toBe(-1);
+  });
+
+  test('it cannot be played with one card left', () => {
+    const game = peggingState(['7S', '9H 2H'], { dealer: 1 });
+    game.peg.played = [{ player: 1, card: parseCard('KD'), seq: 0 }];
+    game.peg.count = 10;
+    const m = matchWith(game, [['skip-the-line'], []]);
+    expect(playableAugments(m, 0)).toEqual([]);
+  });
+});
+
+describe("I'm the Captain Now", () => {
+  const setup = (hands: string[][]) => {
+    const game = peggingState(['2S 3S 4S 6H', '7H 8H 9H KD'], { dealer: 1, starter: 'QC' });
+    game.crib = parseCards('5S 5H JC KS');
+    return matchWith(game, hands);
+  };
+
+  test('the crib counts for the player who took it', () => {
+    let m = setup([['captain'], []]);
+    expect(windowBlockers(m)).toEqual([0]);
+    const played = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'captain') }]);
+    m = played.match;
+    expect(cribOwnerOf(m.game)).toBe(0);
+    m.game.phase = 'count';
+    m.game.hands = [[], []];
+    const r = apply(m, [{ type: 'count' }, { type: 'count' }, { type: 'count' }]);
+    const crib = counted(r.events)[2];
+    expect([crib.what, crib.player]).toEqual(['crib', 0]);
+    expect(scores(r.events).at(-1)).toMatchObject({ player: 0, source: 'crib' });
+  });
+
+  test('the dealer cannot take their own crib, but can take it back', () => {
+    let m = setup([['captain'], ['captain']]);
+    // Only the non-dealer holds the game up: the dealer has nothing to play yet.
+    expect(windowBlockers(m)).toEqual([0]);
+    expect(playableAugments(m, 1)).toEqual([]);
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'captain') }]).match;
+    expect(windowBlockers(m)).toEqual([1]);
+    m = apply(m, [{ type: 'augment', player: 1, uid: uidOf(m, 1, 'captain') }]).match;
+    expect(cribOwnerOf(m.game)).toBe(1);
+    expect(windowBlockers(m)).toEqual([]);
+  });
+
+  test('ownership goes back to the dealer on the next deal', () => {
+    let m = setup([['captain'], []]);
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'captain') }]).match;
+    m.game.phase = 'roundEnd';
+    m = apply(m, [{ type: 'nextRound' }, { type: 'deal' }]).match;
+    expect(m.game.cribOwner).toBeNull();
+    expect(cribOwnerOf(m.game)).toBe(m.game.dealer);
+  });
+});
+
+describe('Sticky Fingers', () => {
+  const start = () => matchWith(
+    peggingState(['2S 3S 4S 6H', '7H 8H 9H KD'], { dealer: 1, starter: 'QC' }), [['sticky-fingers'], []],
+  );
+
+  test('a card is taken at random, and the game waits for one to be given back', () => {
+    let m = start();
+    const r = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'sticky-fingers') }]);
+    m = r.match;
+    const moved = r.events.find((e) => e.type === 'cardMoved') as Extract<GameEvent, { type: 'cardMoved' }>;
+    expect([moved.from, moved.to]).toEqual([1, 0]);
+    expect(m.game.hands[0]).toHaveLength(5);
+    expect(m.game.hands[1]).toHaveLength(3);
+    expect(m.game.kept[0]).toContain(moved.card);
+    expect(m.aug.pending).toMatchObject({ kind: 'giveCard', player: 0, to: 1, taken: moved.card });
+    expect(pendingInMatch(m)).toEqual([0]);
+    expect(nextMatchAuto(m)).toBeNull();
+    expect(playableAugments(m, 0)).toEqual([]);
+    expect(() => apply(m, [{ type: 'play', player: 0, card: '2S' }])).toThrow(/give a card/);
+    expect(() => apply(m, [{ type: 'give', player: 1, card: '7H' }])).toThrow(/no card to give/);
+    expect(() => apply(m, [{ type: 'give', player: 0, card: '7C' }])).toThrow(/not in/);
+
+    m = apply(m, [{ type: 'give', player: 0, card: '6H' }]).match;
+    expect(m.aug.pending).toBeNull();
+    expect(m.game.hands.map((h) => h.length)).toEqual([4, 4]);
+    expect(m.game.kept[1].map((c) => c.id)).toContain('6H');
+    expect(m.game.kept[0].map((c) => c.id)).not.toContain('6H');
+    // The hands that are counted are the swapped ones.
+    m = apply(m, [{ type: 'play', player: 0, card: m.game.hands[0][0].id }]).match;
+    expect(m.game.peg.played).toHaveLength(1);
+  });
+
+  test('the taken card can be handed straight back', () => {
+    let m = start();
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'sticky-fingers') }]).match;
+    m = apply(m, [{ type: 'give', player: 0, card: m.aug.pending!.taken.id }]).match;
+    expect(m.game.kept.map((h) => h.map((c) => c.id).sort())).toEqual([
+      ['2S', '3S', '4S', '6H'], ['7H', '8H', '9H', 'KD'],
+    ]);
+  });
+
+  test('the AI gives back the card its hand misses least', () => {
+    let m = start();
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'sticky-fingers') }]).match;
+    const give = chooseAugmentAction(m, 0)!;
+    expect(give.type).toBe('give');
+    // 2 3 4 is the run worth keeping: the six or the stolen card goes.
+    expect(['2S', '3S', '4S']).not.toContain((give as { card: string }).card);
+    expect(chooseAugmentAction(m, 1)).toBeNull();
+  });
+});
+
+describe('Flush with Points', () => {
+  const count = (hand: string, starter: string, crib: string | null, holder = 0) => {
+    const game = peggingState([hand, '7C 8D 9H KD'], { dealer: holder, starter });
+    game.crib = parseCards(crib ?? 'AC 2D 9S QH');
+    let m = matchWith(game, holder === 0 ? [['flush-with-points'], []] : [[], ['flush-with-points']]);
+    m = apply(m, [{ type: 'augment', player: holder, uid: uidOf(m, holder, 'flush-with-points') }]).match;
+    m.game.phase = 'count';
+    m.game.hands = [[], []];
+    return counted(apply(m, [{ type: 'count' }, { type: 'count' }, { type: 'count' }]).events);
+  };
+  const flushOf = (c: ReturnType<typeof counted>[number]) =>
+    c.breakdown.items.filter((i) => i.augment === 'flush-with-points').map(itemText);
+
+  test('three of a suit pays 3, counting the starter', () => {
+    const hand = count('2H 4H 9S KC', '6H', null).find((c) => c.what === 'hand' && c.player === 0)!;
+    expect(flushOf(hand)).toEqual(['Flush with Points: flush of 3 for 3']);
+    expect(hand.breakdown.items.find((i) => i.augment)!.cards.map((c) => c.id)).toEqual(['2H', '4H', '6H']);
+  });
+
+  test('four pays 8 and five pays 15, in place of the usual flush', () => {
+    const four = count('2H 4H 6H 8H', 'KS', null).find((c) => c.what === 'hand' && c.player === 0)!;
+    expect(flushOf(four)).toEqual(['Flush with Points: flush of 4 for 8']);
+    expect(four.breakdown.items.some((i) => i.kind === 'flush')).toBe(false);
+    expect(four.natural).toBe(4);
+    const five = count('2H 4H 6H 8H', 'KH', null).find((c) => c.what === 'hand' && c.player === 0)!;
+    expect(five.breakdown.total).toBe(15);
+  });
+
+  test('two of a suit is nothing, and the other player is not affected', () => {
+    const events = count('2H 4H 9S KC', '6D', null);
+    expect(flushOf(events.find((c) => c.player === 0 && c.what === 'hand')!)).toEqual([]);
+    const other = count('2S 4D 9S KC', '6H', null).find((c) => c.what === 'hand' && c.player === 1)!;
+    expect(flushOf(other)).toEqual([]);
+  });
+
+  test('the crib counts too, whether or not the starter matches', () => {
+    const crib = count('2S 4D 9S KC', 'KD', '2H 4H 8H QH').find((c) => c.what === 'crib')!;
+    expect(crib.natural).toBe(0);
+    expect(flushOf(crib)).toEqual(['Flush with Points: flush of 4 for 8']);
+  });
+});
+
+describe('Finders Keepers', () => {
+  const dealt = (seed = 3) => {
+    let m = createMatch({ seed }, { enabled: true, pool: ['finders-keepers'] });
+    m = apply(m, [{ type: 'cutForDeal' }, { type: 'deal' }]).match;
+    return m;
+  };
+
+  test('the player throws one card, the pack fills the crib, and the hand counts without the starter', () => {
+    let m = dealt();
+    const uid = uidOf(m, 0, 'finders-keepers');
+    expect(playableAugments(m, 0).map((h) => h.uid)).toContain(uid);
+    expect(blockingWindow(m.game)).toBeNull();
+    m = apply(m, [{ type: 'augment', player: 0, uid }]).match;
+    expect(discardNeed(m.game, 0)).toBe(1);
+    expect(discardNeed(m.game, 1)).toBe(2);
+    expect(() => apply(m, [{ type: 'discard', player: 0, cards: m.game.hands[0].slice(0, 2).map((c) => c.id) }]))
+      .toThrow(/exactly 1 card/);
+    const deckBefore = m.game.deck.length;
+    m = apply(m, [
+      { type: 'discard', player: 0, cards: [m.game.hands[0][0].id] },
+      { type: 'discard', player: 1, cards: m.game.hands[1].slice(0, 2).map((c) => c.id) },
+    ]).match;
+    expect(m.game.phase).toBe('cut');
+    expect(m.game.kept.map((h) => h.length)).toEqual([5, 4]);
+    expect(m.game.crib).toHaveLength(4);
+    expect(m.game.deck).toHaveLength(deckBefore - 1);
+
+    m.aug.hands = [[], []];
+    m = apply(m, [{ type: 'cut' }]).match;
+    m.game.phase = 'count';
+    m.game.hands = [[], []];
+    const events = counted(apply(m, [{ type: 'count' }, { type: 'count' }, { type: 'count' }]).events);
+    const mine = events.find((c) => c.what === 'hand' && c.player === 0)!;
+    expect(mine.cards).toHaveLength(5);
+    expect(mine.starters).toEqual([]);
+    expect(events.find((c) => c.what === 'hand' && c.player === 1)!.starters).toHaveLength(1);
+    expect(events.find((c) => c.what === 'crib')!.starters).toHaveLength(1);
+  });
+
+  test('it cannot be played after the throw, or twice', () => {
+    let m = dealt();
+    m.aug.hands[0].push({ uid: 999, id: 'finders-keepers' });
+    m = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'finders-keepers') }]).match;
+    expect(playableAugments(m, 0)).toEqual([]);
+    m = apply(m, [{ type: 'discard', player: 0, cards: [m.game.hands[0][0].id] }]).match;
+    expect(playableAugments(m, 0)).toEqual([]);
+  });
+
+  test('a whole game with five-card hands still finishes', () => {
+    let m = createMatch({ seed: 11 }, { enabled: true, pool: ['finders-keepers'] });
+    let rng = seedRng(5);
+    for (let guard = 0; m.game.phase !== 'gameOver'; guard++) {
+      if (guard > 5000) throw new Error('did not finish');
+      let action: MatchAction | null = nextMatchAuto(m);
+      if (!action) [action, rng] = chooseMatchAction(m, pendingInMatch(m)[0], 'easy', rng);
+      m = applyMatchAction(m, action).match;
+    }
+    expect(Math.max(...m.game.scores)).toBe(121);
+  });
+});
+
+describe('Mitosis', () => {
+  test('a second starter is cut and everyone counts with both', () => {
+    const game = peggingState(['2S 3S 4S 6H', '7H 8H 9H KD'], { dealer: 1, starter: 'QC' });
+    game.crib = parseCards('5S 5H JC KS');
+    game.deck = parseCards('5D');
+    let m = matchWith(game, [['mitosis', 'mitosis'], []]);
+    const r = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'mitosis') }]);
+    m = r.match;
+    expect(r.events).toContainEqual({ type: 'starter', card: parseCard('5D'), extra: true });
+    expect(m.game.starter!.id).toBe('QC');
+    expect(m.game.extraStarter!.id).toBe('5D');
+    // One second starter is the limit.
+    expect(playableAugments(m, 0)).toEqual([]);
+    m.game.phase = 'count';
+    m.game.hands = [[], []];
+    const events = counted(apply(m, [{ type: 'count' }, { type: 'count' }, { type: 'count' }]).events);
+    expect(events.map((c) => c.starters.map((s) => s.id))).toEqual([['QC', '5D'], ['QC', '5D'], ['QC', '5D']]);
+    // 2 3 4 6 + Q 5: run 2-3-4-5-6 is 5, fifteens 4+6+5, 2+3+Q, 5+Q, 4+5+6, 2+3+4+6 ...
+    expect(events[0].breakdown.items.find((i) => i.kind === 'run')!.label).toBe('Run of 5');
+  });
+
+  test('a jack as the second starter is his heels for the dealer', () => {
+    const game = peggingState(['2S 3S 4S 6H', '7H 8H 9H KD'], { dealer: 1, starter: 'QC' });
+    game.deck = parseCards('JD');
+    const m = matchWith(game, [['mitosis'], []]);
+    const r = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'mitosis') }]);
+    expect(scores(r.events)).toMatchObject([{ player: 1, source: 'heels', points: 2 }]);
   });
 });
 
@@ -328,7 +645,7 @@ describe('simulation with augments', () => {
     expect(a.results.every((r) => Math.max(...r.scores) === 121)).toBe(true);
     expect(a.summary.augments['double-down'].playedPerGame).toBeGreaterThan(1);
     expect(a.summary.augments['double-down'].pointsPerPlay).toBeGreaterThan(1);
-    expect(Object.keys(a.summary.augments).sort()).toEqual(['double-down', 'recut', 'shoot-the-moon']);
+    expect(Object.keys(a.summary.augments).sort()).toEqual([...ALL_AUGMENT_IDS].sort());
   }, 60000);
 
   test('a vanilla run reports no augments', () => {

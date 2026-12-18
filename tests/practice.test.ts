@@ -3,7 +3,7 @@ import { seedRng } from '../src/engine/rng';
 import { scoreHandTotal } from '../src/engine/scoring';
 import {
   COUNT_BONUS, DISCARD_BONUS, MAX_COUNT_RUN, MAX_DISCARD_RUN, POSSIBLE_SCORES, countPoints, dealCountPuzzle,
-  dealDiscardPuzzle, discardPoints, gradeDiscard, speedBonus,
+  dealDiscardPuzzle, discardPoints, discardScore, gradeDiscard, speedBonus,
 } from '../src/practice/practice';
 
 describe('speed count', () => {
@@ -101,12 +101,15 @@ describe('discard trainer', () => {
   });
 
   test('points fall by 30 for each point given up, and speed only helps a good throw', () => {
-    expect(discardPoints(0, 0)).toBe(120);
+    expect(discardPoints(0, 0)).toBe(150);
     expect(discardPoints(0, DISCARD_BONUS.zeroMs)).toBe(100);
     expect(discardPoints(1, DISCARD_BONUS.zeroMs)).toBe(70);
-    expect(discardPoints(1, 0)).toBe(84);
+    expect(discardPoints(1, 0)).toBe(105);
+    // Halfway through the clock, half the bonus.
+    expect(discardScore(0, (DISCARD_BONUS.fullMs + DISCARD_BONUS.zeroMs) / 2)).toEqual({ throwPoints: 100, speedPoints: 25, total: 125 });
+    expect(discardScore(5, 0)).toEqual({ throwPoints: 0, speedPoints: 0, total: 0 });
     expect(discardPoints(5, 0)).toBe(0);
-    expect(MAX_DISCARD_RUN).toBe(1200);
+    expect(MAX_DISCARD_RUN).toBe(1500);
   });
 });
 

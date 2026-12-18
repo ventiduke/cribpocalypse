@@ -1,12 +1,23 @@
 // Every augment in the game. Each one is a JSON file in data/augments: to add
 // a card, add its file and list it here. The engine does not change.
 
+import captain from '../../data/augments/captain.json';
 import doubleDown from '../../data/augments/double-down.json';
+import doubleTap from '../../data/augments/double-tap.json';
+import doubleTrouble from '../../data/augments/double-trouble.json';
+import findersKeepers from '../../data/augments/finders-keepers.json';
+import flushWithPoints from '../../data/augments/flush-with-points.json';
+import mitosis from '../../data/augments/mitosis.json';
 import recut from '../../data/augments/recut.json';
 import shootTheMoon from '../../data/augments/shoot-the-moon.json';
+import skipTheLine from '../../data/augments/skip-the-line.json';
+import stickyFingers from '../../data/augments/sticky-fingers.json';
 import { AugmentDef, WINDOWS, WindowId } from './types';
 
-const RAW: unknown[] = [doubleDown, shootTheMoon, recut];
+const RAW: unknown[] = [
+  doubleDown, shootTheMoon, recut,
+  doubleTrouble, doubleTap, skipTheLine, captain, stickyFingers, flushWithPoints, findersKeepers, mitosis,
+];
 
 /** Checks a definition's shape. Throws with the card's id on anything missing. */
 export function validateDef(raw: unknown): AugmentDef {

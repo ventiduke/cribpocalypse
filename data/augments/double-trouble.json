@@ -1,0 +1,18 @@
+{
+  "id": "double-trouble",
+  "name": "Double Trouble",
+  "text": "Play on your turn during pegging. Everyone's pegging points are doubled for the rest of this round.",
+  "summary": "Everyone's pegging points are doubled for the rest of this round.",
+  "window": "pegging",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "multiplyPegging",
+    "factor": 2,
+    "everyone": true
+  },
+  "rarity": "common",
+  "tags": [
+    "pegging",
+    "scoring"
+  ]
+}

@@ -7,7 +7,7 @@
 import { Card, fullDeck } from './cards';
 import { canPlay, scorePegPlay } from './pegging';
 import { RngState, nextInt, seedRng, shuffle } from './rng';
-import { ScoreBreakdown, ScoreItem, scoreHand, totalOf } from './scoring';
+import { ScoreBreakdown, ScoreItem, scoreCards, totalOf } from './scoring';
 
 // ---------------------------------------------------------------- config
 
@@ -65,6 +65,10 @@ export interface PegState {
   /** True after a count ends (31, go or last card) until nextSequence. */
   awaitingReset: boolean;
   lastPlayer: number;
+  /** A player who plays again straight after their next card, or -1. Set by augments. */
+  again: number;
+  /** A player who leads the next count out of turn, or -1. */
+  lead: number;
 }
 
 export interface GameState {
@@ -88,6 +92,14 @@ export interface GameState {
   starter: Card | null;
   /** A different starter for the crib only, when one has been cut. */
   cribStarter: Card | null;
+  /** A second starter that every hand and the crib count with, when one has been cut. */
+  extraStarter: Card | null;
+  /** Who the crib is counted for, when that is not the dealer. */
+  cribOwner: number | null;
+  /** Cards beyond the usual four that each player keeps, throwing that many fewer. */
+  extraKeep: number[];
+  /** Players whose hands count without a starter this round. */
+  noStarter: boolean[];
   /** Starters that were replaced this round. */
   burned: Card[];
   peg: PegState;
@@ -104,10 +116,12 @@ export interface GameState {
 // ---------------------------------------------------------------- actions
 
 export type Action =
-  | { type: 'cutForDeal' }
+  /** `picks` are positions in the shuffled pack, one for each seat. Left out, the top cards are taken. */
+  | { type: 'cutForDeal'; picks?: number[] }
   | { type: 'deal' }
   | { type: 'discard'; player: number; cards: string[] }
-  | { type: 'cut' }
+  /** `index` is the position in the undealt cards to cut at. Left out, it is random. */
+  | { type: 'cut'; index?: number }
   | { type: 'play'; player: number; card: string }
   | { type: 'nextSequence' }
   | { type: 'count' }
@@ -117,13 +131,19 @@ export type ScoreSource = 'heels' | 'pegging' | 'hand' | 'crib';
 
 export type GameEvent =
   | { type: 'cutForDeal'; cuts: Card[]; dealer: number }
+  /** The low cards matched, so everyone cuts again. */
+  | { type: 'cutTie'; cuts: Card[] }
   | { type: 'dealt'; round: number; dealer: number }
   | { type: 'discarded'; player: number; cards: Card[] }
-  | { type: 'starter'; card: Card; redraw?: boolean; cribOnly?: boolean; replaced?: Card }
+  | { type: 'starter'; card: Card; redraw?: boolean; cribOnly?: boolean; replaced?: Card; extra?: boolean }
+  | { type: 'cribTopUp'; count: number }
+  | { type: 'cribOwner'; player: number }
+  | { type: 'cardMoved'; from: number; to: number; card: Card }
+  | { type: 'playAgain'; player: number }
   | { type: 'played'; player: number; card: Card; count: number }
   | { type: 'go'; player: number }
   | { type: 'sequenceEnd'; count: number }
-  | { type: 'counted'; what: 'hand' | 'crib'; player: number; cards: Card[]; starter: Card; breakdown: ScoreBreakdown; /** The score before any augment changed it. */ natural: number }
+  | { type: 'counted'; what: 'hand' | 'crib'; player: number; cards: Card[]; starters: Card[]; breakdown: ScoreBreakdown; /** The score before any augment changed it. */ natural: number }
   | { type: 'score'; player: number; team: number; points: number; source: ScoreSource; items: ScoreItem[]; total: number }
   | { type: 'roundEnd'; round: number }
   | { type: 'gameOver'; winner: number; scores: number[]; skunks: number[] };
@@ -138,6 +158,9 @@ export interface Award {
   player: number;
   source: ScoreSource;
   items: ScoreItem[];
+  /** The cards being counted and the starters they count with. Hands and cribs only. */
+  cards?: Card[];
+  starters?: Card[];
 }
 
 /**
@@ -153,7 +176,7 @@ export interface Hooks {
 function emptyPeg(players: number): PegState {
   return {
     count: 0, seq: 0, played: [], turn: -1,
-    go: new Array(players).fill(false), awaitingReset: false, lastPlayer: -1,
+    go: new Array(players).fill(false), awaitingReset: false, lastPlayer: -1, again: -1, lead: -1,
   };
 }
 
@@ -174,6 +197,10 @@ export function createGame(config: Partial<GameConfig> = {}): GameState {
     deck: [],
     starter: null,
     cribStarter: null,
+    extraStarter: null,
+    cribOwner: null,
+    extraKeep: new Array(full.players).fill(0),
+    noStarter: new Array(full.players).fill(false),
     burned: [],
     peg: emptyPeg(full.players),
     countIndex: 0,
@@ -194,6 +221,8 @@ function clone(state: GameState): GameState {
     crib: [...state.crib],
     deck: [...state.deck],
     burned: [...state.burned],
+    extraKeep: [...state.extraKeep],
+    noStarter: [...state.noStarter],
     peg: { ...state.peg, played: [...state.peg.played], go: [...state.peg.go] },
     scores: [...state.scores],
     backPegs: [...state.backPegs],
@@ -220,11 +249,38 @@ export function legalPlays(state: GameState, player: number): Card[] {
   return state.hands[player].filter((c) => canPlay(state.peg.count, c));
 }
 
+/** How many cards the player keeps for the count. */
+export function keepSize(state: GameState, player: number): number {
+  return HAND_SIZE + state.extraKeep[player];
+}
+
+/** How many cards the player still has to throw to the crib. */
+export function discardNeed(state: GameState, player: number): number {
+  return Math.max(0, state.hands[player].length - keepSize(state, player));
+}
+
+/** Who the crib is counted for. */
+export function cribOwnerOf(state: GameState): number {
+  return state.cribOwner ?? state.dealer;
+}
+
+/** Who cuts the starter: the player to the dealer's left. */
+export function cutterOf(state: GameState): number {
+  return (state.dealer + 1) % state.config.players;
+}
+
+/** The starters a hand, or the crib, counts with. */
+export function startersFor(state: GameState, player: number, isCrib = false): Card[] {
+  if (!isCrib && state.noStarter[player]) return [];
+  const first = (isCrib && state.cribStarter) || state.starter;
+  return [first, state.extraStarter].filter((c): c is Card => c !== null);
+}
+
 /** Players who must make a decision before the game can move on. */
 export function pendingPlayers(state: GameState): number[] {
   if (state.phase === 'discard') {
     return state.hands
-      .map((hand, player) => (hand.length > HAND_SIZE ? player : -1))
+      .map((_hand, player) => (discardNeed(state, player) > 0 ? player : -1))
       .filter((p) => p >= 0);
   }
   if (state.phase === 'pegging' && !state.peg.awaitingReset) return [state.peg.turn];
@@ -287,24 +343,42 @@ function pegPoints(
 
 // ---------------------------------------------------------------- steps
 
-function cutForDeal(s: GameState, events: GameEvent[]): void {
+function cutForDeal(s: GameState, events: GameEvent[], picks?: number[]): void {
   if (s.phase !== 'cutForDeal') fail('not cutting for deal');
   const n = s.config.players;
+  if (picks) {
+    const ok = picks.length === n && new Set(picks).size === n
+      && picks.every((i) => Number.isInteger(i) && i >= 0 && i < 52);
+    if (!ok) fail('each player cuts one card of their own');
+  }
   // Low card deals. Cut again while the lowest rank is tied.
   for (;;) {
     let deck: Card[];
     [deck, s.rng] = shuffle(fullDeck(), s.rng);
-    const cuts = deck.slice(0, n);
+    const cuts = picks ? picks.map((i) => deck[i]) : deck.slice(0, n);
     const low = Math.min(...cuts.map((c) => c.rank));
     const lowSeats = cuts.map((c, i) => (c.rank === low ? i : -1)).filter((i) => i >= 0);
+    s.cutCards = cuts;
     if (lowSeats.length === 1) {
-      s.cutCards = cuts;
       s.dealer = lowSeats[0];
       break;
+    }
+    if (picks) {
+      // The players chose these cards, so they choose again.
+      events.push({ type: 'cutTie', cuts });
+      return;
     }
   }
   s.phase = 'deal';
   events.push({ type: 'cutForDeal', cuts: s.cutCards!, dealer: s.dealer });
+}
+
+/**
+ * The pack as it lies for the cut for deal: the order the next cutForDeal
+ * action will pick from. Face down to the players; here so a UI can lay it out.
+ */
+export function cutForDealPack(state: GameState): Card[] {
+  return shuffle(fullDeck(), state.rng)[0];
 }
 
 function deal(s: GameState, events: GameEvent[]): void {
@@ -319,6 +393,10 @@ function deal(s: GameState, events: GameEvent[]): void {
   s.crib = [];
   s.starter = null;
   s.cribStarter = null;
+  s.extraStarter = null;
+  s.cribOwner = null;
+  s.extraKeep = new Array(n).fill(0);
+  s.noStarter = new Array(n).fill(false);
   s.burned = [];
   s.peg = emptyPeg(n);
   s.countIndex = 0;
@@ -337,22 +415,37 @@ function discard(s: GameState, events: GameEvent[], player: number, ids: string[
   if (s.phase !== 'discard') fail('not time to discard');
   const hand = s.hands[player];
   if (!hand) fail(`no player ${player}`);
-  if (hand.length <= HAND_SIZE) fail(`player ${player} has already discarded`);
-  const need = discardCount(s.config);
-  if (ids.length !== need || new Set(ids).size !== need) fail(`discard exactly ${need} cards`);
+  const need = discardNeed(s, player);
+  if (need === 0) fail(`player ${player} has already discarded`);
+  if (ids.length !== need || new Set(ids).size !== need) fail(`discard exactly ${need} card${need === 1 ? '' : 's'}`);
   const thrown = ids.map((id) => hand.find((c) => c.id === id) ?? fail(`${id} is not in hand`));
-  s.hands[player] = hand.filter((c) => !ids.includes(c.id));
+  finishDiscard(s, events, player, thrown);
+}
+
+function finishDiscard(s: GameState, events: GameEvent[], player: number, thrown: Card[]): void {
+  s.hands[player] = s.hands[player].filter((c) => !thrown.includes(c));
   s.kept[player] = [...s.hands[player]];
   s.thrown[player] = thrown;
   s.crib.push(...thrown);
   events.push({ type: 'discarded', player, cards: thrown });
-  if (s.hands.every((h) => h.length === HAND_SIZE)) s.phase = 'cut';
+  // A player who kept an extra card leaves the crib short: it is made up from the pack.
+  const short = s.extraKeep[player];
+  if (short > 0) {
+    for (let i = 0; i < short; i++) s.crib.push(s.deck.shift()!);
+    events.push({ type: 'cribTopUp', count: short });
+  }
+  if (s.hands.every((_h, p) => discardNeed(s, p) === 0)) s.phase = 'cut';
 }
 
-function cut(s: GameState, events: GameEvent[], hooks?: Hooks): void {
+function cut(s: GameState, events: GameEvent[], hooks?: Hooks, at?: number): void {
   if (s.phase !== 'cut') fail('not time to cut');
   let index: number;
-  [index, s.rng] = nextInt(s.rng, s.deck.length);
+  if (at === undefined) {
+    [index, s.rng] = nextInt(s.rng, s.deck.length);
+  } else {
+    if (!Number.isInteger(at) || at < 0 || at >= s.deck.length) fail('cut somewhere in the pack');
+    index = at;
+  }
   const starter = s.deck[index];
   s.deck.splice(index, 1);
   s.starter = starter;
@@ -381,12 +474,16 @@ function play(s: GameState, events: GameEvent[], player: number, id: string, hoo
   events.push({ type: 'played', player, card, count: peg.count });
 
   const n = s.config.players;
+  // An augment may have given this player the next turn as well.
+  const again = peg.again === player;
+  if (again) peg.again = -1;
   let ended = peg.count === 31;
+  if (ended && again && s.hands[player].length > 0) peg.lead = player;
   if (!ended) {
     // Find the next player who can play, going round the table and ending
     // with the player who just played. Anyone skipped has said go.
-    let next = -1;
-    for (let i = 1; i <= n; i++) {
+    let next = again && s.hands[player].some((c) => canPlay(peg.count, c)) ? player : -1;
+    for (let i = 1; i <= n && next < 0; i++) {
       const seat = (player + i) % n;
       if (s.hands[seat].some((c) => canPlay(peg.count, c))) {
         next = seat;
@@ -433,6 +530,12 @@ function nextSequence(s: GameState): void {
     return;
   }
   peg.seq += 1;
+  const lead = peg.lead;
+  peg.lead = -1;
+  if (lead >= 0 && s.hands[lead].length > 0) {
+    peg.turn = lead;
+    return;
+  }
   for (let i = 1; i <= n; i++) {
     const seat = (peg.lastPlayer + i) % n;
     if (s.hands[seat].length > 0) {
@@ -446,16 +549,16 @@ function count(s: GameState, events: GameEvent[], hooks?: Hooks): void {
   if (s.phase !== 'count') fail('not counting');
   const n = s.config.players;
   const isCrib = s.countIndex >= n;
-  const player = isCrib ? s.dealer : seatsFromDealer(s)[s.countIndex];
+  const player = isCrib ? cribOwnerOf(s) : seatsFromDealer(s)[s.countIndex];
   const cards = isCrib ? s.crib : s.kept[player];
-  const starter = (isCrib && s.cribStarter) || s.starter!;
+  const starters = startersFor(s, player, isCrib);
   const source: ScoreSource = isCrib ? 'crib' : 'hand';
-  const natural = scoreHand(cards, starter, isCrib);
+  const natural = scoreCards(cards, starters, isCrib);
   const items = hooks?.modifyScore
-    ? hooks.modifyScore(s, { player, source, items: natural.items })
+    ? hooks.modifyScore(s, { player, source, items: natural.items, cards, starters })
     : natural.items;
   events.push({
-    type: 'counted', what: source as 'hand' | 'crib', player, cards, starter,
+    type: 'counted', what: source as 'hand' | 'crib', player, cards, starters,
     breakdown: { items, total: totalOf(items) }, natural: natural.total,
   });
   s.countIndex += 1;
@@ -479,10 +582,10 @@ export function applyAction(state: GameState, action: Action, hooks?: Hooks): St
   const s = clone(state);
   const events: GameEvent[] = [];
   switch (action.type) {
-    case 'cutForDeal': cutForDeal(s, events); break;
+    case 'cutForDeal': cutForDeal(s, events, action.picks); break;
     case 'deal': deal(s, events); break;
     case 'discard': discard(s, events, action.player, action.cards); break;
-    case 'cut': cut(s, events, hooks); break;
+    case 'cut': cut(s, events, hooks, action.index); break;
     case 'play': play(s, events, action.player, action.card, hooks); break;
     case 'nextSequence': nextSequence(s); break;
     case 'count': count(s, events, hooks); break;
@@ -514,9 +617,74 @@ export function redrawStarter(state: GameState, cribOnly: boolean, hooks?: Hooks
     events.push({ type: 'starter', card, redraw: true, replaced: s.starter! });
     s.burned.push(s.starter!);
     s.starter = card;
-    if (card.rank === 11) {
-      award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [card], label: 'His heels' }], 'heels', hooks);
-    }
+    heelsFor(s, events, card, hooks);
   }
   return { state: s, events };
+}
+
+// ---------------------------------------------------------------- for augments
+// Like redrawStarter, nothing below is called by the engine itself.
+
+function heelsFor(s: GameState, events: GameEvent[], card: Card, hooks?: Hooks): void {
+  if (card.rank !== 11) return;
+  award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [card], label: 'His heels' }], 'heels', hooks);
+}
+
+/** Cuts a second starter that every hand and the crib count with. A jack earns the dealer his heels. */
+export function drawExtraStarter(state: GameState, hooks?: Hooks): StepResult {
+  if (!state.starter) fail('there is no starter yet');
+  if (state.extraStarter) fail('there is already a second starter');
+  const s = clone(state);
+  const events: GameEvent[] = [];
+  let index: number;
+  [index, s.rng] = nextInt(s.rng, s.deck.length);
+  const card = s.deck[index];
+  s.deck.splice(index, 1);
+  s.extraStarter = card;
+  events.push({ type: 'starter', card, extra: true });
+  heelsFor(s, events, card, hooks);
+  return { state: s, events };
+}
+
+/** The crib will be counted for this player. */
+export function takeCrib(state: GameState, player: number): StepResult {
+  const s = clone(state);
+  s.cribOwner = player;
+  return { state: s, events: [{ type: 'cribOwner', player }] };
+}
+
+/**
+ * The player keeps `extra` more cards than usual and throws that many fewer;
+ * the crib is made up from the pack. With `noStarter` their hand counts
+ * without the starter. Only before they have discarded.
+ */
+export function keepExtraCards(state: GameState, player: number, extra: number, noStarter: boolean): StepResult {
+  if (state.phase !== 'discard' || discardNeed(state, player) === 0) fail('too late to keep more cards');
+  const s = clone(state);
+  const events: GameEvent[] = [];
+  s.extraKeep[player] += Math.min(extra, discardNeed(state, player));
+  if (noStarter) s.noStarter[player] = true;
+  // With nothing left to throw, the discard is done.
+  if (discardNeed(s, player) === 0) finishDiscard(s, events, player, []);
+  return { state: s, events };
+}
+
+/** Moves one card from a player's hand to another's, for the play and for the count. */
+export function moveCard(state: GameState, from: number, to: number, id: string): StepResult {
+  const card = state.hands[from]?.find((c) => c.id === id) ?? fail(`${id} is not in player ${from}'s hand`);
+  if (!state.hands[to] || from === to) fail('no such player to give to');
+  const s = clone(state);
+  s.hands[from] = s.hands[from].filter((c) => c.id !== id);
+  s.kept[from] = s.kept[from].filter((c) => c.id !== id);
+  s.hands[to].push(card);
+  s.kept[to].push(card);
+  return { state: s, events: [{ type: 'cardMoved', from, to, card }] };
+}
+
+/** After their next card, the player plays again at once if they have a card that fits. */
+export function grantPlayAgain(state: GameState, player: number): StepResult {
+  if (state.phase !== 'pegging') fail('not pegging');
+  const s = clone(state);
+  s.peg.again = player;
+  return { state: s, events: [{ type: 'playAgain', player }] };
 }

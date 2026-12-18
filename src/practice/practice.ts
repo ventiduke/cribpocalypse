@@ -17,7 +17,7 @@ export const POSSIBLE_SCORES: readonly number[] = Array.from({ length: 30 }, (_,
 
 function ranked(hand: Card[], ownCrib: boolean): DiscardOption[] {
   const view = { config: DEFAULT_CONFIG, player: 0, dealer: ownCrib ? 0 : 1, hand } as PlayerView;
-  return rankDiscards(view);
+  return rankDiscards(view, 2, false);
 }
 
 // ---------------------------------------------------------------- speed count
@@ -88,12 +88,19 @@ export function gradeDiscard(puzzle: DiscardPuzzle, thrown: readonly string[]): 
 }
 
 /**
- * Points for one throw: 100 for the best, less 30 for each point given up,
- * and up to 20 more for speed, scaled by how good the throw was.
+ * Points for one throw, in two parts: up to 100 for the throw itself (less 30
+ * for each point given up), and up to 50 more for deciding quickly, scaled by
+ * how good the throw was so that a fast bad throw earns little.
  */
-export function discardPoints(loss: number, ms: number): number {
+export function discardScore(loss: number, ms: number): { throwPoints: number; speedPoints: number; total: number } {
   const accuracy = Math.max(0, 100 - 30 * loss);
-  return Math.round(accuracy + (accuracy / 100) * speedBonus(ms, DISCARD_BONUS));
+  const throwPoints = Math.round(accuracy);
+  const speedPoints = Math.round((accuracy / 100) * speedBonus(ms, DISCARD_BONUS));
+  return { throwPoints, speedPoints, total: throwPoints + speedPoints };
+}
+
+export function discardPoints(loss: number, ms: number): number {
+  return discardScore(loss, ms).total;
 }
 
 // ---------------------------------------------------------------- speed
@@ -108,7 +115,7 @@ export interface BonusWindow {
 }
 
 export const COUNT_BONUS: BonusWindow = { max: 50, fullMs: 3000, zeroMs: 20000 };
-export const DISCARD_BONUS: BonusWindow = { max: 20, fullMs: 5000, zeroMs: 30000 };
+export const DISCARD_BONUS: BonusWindow = { max: 50, fullMs: 4000, zeroMs: 20000 };
 
 export function speedBonus(ms: number, w: BonusWindow): number {
   const left = (w.zeroMs - ms) / (w.zeroMs - w.fullMs);

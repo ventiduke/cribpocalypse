@@ -4,8 +4,8 @@ import { RngState, seedRng } from '../../engine/rng';
 import { ScoreItem } from '../../engine/scoring';
 import {
   BonusWindow, COUNT_BONUS, CountPuzzle, DISCARD_BONUS, DRILL_LENGTH, DiscardGrade, DiscardPuzzle, Grade,
-  MAX_COUNT_RUN, MAX_DISCARD_RUN, POSSIBLE_SCORES, countPoints, dealCountPuzzle, dealDiscardPuzzle, discardPoints,
-  gradeDiscard,
+  MAX_COUNT_RUN, MAX_DISCARD_RUN, POSSIBLE_SCORES, countPoints, dealCountPuzzle, dealDiscardPuzzle, discardScore,
+  gradeDiscard, speedBonus,
 } from '../../practice/practice';
 import { setSoundEnabled, sfx } from '../sound';
 import { randomSeed } from '../storage';
@@ -30,6 +30,8 @@ interface Result {
   ms: number;
   /** Discard trainer: points given up against the best throw. */
   loss: number;
+  /** The part of `points` earned for speed. */
+  speed: number;
 }
 
 /** Runs one drill: deals each puzzle, times it and keeps the results. */
@@ -74,10 +76,23 @@ function useDrill<P>(drill: Drill, deal: (rng: RngState) => [P, RngState], sound
   };
 }
 
-function Frame({ drill, index, score, bonus, running, onExit, children }: {
+/** The speed bonus still on offer, counting down while the clock runs. */
+function useLiveBonus(elapsed: () => number, bonus: BonusWindow, running: boolean, index: number): number {
+  const [value, setValue] = useState(bonus.max);
+  useEffect(() => setValue(bonus.max), [index, bonus.max]);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setValue(speedBonus(elapsed(), bonus)), 100);
+    return () => clearInterval(timer);
+  }, [running, index, bonus]);
+  return value;
+}
+
+function Frame({ drill, index, score, bonus, running, elapsed, onExit, children }: {
   drill: Drill; index: number; score: number; bonus: BonusWindow; running: boolean;
-  onExit: () => void; children: ReactNode;
+  elapsed: () => number; onExit: () => void; children: ReactNode;
 }) {
+  const live = useLiveBonus(elapsed, bonus, running, index);
   return (
     <main className={`practice drill-${drill}`}>
       <header className="drill-top">
@@ -85,7 +100,8 @@ function Frame({ drill, index, score, bonus, running, onExit, children }: {
         <div className="title">{DRILL_NAMES[drill]} <span>· hand {index + 1} of {DRILL_LENGTH}</span></div>
         <b className="drill-score" key={score} aria-label={`Score ${score}`}>{score}</b>
       </header>
-      <div className="bonus" aria-hidden="true">
+      <div className={`bonus ${live === 0 ? 'spent' : live < bonus.max * 0.35 ? 'low' : ''} ${running ? '' : 'stopped'}`}
+        role="timer" aria-label={`Speed bonus: ${live} points left`}>
         <span>Speed bonus</span>
         <div className="bonus-track">
           <i key={index} style={{
@@ -94,6 +110,7 @@ function Frame({ drill, index, score, bonus, running, onExit, children }: {
             animationPlayState: running ? 'running' : 'paused',
           }} />
         </div>
+        <b className="bonus-now">+{live}</b>
       </div>
       {children}
     </main>
@@ -107,6 +124,7 @@ function Results({ drill, results, best, max, onAgain, onExit }: {
   const right = results.filter((r) => r.ok).length;
   const seconds = results.reduce((sum, r) => sum + r.ms, 0) / results.length / 1000;
   const loss = results.reduce((sum, r) => sum + r.loss, 0);
+  const speed = results.reduce((sum, r) => sum + r.speed, 0);
   // `best` is the best before this run: the new score is saved by the caller.
   const record = score > best;
   return (
@@ -127,6 +145,7 @@ function Results({ drill, results, best, max, onAgain, onExit }: {
               <tr><th>Points given up</th><td>{loss.toFixed(1)}</td></tr>
             )}
             <tr><th>Average time</th><td>{seconds.toFixed(1)} s</td></tr>
+            <tr><th>Points from speed</th><td>{speed}</td></tr>
           </tbody>
         </table>
         <div className="row">
@@ -204,14 +223,16 @@ export function SpeedCount({ sound, best, onBest, onExit }: DrillProps) {
     if (answer !== null) return;
     const ms = drill.elapsed();
     const ok = n === total;
-    drill.record({ ok, ms, points: countPoints(ok, ms), loss: 0 });
+    const points = countPoints(ok, ms);
+    drill.record({ ok, ms, points, loss: 0, speed: ok ? points - 100 : 0 });
     setAnswer(n);
     (ok ? sfx.right : sfx.wrong)();
   };
   const last = drill.results.at(-1);
 
   return (
-    <Frame drill="count" index={drill.index} score={drill.score} bonus={COUNT_BONUS} running={answer === null} onExit={onExit}>
+    <Frame drill="count" index={drill.index} score={drill.score} bonus={COUNT_BONUS} running={answer === null}
+      elapsed={drill.elapsed} onExit={onExit}>
       <section className="drill-table" aria-label="The hand">
         <div className="drill-cards" key={drill.index}>
           {puzzle.hand.map((card) => <CardView key={card.id} card={card} flip={false} />)}
@@ -298,7 +319,8 @@ export function DiscardTrainer({ sound, best, onBest, onExit }: DrillProps) {
   const submit = () => {
     const ms = drill.elapsed();
     const g = gradeDiscard(puzzle, selected);
-    drill.record({ ok: g.grade === 'best', ms, loss: g.loss, points: discardPoints(g.loss, ms) });
+    const scored = discardScore(g.loss, ms);
+    drill.record({ ok: g.grade === 'best', ms, loss: g.loss, points: scored.total, speed: scored.speedPoints });
     setGrade(g);
     (g.grade === 'best' || g.grade === 'good' ? sfx.right : sfx.wrong)();
   };
@@ -313,7 +335,8 @@ export function DiscardTrainer({ sound, best, onBest, onExit }: DrillProps) {
   );
 
   return (
-    <Frame drill="discard" index={drill.index} score={drill.score} bonus={DISCARD_BONUS} running={!grade} onExit={onExit}>
+    <Frame drill="discard" index={drill.index} score={drill.score} bonus={DISCARD_BONUS} running={!grade}
+      elapsed={drill.elapsed} onExit={onExit}>
       <section className="drill-table" aria-label="The hand">
         <p className={`crib-banner ${puzzle.ownCrib ? 'mine' : 'theirs'}`}>
           <b>{puzzle.ownCrib ? 'Your crib' : "Opponent's crib"}</b>
@@ -335,11 +358,15 @@ export function DiscardTrainer({ sound, best, onBest, onExit }: DrillProps) {
       </section>
       <section className="drill-answer" aria-label="Your throw">
         <div className="drill-feedback" aria-live="polite">
-          {!grade && <p className="muted">Pick the two cards to throw to {whose} crib.</p>}
+          {!grade && <p className="muted">Pick the two cards to throw to {whose} crib. Faster is worth more.</p>}
           {grade && (
             <>
               <p className={`verdict ${grade.grade === 'best' || grade.grade === 'good' ? 'good' : 'bad'}`}>
                 {GRADE_TEXT[grade.grade]} <b>+{last?.points}</b>
+              </p>
+              <p className="split">
+                <span>Throw <b>{(last?.points ?? 0) - (last?.speed ?? 0)}</b></span>
+                <span>Speed <b>+{last?.speed}</b> in {((last?.ms ?? 0) / 1000).toFixed(1)} s</span>
               </p>
               <dl className="throws">
                 <dt>You threw</dt><dd>{line(grade.chosen)}</dd>
