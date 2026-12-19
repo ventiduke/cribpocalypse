@@ -20,6 +20,11 @@ export interface RoomInfo {
   augments: boolean;
   /** When the server stored it, in milliseconds, or 0 if not known yet. */
   createdAt: number;
+  /** The turn timer, in seconds, or 0 for none. */
+  timer: number;
+  /** When each player's phone last said it was at the table, by the server's clock, or 0 if it never has. */
+  hostSeen: number;
+  guestSeen: number;
 }
 
 export interface RoomMove {
@@ -37,7 +42,7 @@ export interface Rooms {
   /** This device's anonymous id. */
   uid: string;
   /** Opens a new table. `taken` if the code is in use. */
-  create(code: string, room: { hostName: string; seed: number; augments: boolean; build: string }): Promise<'ok' | 'taken'>;
+  create(code: string, room: { hostName: string; seed: number; augments: boolean; build: string; timer: number }): Promise<'ok' | 'taken'>;
   find(code: string): Promise<RoomInfo | null>;
   /** Takes the empty seat. `full` if someone else has it. */
   join(code: string, guestName: string): Promise<'ok' | 'full'>;
@@ -47,6 +52,12 @@ export interface Rooms {
   watchMoves(code: string, on: (moves: RoomMove[]) => void, fail: (error: CloudError) => void): () => void;
   /** Adds move `n`. `taken` if the list has moved on, or has not got that far. */
   move(code: string, move: { n: number; seat: number; action: string }): Promise<'ok' | 'taken'>;
+  /**
+   * Says this phone is at the table, as the host (seat 0) or the guest (seat 1).
+   * `refused` if the database would not take it: the table has closed, or its
+   * rules are older than this.
+   */
+  beat(code: string, seat: number): Promise<'ok' | 'refused'>;
   /**
    * Deletes a closed table and its moves. Only its players may, and only once
    * it has run out of time. `gone` if it is deleted or was not there; `kept` if
@@ -66,7 +77,8 @@ function roomInfo(code: string, data: Record<string, unknown>): RoomInfo {
   return {
     code, host: text(data.host), guest: text(data.guest), hostName: text(data.hostName),
     guestName: text(data.guestName), seed: num(data.seed), augments: data.augments === true,
-    createdAt: millis(data.createdAt),
+    createdAt: millis(data.createdAt), timer: num(data.timer),
+    hostSeen: millis(data.hostSeen), guestSeen: millis(data.guestSeen),
   };
 }
 
@@ -91,11 +103,13 @@ async function connect(): Promise<Rooms> {
   const denied = (error: unknown) => classify(error).failure === 'denied';
   return {
     uid,
-    async create(code, { hostName, seed, augments, build }) {
+    async create(code, { hostName, seed, augments, build, timer }) {
       try {
         if ((await store.getDoc(room(code))).exists()) return 'taken';
         await store.setDoc(room(code), {
           v: ROOM_VERSION, host: uid, guest: '', hostName, guestName: '', seed, augments, build,
+          // Only a table that has a timer says so, so a table without one is stored as it always was.
+          ...(timer > 0 ? { timer } : {}),
           createdAt: store.serverTimestamp(),
         });
         return 'ok';
@@ -123,9 +137,23 @@ async function connect(): Promise<Rooms> {
     watchRoom(code, on, fail) {
       return store.onSnapshot(
         room(code),
-        (found) => on(found.exists() ? roomInfo(code, found.data() as Record<string, unknown>) : null),
+        // The server's time for something this device has just written is not known until it is stored.
+        { includeMetadataChanges: true },
+        (found) => {
+          if (found.metadata.hasPendingWrites) return;
+          on(found.exists() ? roomInfo(code, found.data() as Record<string, unknown>) : null);
+        },
         (error) => fail(classify(error)),
       );
+    },
+    async beat(code, seat) {
+      try {
+        await store.updateDoc(room(code), { [seat === 0 ? 'hostSeen' : 'guestSeen']: store.serverTimestamp() });
+        return 'ok';
+      } catch (error) {
+        if (denied(error)) return 'refused';
+        throw classify(error);
+      }
     },
     watchMoves(code, on, fail) {
       const moves = store.query(store.collection(db, 'rooms', code, 'moves'), store.orderBy('n'));

@@ -16,7 +16,37 @@ export type TableAction =
   /** Starts the next game at the same table. Only once a game is over. */
   | { type: 'newGame'; seed: number }
   /** Ends play at this table for both players, whatever the state of the game. Nothing after it counts. */
-  | { type: 'end' };
+  | { type: 'end' }
+  /**
+   * The other player has run out of time: the game plays for them. Written by
+   * the player kept waiting, at a table with a turn timer. It counts only if
+   * the time really has run out, by the server's clock (see `ranOut`).
+   */
+  | { type: 'timeout' };
+
+/** The turn timers a table can have, in seconds. 0 is none. The database rules allow the same. */
+export const TURN_TIMERS = [0, 30, 60, 120] as const;
+
+/** What a stored timer means: one of the lengths above, or none. */
+export const cleanTimer = (seconds: unknown): number =>
+  (TURN_TIMERS as readonly unknown[]).includes(seconds) ? seconds as number : 0;
+
+/** How long past the limit the player kept waiting holds off, so the slow player's own phone moves first. */
+export const TIMEOUT_GRACE_MS = 4000;
+
+/**
+ * True if a player who has owed a decision since `since` had run out of time
+ * at `at`. Both are the server's times for stored moves, so both phones agree.
+ */
+export const ranOut = (since: number, at: number, timerSeconds: number) =>
+  timerSeconds > 0 && since > 0 && at - since >= timerSeconds * 1000;
+
+/** How often a phone at a table says it is still there, and how long without word before it counts as away. */
+export const PRESENCE_BEAT_MS = 20_000;
+export const PRESENCE_LIMIT_MS = 50_000;
+
+/** True if a player last heard from at `seen` is still at the table at `now`, both by the server's clock. */
+export const stillThere = (seen: number, now: number) => seen > 0 && now - seen < PRESENCE_LIMIT_MS;
 
 /** How long a table stays open after it is opened. The database rules use the same figure. */
 export const TABLE_LIFE_MS = 24 * 60 * 60 * 1000;
@@ -69,7 +99,7 @@ export function decodeAction(text: string): TableAction | null {
     return null;
   }
   switch (raw.type) {
-    case 'deal': case 'nextSequence': case 'count': case 'nextRound': case 'end':
+    case 'deal': case 'nextSequence': case 'count': case 'nextRound': case 'end': case 'timeout':
       return { type: raw.type };
     case 'cutForDeal': {
       const picks = raw.picks;
@@ -103,6 +133,8 @@ export function decodeAction(text: string): TableAction | null {
  */
 export function allowedFrom(match: Match, from: number, action: TableAction): boolean {
   if (action.type === 'end') return true;
+  // Whether time has run out is for the table to judge: it knows when each move was stored.
+  if (action.type === 'timeout') return false;
   if (action.type === 'newGame') return match.game.phase === 'gameOver';
   if ('player' in action && action.player !== from) return false;
   // The starter is cut by the non-dealer, at the card they picked.

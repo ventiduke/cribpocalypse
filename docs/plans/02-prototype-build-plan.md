@@ -490,9 +490,24 @@ and talks to one Firebase project from the browser, on the free plan, so there i
         deletes it and its moves the next time that phone opens the lobby. The phone keeps
         a short list of the tables it has sat at for this. An ended game is not reported
         to telemetry.
-      - Not built: seeing that the other player has stepped away, a time limit on a turn, more than
-        two players, and any protection against a player reading the cards (both phones hold
-        the whole deal, so this is for friends).
+      - Who is here. While the game is on screen, each phone marks the table every 20 seconds
+        with the server's time. The other player's badge reads "here" while their mark, or
+        their last move, is under 50 seconds old, and "away" after that; the prompt says who
+        is being waited for by name. A phone whose table service refuses the mark (older
+        rules) shows nothing about it.
+      - Turn timer. The player who opens a table can give it one: 30 seconds, 1 minute or
+        2 minutes for each decision (a throw, a card, a cut, an augment or a card to give
+        back). The time runs from the move that left the decision waiting, on the server's
+        clock, and shows as a countdown on the badge of whoever is deciding. When it runs
+        out, that player's own phone plays for them; if it does not (the phone is away), the
+        player kept waiting writes a `timeout` move four seconds later and the table plays
+        for them instead. Both phones work the move out from the state of the game, so they
+        agree: a pass on any augment, otherwise what the medium AI would throw or play. A
+        `timeout` written too early, by the server's times, is skipped by both. A table
+        without a timer is stored as before; one with a timer needs the current rules.
+        A player still reading a round summary can be timed out on the next deal.
+      - Not built: more than two players, and any protection against a player reading the
+        cards (both phones hold the whole deal, so this is for friends).
 - [x] **Leaderboards and stats.** "Stats and boards" on the title screen opens on the boards,
       with the player's own numbers under "You". How it works:
       - Nothing new is kept for a board: each one is worked out on the phone from the same

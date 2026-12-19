@@ -110,8 +110,9 @@ service cloud.firestore {
 
     // Tables for two phones. A table is named by its four-letter code. The
     // device that opens it is the host; one other device may take the empty
-    // seat, and after that the table never changes. Anyone signed in may look
-    // a table up by its code, which is how a friend finds it.
+    // seat. After that the only thing that changes is each player's "I am
+    // here" time. Anyone signed in may look a table up by its code, which is
+    // how a friend finds it.
     // A table lasts a day from when it is opened (TABLE_LIFE_MS in
     // src/online/protocol.ts). After that nobody can sit down or move, and
     // either of its players may delete it, moves first.
@@ -127,9 +128,11 @@ service cloud.firestore {
       allow create: if request.auth != null
         && room.matches('^[BCDFGHJKLMNPQRSTVWXZ]{4}$')
         && request.resource.data.keys().hasOnly([
-          'v', 'host', 'guest', 'hostName', 'guestName', 'seed', 'augments', 'build', 'createdAt'])
+          'v', 'host', 'guest', 'hostName', 'guestName', 'seed', 'augments', 'build', 'timer', 'createdAt'])
         && request.resource.data.keys().hasAll([
           'v', 'host', 'guest', 'hostName', 'guestName', 'seed', 'augments', 'build', 'createdAt'])
+        // A turn timer, in seconds, if the table has one (TURN_TIMERS in src/online/protocol.ts).
+        && (!('timer' in request.resource.data) || request.resource.data.timer in [30, 60, 120])
         && request.resource.data.v == 1
         && request.resource.data.host == request.auth.uid
         && request.resource.data.guest == ''
@@ -140,14 +143,22 @@ service cloud.firestore {
         && request.resource.data.seed >= 0 && request.resource.data.seed <= 2147483646
         && request.resource.data.augments is bool
         && request.resource.data.createdAt == request.time;
-      // Sitting down: only into an empty seat, only as yourself, changing nothing else.
+      // Two changes are allowed, and nothing else.
+      // Sitting down: only into an empty seat, only as yourself.
+      // Saying "I am here": each player may set their own time, and only to now.
       allow update: if request.auth != null
-        && resource.data.guest == ''
         && !closed(resource.data)
-        && resource.data.host != request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName'])
-        && request.resource.data.guest == request.auth.uid
-        && text(request.resource.data.guestName, 0, 20);
+        && ((resource.data.guest == ''
+            && resource.data.host != request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName'])
+            && request.resource.data.guest == request.auth.uid
+            && text(request.resource.data.guestName, 0, 20))
+          || (resource.data.host == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostSeen'])
+            && request.resource.data.hostSeen == request.time)
+          || (resource.data.guest == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestSeen'])
+            && request.resource.data.guestSeen == request.time));
       allow delete: if request.auth != null && player(resource.data) && closed(resource.data);
 
       // The moves of the games played at a table, numbered from 0. Only the

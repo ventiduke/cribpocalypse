@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CloudError, RoomInfo, Rooms, rooms } from '../../cloud';
+import { CloudError, RoomInfo, Rooms, classify, rooms } from '../../cloud';
 import {
-  CODE_LENGTH, NAME_LIMIT, TABLE_LIFE_MS, cleanCode, cleanName, isCode, tableClosed, tableCode,
+  CODE_LENGTH, NAME_LIMIT, TABLE_LIFE_MS, TURN_TIMERS, cleanCode, cleanName, cleanTimer, isCode, tableClosed, tableCode,
 } from '../../online';
 import { BUILD } from '../build';
 import {
@@ -15,7 +15,19 @@ export function tableLink(code: string): string {
   return `${location.origin}${location.pathname}?join=${code}`;
 }
 
+/** A turn timer in words: "30 seconds", "2 minutes". */
+export function timerText(seconds: number): string {
+  return seconds < 60 ? `${seconds} seconds` : seconds === 60 ? '1 minute' : `${seconds / 60} minutes`;
+}
+const TIMER_LABEL = (seconds: number) => (seconds === 0 ? 'Off' : seconds < 60 ? `${seconds} s` : `${seconds / 60} min`);
+
+/** The database turned a table down because of its timer: its rules are older than the game. */
+class TimerRefused extends Error {}
+
 function explain(error: unknown): string {
+  if (error instanceof TimerRefused) {
+    return 'The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.';
+  }
   return error instanceof CloudError && error.failure === 'offline'
     ? 'Could not reach the table service. Check your connection and try again.'
     : 'The table service said no. Try again in a moment.';
@@ -38,6 +50,8 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
   /** The table this device opened and is waiting at. */
   const [hosting, setHosting] = useState<RoomInfo | null>(null);
   const [copied, setCopied] = useState(false);
+  /** The turn timer for a table this device opens, in seconds. */
+  const [timer, setTimer] = useState(0);
   const last = openTableOf(loadTables(), Date.now());
   const alive = useRef(true);
   useEffect(() => () => {
@@ -79,12 +93,19 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
     saveName(name);
     for (let attempt = 0; attempt < 6; attempt++) {
       const fresh = tableCode();
-      const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: BUILD };
-      if (await service.create(fresh, room) === 'ok') {
+      const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: BUILD, timer };
+      let result: 'ok' | 'taken';
+      try {
+        result = await service.create(fresh, room);
+      } catch (e) {
+        if (timer > 0 && classify(e).failure === 'denied') throw new TimerRefused();
+        throw e;
+      }
+      if (result === 'ok') {
         if (alive.current) {
           setHosting({
             code: fresh, host: service.uid, guest: '', hostName: room.hostName, guestName: '', seed: room.seed,
-            augments: room.augments, createdAt: Date.now(),
+            augments: room.augments, createdAt: Date.now(), timer, hostSeen: 0, guestSeen: 0,
           });
         }
         return;
@@ -108,6 +129,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
     }
     const seat = (me: number, opponent: string, opponentId = me === 0 ? room.guest : room.host) => onSeated({
       code: wanted, me, seed: room.seed, augments: room.augments, opponent, opponentId, openedAt: room.createdAt,
+      timer: cleanTimer(room.timer),
     });
     if (room.host === service.uid) {
       // This device opened it: back to the same seat.
@@ -138,7 +160,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
           if (room?.guest) {
             onSeated({
               code: waitingAt, me: 0, seed: room.seed, augments: room.augments, opponent: room.guestName,
-              opponentId: room.guest, openedAt: room.createdAt,
+              opponentId: room.guest, openedAt: room.createdAt, timer: cleanTimer(room.timer),
             });
           }
         },
@@ -175,7 +197,10 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
               <button type="button" className="btn primary" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button>
               <button type="button" className="btn" onClick={() => setHosting(null)}>Back</button>
             </div>
-            <p className="muted small">Augments are {hosting.augments ? 'on' : 'off'} at this table. It stays open for a day.</p>
+            <p className="muted small">
+              Augments are {hosting.augments ? 'on' : 'off'} at this table
+              {hosting.timer > 0 ? `, and each decision has ${timerText(hosting.timer)}` : ''}. It stays open for a day.
+            </p>
           </>
         ) : (
           <>
@@ -184,6 +209,19 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
               <label className="field-label" htmlFor="lobby-name">Your name (optional)</label>
               <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
                 autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="home-fields">
+              <span className="field-label" id="lobby-timer">Turn timer for a table you open</span>
+              <div className="segmented" role="radiogroup" aria-labelledby="lobby-timer">
+                {TURN_TIMERS.map((seconds) => (
+                  <button key={seconds} type="button" role="radio" aria-checked={seconds === timer}
+                    className={seconds === timer ? 'on' : ''} onClick={() => setTimer(seconds)}>{TIMER_LABEL(seconds)}</button>
+                ))}
+              </div>
+              <span className="muted small">
+                {timer === 0 ? 'Take as long as you like over each decision.'
+                  : `Each decision has ${timerText(timer)}. When time runs out, the game plays a sensible card for that player.`}
+              </span>
             </div>
             <div className="home-actions">
               <button type="button" className="btn primary" disabled={busy !== ''} onClick={open}>Open a table</button>

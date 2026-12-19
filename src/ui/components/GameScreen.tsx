@@ -54,6 +54,32 @@ export interface TableLink {
   ended: number | null;
   /** True when the table has run out of time. */
   closed: boolean;
+  /** Whether the other player's phone is at the table now. Null when that is not known. */
+  present: boolean | null;
+  /** The turn timer, in seconds, or 0 for none. */
+  timer: number;
+  /** The decision being timed: whose it is, and when their time is up by this device's clock. */
+  clock: { seat: number; endsAt: number } | null;
+  /** A line about something the table did, such as playing for a player who ran out of time. Empty when there is none. */
+  note: string;
+}
+
+/** The time a player has left for their decision, counting down. */
+function TurnClock({ endsAt, mine }: { endsAt: number; mine: boolean }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+  const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  return (
+    <span className={`turn-clock ${left <= 10 ? 'low' : ''}`} role="timer"
+      aria-label={`${mine ? 'You have' : 'They have'} ${left} seconds`}>
+      {text}
+    </span>
+  );
 }
 
 /** How long a move from the other phone waits after the last change on screen, so nothing flashes past. */
@@ -321,6 +347,15 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
     prompt = 'Counting the hands…';
   }
 
+  // At a shared table, say who is being waited for, and whether they are there.
+  if (net && !stopped && prompt.startsWith('Your opponent is')) {
+    prompt = `${otherName} is${prompt.slice('Your opponent is'.length)}`;
+    if (net.present === false) {
+      prompt = net.timer > 0 ? `${otherName} is away. The game plays for them when their time is up.`
+        : `${otherName} is away. Waiting for them to come back…`;
+    }
+  }
+  if (net?.note) prompt = net.note;
   if (net?.slow) prompt = 'Trouble reaching the table. Still trying…';
   if (net?.ending && !stopped) prompt = 'Ending the game…';
 
@@ -349,6 +384,10 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
       <div className={`badge p${player}`}>
         <span className="dot" style={{ background: PEG_COLORS[player] }} />
         <span className="who">{player !== me && net?.opponent ? net.opponent : nameOf(player, me)}</span>
+        {player !== me && net && net.present !== null && (
+          <span className={`presence ${net.present ? 'here' : 'away'}`}>{net.present ? 'here' : 'away'}</span>
+        )}
+        {net?.clock?.seat === player && !counting && <TurnClock endsAt={net.clock.endsAt} mine={player === me} />}
         <b className="score" key={session.pegs.front[player]}>{session.pegs.front[player]}</b>
         {game.dealer === player && game.round > 0 && <span className="chip">Dealer</span>}
         {player !== me && effects(player)}

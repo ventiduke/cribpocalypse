@@ -193,6 +193,13 @@ button.card:disabled { opacity: 1; }
 }
 .badge .dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(var(--light-rgb) / 0.5); }
 .badge .who { font-size: 0.85rem; color: var(--muted); }
+/* Two phones: whether the other player is at the table, and the time left for a decision. */
+.presence { display: inline-flex; align-items: center; gap: 4px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.presence::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.presence.away { color: var(--warn); }
+.presence.away::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--warn); }
+.turn-clock { padding: 0 7px; border-radius: 999px; background: rgb(var(--shade-rgb) / 0.4); border: 1px solid rgb(var(--light-rgb) / 0.14); font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+.turn-clock.low { color: var(--warn-strong); border-color: var(--warn-strong); }
 .badge .score { font-family: var(--font-display); font-size: 1.55rem; line-height: 1.15; color: var(--bright); min-width: 1.3em; text-align: right; animation: var(--fx-bump) 0.5s ease; }
 .chip {
   padding: 1px 8px; border-radius: 999px;

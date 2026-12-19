@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Rooms, reportGame, rooms } from '../../cloud';
-import { TableAction, allowedFrom, encodeAction, tableClosed } from '../../online';
+import {
+  PRESENCE_BEAT_MS, TIMEOUT_GRACE_MS, TableAction, allowedFrom, encodeAction, stillThere, tableClosed,
+} from '../../online';
 import { gameReport } from '../report';
 import { SessionAction, matchOf } from '../session';
 import { Settings, loadTables, markReported, randomSeed, saveTables, wasReported, withEnded } from '../storage';
-import { Table, nextMove, openTable, reduceTable } from '../table';
+import { Table, defaultMove, nextMove, openTable, owing, reduceTable } from '../table';
 import { GameScreen, TableLink } from './GameScreen';
 
 interface Props {
@@ -31,6 +33,20 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   const [ending, setEnding] = useState(false);
   /** A table runs out of time a day after it is opened. */
   const [closed, setClosed] = useState(() => tableClosed(table.openedAt, Date.now()));
+  /**
+   * How far this device's clock is ahead of the server's, as near as it can
+   * tell: learnt each time something it wrote comes back with the server's time.
+   */
+  const ahead = useRef(0);
+  /** The latest thing this device wrote whose server time it is waiting to learn. */
+  const sent = useRef<{ n: number; at: number } | null>(null);
+  /** When each player's phone last said it was here, by the server's clock. Null until the table has been read. */
+  const [seen, setSeen] = useState<{ mine: number; theirs: number } | null>(null);
+  /** Ticks, so that "still here" and the clocks are worked out afresh. */
+  const [tick, setTick] = useState(0);
+  /** A line about a move the game made for someone who ran out of time. */
+  const [note, setNote] = useState('');
+  const them = 1 - table.me;
 
   useEffect(() => {
     let stop = () => {};
@@ -81,15 +97,111 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
     if (slow && tableClosed(table.openedAt, Date.now())) setClosed(true);
   }, [slow, table.openedAt]);
 
+  // Saying "I am here": this phone marks the table every so often while it is on
+  // screen, and watches for the other phone's mark.
+  useEffect(() => {
+    if (!service || finished) return;
+    let beatAt = 0;
+    let lastMine = 0;
+    const beat = () => {
+      if (document.hidden) return;
+      const at = Date.now();
+      // A table whose rules are older than this refuses: then nothing is shown about who is here.
+      void service.beat(table.code, table.me).then((result) => { if (result === 'ok') beatAt = at; }, () => undefined);
+    };
+    const stop = service.watchRoom(table.code, (room) => {
+      if (!room) return;
+      const mine = table.me === 0 ? room.hostSeen : room.guestSeen;
+      if (mine > 0 && mine !== lastMine && beatAt > 0) ahead.current = beatAt - mine;
+      lastMine = mine;
+      setSeen({ mine, theirs: table.me === 0 ? room.guestSeen : room.hostSeen });
+    }, () => undefined);
+    beat();
+    const timer = setInterval(beat, PRESENCE_BEAT_MS);
+    const ticker = setInterval(() => setTick((t) => t + 1), 5000);
+    document.addEventListener('visibilitychange', beat);
+    return () => {
+      stop();
+      clearInterval(timer);
+      clearInterval(ticker);
+      document.removeEventListener('visibilitychange', beat);
+    };
+  }, [service, finished, table.code, table.me]);
+
+  // A move of this device's that has come back tells it the server's time.
+  const moves = state.moves;
+  useEffect(() => {
+    const mine = sent.current;
+    if (!mine || mine.n >= moves.length) return;
+    if (moves[mine.n].seat === table.me && moves[mine.n].at > 0) ahead.current = mine.at - moves[mine.n].at;
+    sent.current = null;
+  }, [moves, table.me]);
+
+  // The other player is here if their phone has marked the table lately, or they have just moved.
+  const present = useMemo(() => {
+    if (!seen || (seen.mine === 0 && seen.theirs === 0)) return null;
+    const lastMove = [...moves].reverse().find((move) => move.seat === them)?.at ?? 0;
+    return stillThere(Math.max(seen.theirs, lastMove), Date.now() - ahead.current);
+    // `tick` is here so that this is looked at again as time passes.
+  }, [seen, moves, them, tick]);
+
+  // ---- The turn timer. Each decision has `table.timer` seconds from when it began to wait,
+  // counted on the server's clock so both phones agree.
+  const limit = table.timer * 1000;
+  const timing = limit > 0 && upToDate && !finished && session.game.phase !== 'gameOver';
+  const mineSince = timing ? state.owedSince[table.me] : 0;
+  const theirsSince = timing ? state.owedSince[them] : 0;
+  const busyNow = outgoing !== null || writing || written >= shown;
+
+  // Out of time on this side: the game plays for this player, from their own phone.
+  useEffect(() => {
+    if (!mineSince || busyNow) return;
+    const timer = setTimeout(() => {
+      const move = defaultMove(session, table.me);
+      if (!move) return;
+      setOutgoing((waiting) => waiting ?? move);
+      setNote('You ran out of time, so the game played for you.');
+    }, Math.max(0, mineSince + limit + ahead.current - Date.now()));
+    return () => clearTimeout(timer);
+  }, [mineSince, limit, busyNow, session, table.me]);
+
+  // Out of time on the other side, and their phone has not moved: ask the table to play for them.
+  const lastTimeout = useRef(0);
+  useEffect(() => {
+    if (!theirsSince || busyNow) return;
+    const due = Math.max(theirsSince + limit + TIMEOUT_GRACE_MS + ahead.current, lastTimeout.current + 5000);
+    const timer = setTimeout(() => {
+      lastTimeout.current = Date.now();
+      setOutgoing((waiting) => waiting ?? { type: 'timeout' });
+    }, Math.max(0, due - Date.now()));
+    return () => clearTimeout(timer);
+  }, [theirsSince, limit, busyNow]);
+
+  // Say so when the table has played for the other player.
+  const timedOut = state.timedOut;
+  useEffect(() => {
+    if (timedOut && timedOut.seat === them && timedOut.move === shown - 1) {
+      setNote(`${table.opponent || 'Your opponent'} ran out of time, so the game played for them.`);
+    }
+  }, [timedOut, shown, them, table.opponent]);
+  useEffect(() => {
+    if (!note) return undefined;
+    const timer = setTimeout(() => setNote(''), 6000);
+    return () => clearTimeout(timer);
+  }, [note]);
+
   // Write the waiting move as the next in the table's list. If the table has
   // moved on since the player chose it, check that it still makes sense first.
   useEffect(() => {
     if (!service || !outgoing || writing || finished || !upToDate || written >= shown || refused === shown) return;
-    if (!allowedFrom(matchOf(session), table.me, outgoing)) {
+    const stillGood = outgoing.type === 'timeout'
+      ? owing(session).includes(them) : allowedFrom(matchOf(session), table.me, outgoing);
+    if (!stillGood) {
       setOutgoing(null);
       return;
     }
     const n = shown;
+    sent.current = { n, at: Date.now() };
     setWriting(true);
     const dragging = setTimeout(() => setSlow(true), 4000);
     service.move(table.code, { n, seat: table.me, action: encodeAction(outgoing) }).then((result) => {
@@ -110,7 +222,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
       clearTimeout(dragging);
       setWriting(false);
     });
-  }, [service, outgoing, writing, finished, upToDate, written, refused, shown, session, table]);
+  }, [service, outgoing, writing, finished, upToDate, written, refused, shown, session, table, them]);
 
   const send = useCallback((action: TableAction) => setOutgoing((waiting) => waiting ?? action), []);
   const advance = useCallback(() => dispatch({ type: 'advance', now: Date.now() }), []);
@@ -128,10 +240,15 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
 
   const waiting = nextMove(state);
   const busy = outgoing !== null || writing || written >= shown;
+  // The clock on screen: this player's while they owe a decision, otherwise the other's.
+  const clockSeat = mineSince ? table.me : theirsSince ? them : -1;
+  const clockEnds = clockSeat < 0 ? 0 : (clockSeat === table.me ? mineSince : theirsSince) + limit + ahead.current;
   const net = useMemo((): TableLink => ({
     code: table.code, opponent: table.opponent, next: waiting, advance, send, busy, slow: slow && !finished,
     asked: outgoing?.type ?? null, end, ending, ended, closed,
-  }), [table, waiting, advance, send, busy, slow, finished, outgoing, end, ending, ended, closed]);
+    present: finished ? null : present, timer: table.timer,
+    clock: clockSeat < 0 ? null : { seat: clockSeat, endsAt: clockEnds }, note,
+  }), [table, waiting, advance, send, busy, slow, finished, outgoing, end, ending, ended, closed, present, clockSeat, clockEnds, note]);
 
   // The player who opened the table reports each finished game, once.
   const over = session.game.phase === 'gameOver';

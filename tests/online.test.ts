@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { chooseMatchAction } from '../src/ai';
 import { MatchAction, createMatch, nextMatchAuto, pendingInMatch } from '../src/augments';
@@ -5,12 +7,12 @@ import type { RoomMove } from '../src/cloud';
 import { cutterOf } from '../src/engine/game';
 import { RngState, seedRng } from '../src/engine/rng';
 import {
-  CODE_LENGTH, CODE_LETTERS, TABLE_LIFE_MS, TableAction, allowedFrom, cleanCode, cleanName, decodeAction, encodeAction,
-  isCode, tableClosed, tableCode,
+  CODE_LENGTH, CODE_LETTERS, PRESENCE_LIMIT_MS, TABLE_LIFE_MS, TURN_TIMERS, TableAction, allowedFrom, cleanCode, cleanName,
+  cleanTimer, decodeAction, encodeAction, isCode, ranOut, stillThere, tableClosed, tableCode,
 } from '../src/online';
 import { closedTables, openTableOf, withEnded, withTable } from '../src/ui/storage';
 import { cutForDealAction, matchOf } from '../src/ui/session';
-import { Table, TableState, nextMove, openTable, reduceTable } from '../src/ui/table';
+import { Table, TableState, defaultMove, nextMove, openTable, owing, reduceTable } from '../src/ui/table';
 
 describe('table codes', () => {
   test('a code is four table letters', () => {
@@ -50,6 +52,7 @@ describe('moves as text', () => {
     { type: 'give', player: 1, card: '5C' },
     { type: 'newGame', seed: 12345 },
     { type: 'end' },
+    { type: 'timeout' },
   ];
 
   test.each(actions)('$type survives the trip', (action) => {
@@ -79,14 +82,16 @@ describe('moves as text', () => {
 /** The table's list of moves, as the database keeps it: numbered, append-only. */
 class Log {
   moves: RoomMove[] = [];
+  /** The server's clock. A test that cares about time moves it on. */
+  now = 0;
   write(n: number, seat: number, action: string): 'ok' | 'taken' {
     if (n !== this.moves.length) return 'taken';
-    this.moves.push({ n, seat, action, at: 1000 + n });
+    this.moves.push({ n, seat, action, at: this.now || 1000 + n });
     return 'ok';
   }
 }
 
-const table = (me: number, seed: number, augments = true): Table => ({ code: 'KQRT', me, seed, augments, opponent: '', opponentId: '', openedAt: 0 });
+const table = (me: number, seed: number, augments = true, timer = 0): Table => ({ code: 'KQRT', me, seed, augments, opponent: '', opponentId: '', openedAt: 0, timer });
 
 /** Reads the log and shows everything in it, closing counts as a player would. */
 function catchUp(state: TableState, log: Log): TableState {
@@ -274,6 +279,148 @@ describe('two devices at a table', () => {
     // Either seat may end, at any point.
     expect(allowedFrom(matchOf(a.session), 0, { type: 'end' })).toBe(true);
     expect(allowedFrom(matchOf(a.session), 1, { type: 'end' })).toBe(true);
+  });
+});
+
+describe('a turn timer', () => {
+  const SECOND = 1000;
+  const T0 = 1_700_000_000_000;
+
+  /** A table with a 30 second timer, dealt, with both players owing their throw since T0. */
+  function dealt(seed = 12, timer = 30) {
+    const log = new Log();
+    log.now = T0 - 5 * SECOND;
+    const [cut] = cutForDealAction(openTable(table(0, seed)).session, 4);
+    log.write(0, 0, encodeAction(cut));
+    log.now = T0;
+    log.write(1, 0, encodeAction({ type: 'deal' }));
+    const both = () => [0, 1].map((me) => catchUp(openTable(table(me, seed, true, timer)), log));
+    return { log, both };
+  }
+
+  test('the lengths a table can have', () => {
+    expect([...TURN_TIMERS]).toEqual([0, 30, 60, 120]);
+    expect([30, 60, 120, 0, 45, '60', undefined, -30].map(cleanTimer)).toEqual([30, 60, 120, 0, 0, 0, 0, 0]);
+    expect(ranOut(T0, T0 + 30 * SECOND, 30)).toBe(true);
+    expect(ranOut(T0, T0 + 30 * SECOND - 1, 30)).toBe(false);
+    expect(ranOut(T0, T0 + 3600 * SECOND, 0)).toBe(false);
+    expect(ranOut(0, T0, 30)).toBe(false);
+  });
+
+  test('each decision is timed from the move that left it waiting', () => {
+    const { log, both } = dealt();
+    let [a] = both();
+    expect(owing(a.session)).toEqual([0, 1]);
+    expect(a.owedSince).toEqual([T0, T0]);
+    // One player throwing does not give the other more time.
+    log.now = T0 + 10 * SECOND;
+    log.write(2, 0, encodeAction(defaultMove(a.session, 0)!));
+    [a] = both();
+    expect(owing(a.session)).toEqual([1]);
+    expect(a.owedSince).toEqual([0, T0]);
+    // A new decision starts a new clock.
+    log.now = T0 + 20 * SECOND;
+    log.write(3, 1, encodeAction(defaultMove(a.session, 1)!));
+    [a] = both();
+    const next = owing(a.session);
+    expect(next).toHaveLength(1);
+    expect(a.owedSince[next[0]]).toBe(T0 + 20 * SECOND);
+    expect(a.owedSince[1 - next[0]]).toBe(0);
+  });
+
+  test('a time-out counts only once the time is up, and both phones agree', () => {
+    const { log, both } = dealt();
+    // A second too soon: skipped by both, and the clock does not restart.
+    log.now = T0 + 29 * SECOND;
+    log.write(2, 0, encodeAction({ type: 'timeout' }));
+    let [a, b] = both();
+    expect(a.shown).toBe(3);
+    expect(owing(a.session)).toEqual([0, 1]);
+    expect(a.owedSince).toEqual([T0, T0]);
+    expect(a.timedOut).toBeNull();
+    // On time: the game throws for the other player.
+    log.now = T0 + 30 * SECOND;
+    log.write(3, 0, encodeAction({ type: 'timeout' }));
+    [a, b] = both();
+    expect(owing(a.session)).toEqual([0]);
+    expect(a.session.game.hands[1]).toHaveLength(4);
+    expect(a.timedOut).toEqual({ seat: 1, move: 3 });
+    expect(b.session.game).toEqual(a.session.game);
+    expect(b.timedOut).toEqual(a.timedOut);
+    // It is the other player's move that is made, never the writer's own.
+    log.now = T0 + 90 * SECOND;
+    log.write(4, 1, encodeAction({ type: 'timeout' }));
+    [a, b] = both();
+    expect(owing(a.session)).not.toContain(0);
+    expect(a.timedOut).toEqual({ seat: 0, move: 4 });
+    expect(b.session.game).toEqual(a.session.game);
+  });
+
+  test('a time-out means nothing at a table without a timer, or when nobody is waited for', () => {
+    const { log, both } = dealt(12, 0);
+    log.now = T0 + 3600 * SECOND;
+    log.write(2, 0, encodeAction({ type: 'timeout' }));
+    const [a] = both();
+    expect(owing(a.session)).toEqual([0, 1]);
+    expect(a.timedOut).toBeNull();
+    expect(allowedFrom(matchOf(a.session), 0, { type: 'timeout' })).toBe(false);
+    // Before the deal nobody owes anything.
+    const fresh = openTable(table(0, 12, true, 30));
+    expect(owing(fresh.session)).toEqual([]);
+    expect(defaultMove(fresh.session, 0)).toBeNull();
+  });
+
+  test.each([3, 8])('a player who never moves is played for until the game ends, seed %i', (seed) => {
+    const log = new Log();
+    log.now = T0;
+    let devices = [openTable(table(0, seed, true, 30)), openTable(table(1, seed, true, 30))];
+    let rng = seedRng(seed);
+    let forced = 0;
+    for (let turn = 0; turn < 4000; turn++) {
+      devices = devices.map((d) => catchUp(d, log));
+      const [a] = devices;
+      if (a.session.game.phase === 'gameOver') break;
+      const at = log.moves.length;
+      // Seat 0 plays and takes the steps nobody decides. Seat 1 has put the phone down.
+      let action: TableAction | null;
+      [action, rng] = choose(a, rng);
+      if (action) {
+        log.now += 2 * SECOND;
+      } else {
+        expect(owing(a.session)).toEqual([1]);
+        // The game would never spend an augment for them.
+        expect(['discard', 'play', 'pass', 'give', 'cut']).toContain(defaultMove(a.session, 1)!.type);
+        log.now = a.owedSince[1] + 30 * SECOND;
+        action = { type: 'timeout' };
+        forced++;
+      }
+      log.write(at, 0, encodeAction(action));
+    }
+    devices = devices.map((d) => catchUp(d, log));
+    expect(devices[0].session.game.phase).toBe('gameOver');
+    expect(devices[1].session.game).toEqual(devices[0].session.game);
+    expect(forced).toBeGreaterThan(20);
+    // A phone that comes back later replays to the same place.
+    const back = catchUp(openTable(table(1, seed, true, 30)), log);
+    expect(back.session.game).toEqual(devices[0].session.game);
+  });
+
+  test('the database rules allow the same timers, and each player to say only that they are here', () => {
+    const rules = readFileSync(join(__dirname, '..', 'firestore.rules'), 'utf8');
+    const room = rules.slice(rules.indexOf('match /rooms/{room}'), rules.indexOf('match /moves/{move}'));
+    expect(room).toContain(`request.resource.data.timer in [${TURN_TIMERS.filter((t) => t > 0).join(', ')}]`);
+    expect(room).toContain("affectedKeys().hasOnly(['hostSeen'])");
+    expect(room).toContain('request.resource.data.hostSeen == request.time');
+    expect(room).toContain("affectedKeys().hasOnly(['guestSeen'])");
+    expect(room).toContain('request.resource.data.guestSeen == request.time');
+    // A table with no timer is stored exactly as before, so it opens under older rules too.
+    expect(room).toMatch(/hasAll\(\[\s*'v', 'host', 'guest', 'hostName', 'guestName', 'seed', 'augments', 'build', 'createdAt'\]\)/);
+  });
+
+  test('a phone counts as at the table for a while after it last said so', () => {
+    expect(stillThere(T0, T0 + PRESENCE_LIMIT_MS - 1)).toBe(true);
+    expect(stillThere(T0, T0 + PRESENCE_LIMIT_MS)).toBe(false);
+    expect(stillThere(0, T0)).toBe(false);
   });
 });
 

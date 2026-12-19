@@ -133,7 +133,11 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
   `firestore.rules` make that list append-only and readable only by the table's two players.
   The moves themselves are checked by the game (`src/online/`, `src/ui/table.ts`). A table closes a
   day after it is opened; its players' phones then delete it when they next open the lobby, so
-  abandoned games do not pile up in the database. Automated
-  browser tests stand in for the service by setting `window.__cribRooms`.
+  abandoned games do not pile up in the database. Each phone marks the table every 20 seconds,
+  which is how the other shows "here" or "away". The player who opens a table can set a turn
+  timer; when a player's time runs out the game plays for them, from their own phone or, if it
+  is away, at the other player's asking. Both of these need the current `firestore.rules`
+  published: without them a table still works, with no timer and nothing shown about who is
+  here. Automated browser tests stand in for the service by setting `window.__cribRooms`.
 - **No connection.** Notes and game records are saved on the device and sent the next time the
   game opens online.
