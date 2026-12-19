@@ -6,7 +6,7 @@ import { GameState, skunkLevel } from '../../engine/game';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
-import { LookFields } from './LookFields';
+import { MixFields, ThemeField } from './LookFields';
 
 export function Sheet({ children, className, onClose, label }: {
   children: ReactNode; className?: string; onClose?: () => void; label: string;
@@ -313,9 +313,10 @@ export function SettingsFields({ settings, onChange, newGame, online }: {
       <Segmented label="Augments" value={settings.augments ? 'on' : 'off'} options={ON_OFF}
         onChange={(v) => onChange({ augments: v === 'on' })} />
       {level}
+      <ThemeField look={settings.look} onChange={(look) => onChange({ look })} />
       <details className="more-settings">
         <summary>More settings</summary>
-        <div className="more-fields">{comfort}<LookFields look={settings.look} onChange={(look) => onChange({ look })} /></div>
+        <div className="more-fields">{comfort}<MixFields look={settings.look} onChange={(look) => onChange({ look })} /></div>
       </details>
     </>
   );

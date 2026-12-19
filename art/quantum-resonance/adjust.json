@@ -1,0 +1,6 @@
+{
+  "face-J": { "keep": [0.18, 0.24, 0.76, 0.76], "deepen": 1.7, "saturation": 1.4 },
+  "face-Q": { "keep": [0.16, 0.24, 0.76, 0.76], "deepen": 1.7, "saturation": 1.4 },
+  "face-K": { "keep": [0.24, 0.2, 0.76, 0.76], "deepen": 1.7, "saturation": 1.4 },
+  "face-A": { "keep": [0.04, 0.08, 0.92, 0.92], "deepen": 1.5, "saturation": 1.3 }
+}

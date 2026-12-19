@@ -26,7 +26,7 @@ Update this table whenever a milestone lands.
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 | M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry, two-phone play and leaderboards are in |
-| M11 | Themes: the look and sound as swappable data | The system is in with the current look as its one theme, and takes pictures for cards and board; no second theme yet |
+| M11 | Themes: the look and sound as swappable data | Two themes, chosen on the title screen: Classic felt and Quantum Resonance, the second with pictures for court cards, ace and board |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -68,6 +68,7 @@ docs/plans/              These plans
 public/                  Static files copied into the build
 scripts/publish.mjs      Copies the Vite output to the repo root
 scripts/theme-art.ts     Gets a folder of pictures ready for a theme (M11)
+art/<theme>/             A theme's pictures and file as they were handed over, for theme-art (M11)
 docs/theme-prompt.md     A prompt that asks a model for a theme file and its pictures (M11)
 src/index.html           Vite entry page
 src/engine/              Pure rules engine
@@ -537,13 +538,20 @@ a player can choose, are files to add and not code to change.
       length and loudness, read from the theme. Audio files are not supported yet.
 - [x] **The choice.** A player's look is five theme names, one per slot, saved with the settings.
       A choice that cannot be met (a theme removed, a slot it never filled) falls back to the
-      default for that slot alone. "Theme" and "Mix and match" appear under More settings on
-      the title screen only when there is more than one thing to choose, so today they do not.
+      default for that slot alone. "Theme" is on the title screen and "Mix and match themes" under
+      More settings, each only when there is more than one thing to choose.
 - [x] **Checked before it ships.** Every theme file is checked when the tests run: unknown or
       missing values, a colour that is not a plain hex colour, a fill that is not one CSS value
       or points anywhere but the theme's own files, an effect style that does not exist, a sound
       outside its limits, themes that extend each other in a circle.
-- [ ] **A second theme**, which is the visual direction itself.
+- [x] **A second theme.** Quantum Resonance: a theme file and eight pictures (two backdrops, a
+      card back, the board, jack, queen, king and ace) made with the prompt in
+      `docs/theme-prompt.md`. What was handed over is kept in `art/quantum-resonance/`, with the
+      changes made to it: the court cards and ace are cut closer and their tones deepened
+      (`adjust.json`), because as drawn they were too faint at card size; the main button is
+      one colour family, because dark text could not be read on its purple end; and the peg
+      holes are lighter than the board, because the board is nearly black. Classic is still the
+      default.
 - [x] **Pictures.** The cards and the board can be given image files as well as colours, each
       one optional. A card's picture covers its face (`face-K` for all four kings, `face-KS` for
       one); the rank and suit are still drawn by the game, on a plate in the top left corner, so
@@ -552,7 +560,8 @@ a player can choose, are files to add and not code to change.
       `ART` in `src/theme/slots.ts` lists them.
 - [x] **Getting pictures in.** `npm run theme:art -- <id> <folder>` takes a folder of pictures
       named for what they are, cuts each to the shape it is shown at, shrinks it, writes it to
-      `public/themes/<id>/` and enters it in the theme file. `docs/theme-prompt.md` is a prompt
+      `public/themes/<id>/` and enters it in the theme file. An `adjust.json` beside the pictures
+      can say which part of one to use and deepen its tones. `docs/theme-prompt.md` is a prompt
       that asks an image-and-text model for a theme file and those pictures.
 - [ ] Not built: audio files, web fonts, pictures for the augment cards, a theme travelling with a
       shared table, and anything to do with earning or

@@ -11,6 +11,13 @@
 // url(themes/<theme-id>/table.png) and so on; where it names a picture by the
 // kind of file it was handed in as, that is put right. Nothing in the folder
 // is changed.
+//
+// The folder may also hold adjust.json, to make a picture read better at the
+// size it is shown without drawing it again: by picture name, any of
+//   "keep": [left, top, width, height]   the part to use, as fractions of the picture
+//   "deepen": 1.5                        darkens everything but white (1 leaves it alone)
+//   "saturation": 1.3                    strengthens the colours (1 leaves them alone)
+//   "brightness": 1.2                    lightens the whole picture (1 leaves it alone)
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
@@ -53,6 +60,8 @@ const PICTURES: Record<string, Shape> = {
     name, name.startsWith('suit-') ? { slot: 'cards', stencil: true } : { slot: 'cards', cut: CARD, quality: 84 },
   ])),
 };
+
+interface Adjust { keep?: [number, number, number, number]; deepen?: number; saturation?: number; brightness?: number }
 
 const RASTER = ['.png', '.jpg', '.jpeg', '.webp', '.avif'];
 
@@ -105,6 +114,9 @@ async function main() {
   if (!existsSync(themePath)) { console.error(`there is no data/themes/${id}.json, and no theme.json in ${folder}`); process.exit(1); }
   const theme = JSON.parse(readFileSync(themePath, 'utf8')) as ThemeFile;
 
+  const adjustPath = join(folder, 'adjust.json');
+  const adjust: Record<string, Adjust> = existsSync(adjustPath) ? JSON.parse(readFileSync(adjustPath, 'utf8')) : {};
+
   const out = join(root, 'public/themes', id);
   mkdirSync(out, { recursive: true });
   const notes: string[] = [];
@@ -116,7 +128,7 @@ async function main() {
   for (const file of readdirSync(folder).sort()) {
     const from = join(folder, file);
     const ext = extname(file).toLowerCase();
-    if (file === 'theme.json' || statSync(from).isDirectory()) continue;
+    if (file === 'theme.json' || file === 'adjust.json' || statSync(from).isDirectory()) continue;
     const name = pictureName(file);
     const shape = PICTURES[name];
     if (!shape || !(RASTER.includes(ext) || (ext === '.svg' && shape.stencil))) { unused.push(file); continue; }
@@ -138,8 +150,22 @@ async function main() {
       console.log(`${file} → ${written} (${kb(statSync(join(out, written)).size)})`);
     } else {
       written = `${name}.webp`;
-      const { width = 0, height = 0 } = await sharp(from).metadata();
+      let { width = 0, height = 0 } = await sharp(from).metadata();
       const image = sharp(from).rotate();
+      const tweak = adjust[name] ?? {};
+      if (tweak.keep) {
+        const [x, y, w, h] = tweak.keep;
+        const part = {
+          left: Math.round(x * width), top: Math.round(y * height),
+          width: Math.min(width - Math.round(x * width), Math.round(w * width)),
+          height: Math.min(height - Math.round(y * height), Math.round(h * height)),
+        };
+        image.extract(part);
+        ({ width, height } = part);
+      }
+      if (tweak.saturation || tweak.brightness) image.modulate({ saturation: tweak.saturation ?? 1, brightness: tweak.brightness ?? 1 });
+      // Steeper tones, turned about white: paper stays paper and what is drawn on it gets stronger.
+      if (tweak.deepen) image.linear(tweak.deepen, 255 * (1 - tweak.deepen));
       if (shape.cut) {
         const [w, h] = shape.cut;
         image.resize(w, h, { fit: 'cover', position: 'centre' });
@@ -151,7 +177,7 @@ async function main() {
         image.resize(shape.within[0], shape.within[1], { fit: 'inside', withoutEnlargement: true });
       }
       const info = await image.webp({ quality: shape.quality ?? 80 }).toFile(join(out, written));
-      console.log(`${file} (${width}×${height}) → ${written} (${info.width}×${info.height}, ${kb(info.size)})`);
+      console.log(`${file} (${width}×${height}${Object.keys(tweak).length ? ', adjusted' : ''}) → ${written} (${info.width}×${info.height}, ${kb(info.size)})`);
     }
 
     made.set(name, written);
@@ -191,7 +217,7 @@ async function main() {
   const missing = assetsIn(theme).filter((path) => !existsSync(join(root, 'public', path)));
   if (missing.length) { failed = true; console.error(`\ndata/themes/${id}.json names files that are not there:\n- ${missing.join('\n- ')}`); }
   if (notes.length) console.log(`\nWorth a look:\n- ${notes.join('\n- ')}`);
-  console.log(failed ? '\nNot ready: see above.' : `\nReady. Run "npm run dev" and choose the theme under More settings.`);
+  console.log(failed ? '\nNot ready: see above.' : `\nReady. Run "npm run dev" and choose the theme on the title screen.`);
   process.exit(failed ? 1 : 0);
 }
 

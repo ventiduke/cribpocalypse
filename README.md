@@ -57,7 +57,9 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 - **Getting pictures in.** Put them in one folder, named for what they are, with the theme file
   as `theme.json` if it is new, and run `npm run theme:art -- <id> <folder>`. It cuts each
   picture to shape, shrinks it, writes it to `public/themes/<id>/` and enters it in
-  `data/themes/<id>.json`, then says what is missing or worth a look.
+  `data/themes/<id>.json`, then says what is missing or worth a look. Keep the folder as
+  `art/<id>/`, so the theme can be made again. An `adjust.json` in it can say which part of a
+  picture to use, or deepen its tones (the top of `scripts/theme-art.ts` says how).
 
   | File name (any of png, jpg, webp) | What it is | Shape it is cut to |
   | --- | --- | --- |
@@ -72,7 +74,7 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 - **Checking.** `npm test` checks every theme file and says what is wrong with it, including a
   picture it names that is not in `public/themes/`. It also fails if a colour or font is written
   into `src/ui/styles.css` or a component instead of a token.
-- **Choosing.** "Theme" and "Mix and match" appear under More settings on the title screen once
+- **Choosing.** "Theme" appears on the title screen, and "Mix and match themes" under More settings, once
   there is more than one theme. `classic` is the default and what any missing choice falls back to.
 
 A theme changes colours, fills, fonts, pictures, effect styles and sounds. It cannot move or resize
