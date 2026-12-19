@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Session } from '../session';
 import { BUILD } from '../build';
-import { PracticeBest, Settings } from '../storage';
+import { PracticeBest, Settings, loadNotesReader } from '../storage';
 import { install, useUpdates } from '../update';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
@@ -22,10 +22,12 @@ interface Props {
   onContinue: () => void;
   onPractice: (drill: Drill) => void;
   onStats: () => void;
+  /** Opens the playtest notes. Only offered on a device that has been allowed to read them. */
+  onNotes: () => void;
   onFriend: () => void;
 }
 
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onFriend }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onNotes, onFriend }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
   const [feedback, setFeedback] = useState(false);
   const { installable, byHand } = useUpdates();
@@ -69,6 +71,7 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
         <p className="home-links">
           <button type="button" className="link" onClick={onStats}>Stats and boards</button>
           <button type="button" className="link" onClick={() => setFeedback(true)}>Send feedback</button>
+          {loadNotesReader() && <button type="button" className="link" onClick={onNotes}>Playtest notes</button>}
           {installable && <button type="button" className="link" onClick={() => { void install(); }}>Install app</button>}
         </p>
         {byHand && <p className="muted small">To install on this device: tap Share, then Add to Home Screen.</p>}

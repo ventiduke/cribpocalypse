@@ -1,13 +1,14 @@
 // What the rest of the game may ask of the cloud.
 
 import { CloudClient, cloudClient } from './client';
-import { FeedbackInput, feedbackDoc, newId } from './feedback';
+import { CloudError } from './client';
+import { FeedbackInput, StoredNote, feedbackDoc, newId, storedNote } from './feedback';
 import { GameReport, StoredGame, gameDoc, storedGame } from './games';
 import { FlushResult, OWN_ID, OutboxStore, deviceStore, enqueue, flush } from './outbox';
 import { Profile, StoredProfile, profileDoc, storedProfile } from './profiles';
 
-export { FEEDBACK_KINDS, FEEDBACK_LIMITS, clip, feedbackDoc, newId } from './feedback';
-export type { FeedbackInput, FeedbackKind } from './feedback';
+export { FEEDBACK_KINDS, FEEDBACK_LIMITS, clip, feedbackDoc, newId, noteText, storedNote } from './feedback';
+export type { FeedbackInput, FeedbackKind, StoredNote } from './feedback';
 export { GAME_LIMITS, GAME_VERSION, gameDoc, storedGame } from './games';
 export type { GameReport, StoredGame } from './games';
 export { CloudError, classify } from './client';
@@ -50,6 +51,32 @@ export async function sendFeedback(
   if (busy) await busy.catch(() => undefined);
   const result = await flushOutbox(store, connect);
   return result.sent.includes(id) ? 'sent' : 'saved';
+}
+
+export interface NotesLoaded {
+  /** This device's id: what has to be on the readers' list for it to be allowed. */
+  uid: string;
+  /** False when the rules refused: this device is not on the readers' list. */
+  allowed: boolean;
+  /** Newest first. */
+  notes: StoredNote[];
+}
+
+/**
+ * The playtest notes, for whoever is allowed to read them: a device whose id
+ * is listed in the `readers` collection (see firestore.rules). Anyone else
+ * gets `allowed: false` and their id, so it can be added. Throws a CloudError
+ * when the notes cannot be reached at all.
+ */
+export async function loadNotes(most = 500, connect: () => Promise<CloudClient> = cloudClient): Promise<NotesLoaded> {
+  const client = await connect();
+  try {
+    const docs = await client.latest('feedback', most);
+    return { uid: client.uid, allowed: true, notes: docs.map(storedNote).filter((n): n is StoredNote => n !== null) };
+  } catch (error) {
+    if (error instanceof CloudError && error.failure === 'denied') return { uid: client.uid, allowed: false, notes: [] };
+    throw error;
+  }
 }
 
 /**

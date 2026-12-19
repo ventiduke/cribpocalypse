@@ -111,8 +111,14 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
 
 - **Rules.** `firestore.rules` is the only gate on the database. After changing it, paste it into
   the Firebase console (Firestore Database → Rules → Publish). Nothing deploys it automatically.
-- **Reading notes.** Firebase console → Firestore Database → Data → `feedback`. The game can add
-  notes but cannot read them.
+- **Reading notes.** Open the game with `#notes` on the end of its address. The page lists the
+  notes newest first, by kind, with what the game looked like when each was written, and can
+  copy them as text. The database hands them only to a device on its readers' list: the first
+  time, the page shows that device's id; in the Firebase console add a document with that id
+  (and no fields) to the collection `readers`, then press Refresh. From then on the title
+  screen on that device has a "Playtest notes" link. Each browser on each device has its own
+  id, and clearing a browser's data gives it a new one. The notes are also still in the
+  console under `feedback`.
 - **Game records.** Each finished game adds one record to `games` (scores, rounds, and what every
   augment was worth), unless the player turns off "Share stats". "Stats and boards" on the title
   screen reads the latest 500 and summarises them under its Balance tab. The counting lives in

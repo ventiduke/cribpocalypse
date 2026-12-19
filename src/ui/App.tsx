@@ -3,6 +3,7 @@ import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
 import { Lobby } from './components/Lobby';
+import { Notes } from './components/Notes';
 import { Stats } from './components/Stats';
 import { TableGame } from './components/TableGame';
 import { applyLook } from './look';
@@ -16,10 +17,18 @@ import {
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'game' | 'stats' | 'lobby' | 'table' | Drill;
+type Screen = 'home' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
+
+/** The address that opens the playtest notes: the game's own, ending in #notes. */
+const NOTES_HASH = '#notes';
+
+function firstScreen(): Screen {
+  if (isCode(joinCode())) return 'lobby';
+  return location.hash === NOTES_HASH ? 'notes' : 'home';
+}
 
 type AppAction =
   | { type: 'new'; seed: number; id: string; at: number }
@@ -43,7 +52,7 @@ function reduce(state: AppState, a: AppAction): AppState {
 export function App() {
   const [state, dispatch] = useReducer(reduce, undefined, loadApp);
   // A shared link opens straight on joining its table.
-  const [screen, setScreen] = useState<Screen>(() => (isCode(joinCode()) ? 'lobby' : 'home'));
+  const [screen, setScreen] = useState<Screen>(firstScreen);
   const [table, setTable] = useState<Table | null>(null);
   const [best, setBest] = useState(loadBest);
 
@@ -85,7 +94,11 @@ export function App() {
     dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now() });
     setScreen('game');
   }, []);
-  const goHome = useCallback(() => setScreen('home'), []);
+  const goHome = useCallback(() => {
+    // The address has done its work: a reload should come back to the title screen.
+    if (location.hash === NOTES_HASH) history.replaceState(null, '', location.pathname + location.search);
+    setScreen('home');
+  }, []);
   const sit = useCallback((seated: Table) => {
     saveTables(withTable(loadTables(), seated.code, seated.openedAt || Date.now()));
     // The link has done its work: a reload should come back to the title screen.
@@ -107,6 +120,7 @@ export function App() {
   }
 
   if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
+  if (screen === 'notes') return <Notes onExit={goHome} />;
   if (screen === 'lobby') return <Lobby settings={state.settings} code={joinCode()} onSeated={sit} onExit={goHome} />;
   if (screen === 'table' && table) {
     return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
@@ -116,7 +130,7 @@ export function App() {
     return (
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
         onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
-        onStats={() => setScreen('stats')} onFriend={() => setScreen('lobby')} />
+        onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')} />
     );
   }
   return (

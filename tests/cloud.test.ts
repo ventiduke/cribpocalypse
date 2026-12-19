@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   CloudClient, CloudError, FEEDBACK_LIMITS, FeedbackInput, GAME_LIMITS, GameReport, MAX_AGE_MS, MAX_ITEMS,
   MAX_REFUSALS, OWN_ID, OutboxItem, OutboxStore, PROFILE_LIMITS, classify, clip, enqueue, feedbackDoc, flush, gameDoc,
-  loadGames, loadPlayers, newId, profileDoc, reportGame, saveProfile, sendFeedback, storedGame, storedProfile,
+  loadGames, loadNotes, loadPlayers, newId, noteText, profileDoc, reportGame, saveProfile, sendFeedback, storedGame, storedNote, storedProfile,
 } from '../src/cloud';
 
 function memoryStore(items: OutboxItem[] = []): OutboxStore & { items: OutboxItem[] } {
@@ -140,6 +142,49 @@ describe('feedback notes', () => {
     online = true;
     expect((await flush(store, server.connect, Date.now())).sent).toHaveLength(1);
     expect(server.docs[0].data.text).toBe('More augments please');
+  });
+
+  test('a reader gets the notes newest first, and anything that is not a note is left out', async () => {
+    const server = fakeServer();
+    const store = memoryStore();
+    await sendFeedback(note({ text: 'first' }), store, server.connect);
+    await sendFeedback(note({ text: 'second', kind: 'bug', name: '' }), store, server.connect);
+    server.docs.push({ collection: 'feedback', id: 'junk', data: { text: '   ', kind: 'bug' } });
+    server.docs.push({ collection: 'feedback', id: 'odd', data: { text: 'third', kind: 'rant', seed: 'x', details: 7 } });
+    const loaded = await loadNotes(500, server.connect);
+    expect(loaded.allowed).toBe(true);
+    expect(loaded.uid).toBe('device-1');
+    expect(loaded.notes.map((n) => [n.text, n.kind])).toEqual([['third', 'other'], ['second', 'bug'], ['first', 'idea']]);
+    expect(loaded.notes[0]).toMatchObject({ id: 'odd', seed: 0, details: '', name: '' });
+    expect(loaded.notes[2]).toMatchObject({ name: 'Sam', build: 'abc123', where: 'game:pegging', round: 3, scores: '61-58' });
+  });
+
+  test('a device that is not a reader is told so, with its id; no connection is still an error', async () => {
+    const refused: CloudClient = {
+      uid: 'device-9', create: async () => undefined,
+      latest: async () => { throw new CloudError('denied', 'Missing or insufficient permissions.'); },
+    };
+    expect(await loadNotes(500, async () => refused)).toEqual({ uid: 'device-9', allowed: false, notes: [] });
+    const offline: CloudClient = { ...refused, latest: async () => { throw new CloudError('offline', 'no network'); } };
+    await expect(loadNotes(500, async () => offline)).rejects.toMatchObject({ failure: 'offline' });
+  });
+
+  test('a note reads as plain text for pasting elsewhere', () => {
+    const stored = storedNote({ ...feedbackDoc(note()), id: 'n1', uid: 'device-1', createdAt: Date.UTC(2026, 11, 18, 14, 3) })!;
+    expect(noteText(stored)).toBe(
+      '[idea] 2026-12-18 14:03 UTC · Sam · build abc123 · game:pegging · round 3 · score 61-58 · seed 42 · screen 390x844\nMore augments please');
+    const bare = storedNote({ id: 'n2', text: 'Title is dull', kind: 'other', createdAt: Date.UTC(2026, 0, 2) })!;
+    expect(noteText(bare)).toBe('[other] 2026-01-02 00:00 UTC · no name · build ?\nTitle is dull');
+  });
+
+  test('the rules let a note be read only by a device on the readers list', () => {
+    const rules = readFileSync(join(__dirname, '..', 'firestore.rules'), 'utf8');
+    const feedback = rules.slice(rules.indexOf('match /feedback/{note}'), rules.indexOf('match /games/{game}'));
+    expect(feedback).toContain('allow get: if reader();');
+    expect(feedback).toContain('allow list: if reader() && request.query.limit <= 500;');
+    expect(rules).toContain('exists(/databases/$(database)/documents/readers/$(request.auth.uid))');
+    // The list itself is kept in the console: the game can neither read nor write it.
+    expect(rules).not.toMatch(/match \/readers\//);
   });
 
   test('every field is cut to what the rules allow', () => {

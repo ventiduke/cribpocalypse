@@ -10,8 +10,18 @@ service cloud.firestore {
       return value is string && value.size() >= least && value.size() <= most;
     }
 
-    // Playtest notes. A signed-in device may add a note. Nobody can read,
-    // change or delete one from the game: read them in the Firebase console.
+    // Who may read the playtest notes: a device whose id is the name of a
+    // document here. Add one in the Firebase console (collection `readers`,
+    // document id = the id the game's notes page shows, no fields needed).
+    // The game can neither read nor write this list.
+    function reader() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/readers/$(request.auth.uid));
+    }
+
+    // Playtest notes. A signed-in device may add a note. Only a reader (above)
+    // may read them, on the game's notes page; nobody can change or delete
+    // one from the game.
     // Keep in step with src/cloud/feedback.ts.
     match /feedback/{note} {
       allow create: if request.auth != null
@@ -35,6 +45,8 @@ service cloud.firestore {
         && request.resource.data.round is int
         && request.resource.data.writtenAt is int
         && request.resource.data.createdAt == request.time;
+      allow get: if reader();
+      allow list: if reader() && request.query.limit <= 500;
     }
 
     // One record for each finished game, for balance numbers. A signed-in

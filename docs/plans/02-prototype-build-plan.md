@@ -441,6 +441,15 @@ and talks to one Firebase project from the browser, on the free plan, so there i
       idea, balance, other), up to 2,000 characters and an optional name. It carries the build,
       where the player was, the seed, round, scores, held augments, the latest log lines, screen
       size and browser, and the form says so. Notes land in the `feedback` collection.
+- [x] **Reading the notes.** The game's address with `#notes` on the end opens a page that lists
+      the notes newest first, filtered by kind, each with where the player was, the score, the
+      build, and (opened out) the settings, augments held and the last lines of the game's log.
+      Notes newer than the last visit are marked, and the list can be copied as plain text. The
+      rules hand notes only to a device whose id is a document in the `readers` collection, which
+      is kept by hand in the Firebase console and which the game can neither read nor write. Any
+      other device is shown its own id and how to add it. A device that has been let in gets a
+      "Playtest notes" link on its title screen. Notes cannot be changed, answered or deleted
+      from the page.
 - [x] **Telemetry.** A finished game sends one record to the `games` collection: build, seed,
       opponent level, scores, rounds, seconds played, and the same tally the simulator keeps
       (points by source, each round's dealer and scores, and for each seat the augments drawn,

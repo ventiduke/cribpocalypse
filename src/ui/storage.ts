@@ -231,3 +231,32 @@ export function markProfileSent(profile: string): void {
     // It is sent again next time, which does no harm.
   }
 }
+
+const NOTES_KEY = 'cribpocalypse:notes';
+
+interface NotesState { reader: boolean; seen: number }
+
+function notesState(): NotesState {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTES_KEY) ?? '{}') as Partial<NotesState>;
+    return { reader: saved.reader === true, seen: typeof saved.seen === 'number' && Number.isFinite(saved.seen) ? saved.seen : 0 };
+  } catch {
+    return { reader: false, seen: 0 };
+  }
+}
+
+function saveNotesState(patch: Partial<NotesState>): void {
+  try {
+    localStorage.setItem(NOTES_KEY, JSON.stringify({ ...notesState(), ...patch }));
+  } catch {
+    // Not worth interrupting anything for.
+  }
+}
+
+/** Whether this device was allowed to read the playtest notes when it last asked: it gets a link to them. */
+export const loadNotesReader = (): boolean => notesState().reader;
+export const saveNotesReader = (reader: boolean): void => saveNotesState({ reader });
+
+/** When the newest note this device has shown was received, so newer ones can be marked. */
+export const loadNotesSeen = (): number => notesState().seen;
+export const saveNotesSeen = (seen: number): void => saveNotesState({ seen });
