@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Session } from '../session';
+import { BUILD } from '../build';
 import { PracticeBest, Settings } from '../storage';
+import { install, useUpdates } from '../update';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import { SettingsFields } from './panels';
@@ -26,6 +28,7 @@ interface Props {
 export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onFriend }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
   const [feedback, setFeedback] = useState(false);
+  const { installable, byHand } = useUpdates();
   return (
     <main className="home">
       <FullscreenButton className="home-fullscreen" />
@@ -66,7 +69,10 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
         <p className="home-links">
           <button type="button" className="link" onClick={onStats}>Stats and boards</button>
           <button type="button" className="link" onClick={() => setFeedback(true)}>Send feedback</button>
+          {installable && <button type="button" className="link" onClick={() => { void install(); }}>Install app</button>}
         </p>
+        {byHand && <p className="muted small">To install on this device: tap Share, then Add to Home Screen.</p>}
+        <p className="muted small build-id">Version {BUILD}</p>
       </div>
       {feedback && (
         <FeedbackSheet where="home" session={null} settings={settings} onClose={() => setFeedback(false)} />

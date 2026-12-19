@@ -80,6 +80,23 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 A theme changes colours, fills, fonts, pictures, effect styles and sounds. It cannot move or resize
 anything, or change how long an effect lasts.
 
+## Installing and updating
+
+The game can be put on a phone's home screen and then opens like an app, with no browser bars,
+and runs with no connection (everything except what needs the playtest database: notes, stats,
+boards and playing a friend).
+
+- **Installing.** Android and desktop Chrome offer "Install app" on the title screen. On an
+  iPhone or iPad: Share, then Add to Home Screen, in Safari.
+- **Updating.** There is nothing to download again. Each time the game is opened with a
+  connection it loads the newest build. If a build comes out while the game is open, or it was
+  opened with no connection, "A new version is ready" appears with an Update button; a game
+  in play is saved and still there afterwards. The title screen shows which build is running.
+- **How.** `public/sw.js` is a service worker that keeps a copy of one build's files.
+  `scripts/publish.mjs` writes the build's name and file list into it, so every build is a new
+  worker; `src/ui/update.ts` decides when the new one takes over. Icons come from
+  `public/favicon.svg` by `node scripts/icons.mjs`.
+
 ## Playtest services
 
 The game is still a static site. For anything that has to be shared between players it talks to

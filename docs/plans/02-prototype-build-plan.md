@@ -27,6 +27,7 @@ Update this table whenever a milestone lands.
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 | M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry, two-phone play and leaderboards are in |
 | M11 | Themes: the look and sound as swappable data | Two themes, chosen on the title screen: Classic felt and Quantum Resonance, the second with pictures for court cards, ace and board |
+| M12 | Installable: home-screen app, offline play, updates | Built; checked in a desktop browser, not yet on a phone |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -67,6 +68,8 @@ index.html, assets/      Built site, committed (do not edit by hand)
 docs/plans/              These plans
 public/                  Static files copied into the build
 scripts/publish.mjs      Copies the Vite output to the repo root
+scripts/icons.mjs        Draws the home-screen icons from the favicon (M12)
+public/sw.js             The service worker: installing, offline, updates (M12)
 scripts/theme-art.ts     Gets a folder of pictures ready for a theme (M11)
 art/<theme>/             A theme's pictures and file as they were handed over, for theme-art (M11)
 docs/theme-prompt.md     A prompt that asks a model for a theme file and its pictures (M11)
@@ -585,6 +588,30 @@ card back, a table and a board) went through `theme:art` and were looked at in t
 phone-sized and a wide screen, as a whole theme and as a card pack on the classic table. That
 sample was not kept. Three faults it showed went back into the prompt: colours written with
 transparency, a table drawn with cards already on it, and a board drawn with its own lines.
+
+### M12 — Installable
+
+The game is still a static site on GitHub Pages; this makes that site installable.
+
+- [x] **Home screen.** A manifest with PNG icons (two sizes, a maskable one, and one for iPhones)
+      and a service worker, which is what Android asks for before it offers to install. "Install
+      app" shows on the title screen when the browser offers it; on an iPhone, a line says how.
+- [x] **No connection.** The service worker keeps every file of the build it belongs to, theme
+      pictures included, and serves them when asked. Solo play and practice work offline; notes
+      and game records already wait on the device until there is a connection.
+- [x] **Updating.** The page itself is always asked of the network first, so opening the game
+      with a connection gives the newest build straight away. A new build is a new worker, which
+      fetches its files and waits. If the page is already that build, the worker takes over
+      quietly. If the page is older, "A new version is ready" appears, and Update reloads into
+      it. A worker never takes over by itself, so a game in play never has files swapped under it.
+- [x] The title screen shows the build that is running.
+- [ ] Not built: app-store packages, push notifications, playing a friend with no connection.
+
+**How it was checked.** In a real browser against a local build: first visit keeps all 23 files;
+with the connection off, the game reloads, takes the picture theme and deals a hand with its
+court cards, card back and board; a build made while the game is open brings up the notice, and
+Update reloads into it with the saved game and theme intact and the old files gone; a build made
+while the game is closed is simply there on the next open, with no notice.
 
 ## What to do next
 

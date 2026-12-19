@@ -1,9 +1,18 @@
 {
+  "id": "./",
   "name": "Cribpocalypse",
   "short_name": "Cribpocalypse",
-  "start_url": ".",
+  "description": "Cribbage to 121, with augment cards that bend the rules.",
+  "start_url": "./",
+  "scope": "./",
   "display": "fullscreen",
+  "orientation": "any",
   "background_color": "#061a14",
   "theme_color": "#0b2a21",
-  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
 }
