@@ -200,3 +200,44 @@ export interface SoundRecipe {
 }
 
 export const SOUND_LIMITS = { notes: 12, hertz: [40, 8000], gap: 1, length: [0.01, 2], volume: 0.3, every: 29 } as const;
+
+/**
+ * A sound kept as a recording instead: one audio file of the theme's own,
+ * written `themes/<theme>/<file>`. Keep it short, since the game does not wait
+ * for a sound to finish.
+ */
+export interface SoundFile {
+  file: string;
+  /** Loudness, from 0 to 1. Left out, 1: the recording as it is. */
+  volume?: number;
+}
+
+/** What a theme may give for a sound: tones to play, or a recording. */
+export type Sound = SoundRecipe | SoundFile;
+
+export const isSoundFile = (sound: Sound): sound is SoundFile => 'file' in sound;
+
+/** The kinds of audio file a sound may be. */
+export const SOUND_FILES = ['mp3', 'ogg', 'wav', 'm4a'] as const;
+
+/**
+ * A typeface a theme brings with it: one font file of the theme's own, and the
+ * name its font tokens (`font-body`, `font-display`, `font-card`) call it by.
+ * A theme lists these under `fonts`, beside its slots. The file is fetched
+ * only if something on screen uses the name.
+ */
+export interface ThemeFont {
+  /** Such as `Orbitron`. Letters, digits, spaces and hyphens. */
+  family: string;
+  /** Written `themes/<theme>/<file>`. */
+  file: string;
+  /** The weight the file holds, such as `700`, or a range for a variable font, such as `400 900`. Left out, `400`. */
+  weight?: string;
+  /** Left out, `normal`. */
+  style?: 'normal' | 'italic';
+}
+
+/** The kinds of font file a typeface may be. */
+export const FONT_FILES = ['woff2', 'woff', 'ttf', 'otf'] as const;
+/** The most font files one theme may bring. */
+export const FONT_LIMIT = 8;

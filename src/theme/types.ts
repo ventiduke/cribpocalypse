@@ -1,4 +1,4 @@
-import { CardSuit, SlotId, SoundEvent, SoundRecipe, StyleSlotId } from './slots';
+import { CardSuit, SlotId, Sound, SoundEvent, SoundRecipe, StyleSlotId, ThemeFont } from './slots';
 
 /** A theme as it is written in data/themes. Any slot may be left out. */
 export interface ThemeFile {
@@ -10,7 +10,9 @@ export interface ThemeFile {
   cards?: Record<string, string>;
   board?: Record<string, string>;
   effects?: Record<string, string>;
-  sounds?: Partial<Record<SoundEvent, SoundRecipe>>;
+  sounds?: Partial<Record<SoundEvent, Sound>>;
+  /** Typefaces the theme brings with it, for its font tokens to name. */
+  fonts?: ThemeFont[];
 }
 
 /** A theme with `extends` worked out: each slot is either complete or absent. */
@@ -21,7 +23,9 @@ export interface Theme {
   cards?: Record<string, string>;
   board?: Record<string, string>;
   effects?: Record<string, string>;
-  sounds?: Record<SoundEvent, SoundRecipe>;
+  sounds?: Record<SoundEvent, Sound>;
+  /** Its own typefaces and those of the theme it extends. Empty when it has none. */
+  fonts: ThemeFont[];
 }
 
 /** A player's choice: which theme fills each slot. */
@@ -35,8 +39,20 @@ export interface ResolvedLook {
   vars: Record<string, string>;
   scheme: 'light' | 'dark';
   browserBar: string;
-  sounds: Record<SoundEvent, SoundRecipe>;
+  sounds: Record<SoundEvent, LookSound>;
   art: LookArt;
+  /** The typefaces of the themes the table and the cards come from, their files as addresses. */
+  fonts: LookFont[];
+}
+
+/** A sound as the speaker needs it: tones, or a recording at an address the page can load. */
+export type LookSound = SoundRecipe | { url: string; volume: number };
+
+export interface LookFont {
+  family: string;
+  url: string;
+  weight: string;
+  style: 'normal' | 'italic';
 }
 
 /** The pictures a look has, as addresses the page can load. Anything absent is drawn by the game. */

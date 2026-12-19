@@ -1,7 +1,9 @@
 // From a player's choice of look to what the screen and the speaker need.
 
-import { CARD_RANKS, CARD_SUITS, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SlotId, SoundEvent, SoundRecipe, TOKENS } from './slots';
-import { Look, LookArt, ResolvedLook, Theme } from './types';
+import {
+  CARD_RANKS, CARD_SUITS, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SlotId, SoundEvent, SoundRecipe, TOKENS, isSoundFile,
+} from './slots';
+import { Look, LookArt, LookFont, LookSound, ResolvedLook, Theme } from './types';
 import { ASSET, NO_ART } from './validate';
 
 /** `#1a2b3c` or `#abc` as `26 43 60`, the form the stylesheet uses to set a colour's opacity. */
@@ -87,10 +89,22 @@ export function resolveLook(
       if (face) art.faces[`${rank}${suit}`] = face;
     }
   }
+  // The typefaces of the themes whose font tokens are in use: the table's and the cards'.
+  const fonts: LookFont[] = [];
+  for (const id of new Set([from.table, from.cards])) {
+    for (const font of themes.get(id)?.fonts ?? []) {
+      const url = `${assetBase}${font.file}`;
+      if (!fonts.some((f) => f.url === url)) fonts.push({ family: font.family, url, weight: font.weight ?? '400', style: font.style ?? 'normal' });
+    }
+  }
+  const sound = (event: SoundEvent): LookSound => {
+    const given = sounds[event];
+    return isSoundFile(given) ? { url: `${assetBase}${given.file}`, volume: given.volume ?? 1 } : given;
+  };
   return {
-    from, vars, scheme, art,
+    from, vars, scheme, art, fonts,
     browserBar: vars['--browser-bar'],
-    sounds: Object.fromEntries(SOUND_EVENTS.map((event) => [event, sounds[event]])) as Record<SoundEvent, SoundRecipe>,
+    sounds: Object.fromEntries(SOUND_EVENTS.map((event) => [event, sound(event)])) as Record<SoundEvent, LookSound>,
   };
 }
 

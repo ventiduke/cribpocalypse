@@ -561,8 +561,15 @@ a player can choose, are files to add and not code to change.
       augment arriving, ready and played, the starter) each run a set of keyframes the theme picks
       by name. A new style is new keyframes plus its name in the list. How long an effect lasts
       is not a theme's to change, because the game's pacing waits on it.
-- [x] **Sounds as recipes.** Each of the ten sounds is a wave shape, a list of pitches, spacing,
-      length and loudness, read from the theme. Audio files are not supported yet.
+- [x] **Sounds as recipes, or recordings.** Each of the ten sounds is a wave shape, a list of
+      pitches, spacing, length and loudness, read from the theme; or an audio file of the theme's
+      own with a loudness. A recording is fetched when its theme is chosen and decoded when sound
+      first plays; one that is not ready within a third of a second of being asked for is
+      skipped, since a late sound is worse than none.
+- [x] **Typefaces.** A theme can list font files of its own under `fonts`, each with the family
+      name its font tokens use. A look takes the typefaces of the themes its table and its cards
+      come from, and the browser fetches a file only when something on screen uses it. A theme
+      that extends another keeps that theme's typefaces. Neither shipped theme uses one yet.
 - [x] **The choice.** A player's look is five theme names, one per slot, saved with the settings.
       A choice that cannot be met (a theme removed, a slot it never filled) falls back to the
       default for that slot alone. "Theme" is on the title screen and "Mix and match themes" under
@@ -590,9 +597,8 @@ a player can choose, are files to add and not code to change.
       `public/themes/<id>/` and enters it in the theme file. An `adjust.json` beside the pictures
       can say which part of one to use and deepen its tones. `docs/theme-prompt.md` is a prompt
       that asks an image-and-text model for a theme file and those pictures.
-- [ ] Not built: audio files, web fonts, pictures for the augment cards, a theme travelling with a
-      shared table, and anything to do with earning or
-      buying a cosmetic.
+- [ ] Not built: pictures for the augment cards, a theme travelling with a shared table, and
+      anything to do with earning or buying a cosmetic.
 
 - [x] **Readable.** The tests measure the colours each theme puts together
       (`src/theme/contrast.ts`): 57 pairs for a whole theme, such as text on a panel, text on
@@ -614,6 +620,12 @@ of writing the same two font lists became one). Screenshots of 28 screens before
 identical pixel for pixel. A throwaway second theme and card pack, not kept, were used to see
 the picker, a whole theme, a mixed look, an image file, the sound set and a saved choice whose
 theme had gone.
+
+**How recordings and typefaces were checked.** A throwaway theme, not kept, with one
+open-licence font file and two generated sounds went through `theme:art` and was chosen in a real
+browser: the heading changed typeface, the font file was fetched once, the deal and each card
+played the recordings while the other sounds stayed tones, and going back to Classic took the
+typeface away again. No recording or font has been heard or seen on a phone.
 
 **How pictures were checked.** The classic look has none, and the same 28 screenshots are still
 identical pixel for pixel. The prompt was run through an image-and-text model with an invented

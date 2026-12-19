@@ -12,6 +12,11 @@
 // kind of file it was handed in as, that is put right. Nothing in the folder
 // is changed.
 //
+// A recording named for the moment it is heard (sound-win.mp3, sound-card.ogg:
+// the moments are SOUND_EVENTS in src/theme/slots.ts) is copied as it is and
+// entered in the theme file in place of that sound's tones. A font file is
+// copied as it is too; the theme file names it itself, under "fonts".
+//
 // The folder may also hold adjust.json, to make a picture read better at the
 // size it is shown without drawing it again: by picture name, any of
 //   "keep": [left, top, width, height]   the part to use, as fractions of the picture
@@ -24,7 +29,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { contrastReport } from '../src/theme/contrast';
-import { ART } from '../src/theme/slots';
+import { ART, FONT_FILES, SOUND_EVENTS, SOUND_FILES, SoundEvent, isSoundFile } from '../src/theme/slots';
 import { ThemeFile } from '../src/theme/types';
 import { assetsIn, buildThemes } from '../src/theme/validate';
 
@@ -65,6 +70,8 @@ const PICTURES: Record<string, Shape> = {
 interface Adjust { keep?: [number, number, number, number]; deepen?: number; saturation?: number; brightness?: number }
 
 const RASTER = ['.png', '.jpg', '.jpeg', '.webp', '.avif'];
+const AUDIO = SOUND_FILES.map((kind) => `.${kind}`);
+const FONTS = FONT_FILES.map((kind) => `.${kind}`);
 
 /** `face-ks.PNG` is `face-KS`: the card's name is upper case, whatever the file was saved as. */
 function pictureName(file: string): string {
@@ -130,6 +137,27 @@ async function main() {
     const from = join(folder, file);
     const ext = extname(file).toLowerCase();
     if (file === 'theme.json' || file === 'adjust.json' || statSync(from).isDirectory()) continue;
+    if (AUDIO.includes(ext) || FONTS.includes(ext)) {
+      // A recording or a typeface goes in as it is.
+      const stem = basename(file, extname(file));
+      const event = /^sound-([a-z]+)$/.exec(stem.toLowerCase())?.[1] as SoundEvent | undefined;
+      const sound = AUDIO.includes(ext);
+      if (!/^[A-Za-z0-9_-]+$/.test(stem) || (sound && !(event && SOUND_EVENTS.includes(event)))) { unused.push(file); continue; }
+      const written = `${sound ? stem.toLowerCase() : stem}${ext}`;
+      copyFileSync(from, join(out, written));
+      made.set(written, written);
+      const size = statSync(from).size;
+      console.log(`${file} → ${written} (${kb(size)})`);
+      if (sound && event) {
+        const was = theme.sounds?.[event];
+        const next = { file: `themes/${id}/${written}`, ...(was && isSoundFile(was) && was.volume !== undefined ? { volume: was.volume } : {}) };
+        if (JSON.stringify(was) !== JSON.stringify(next)) { theme.sounds = { ...theme.sounds, [event]: next }; entered += 1; }
+        if (size > 300 * 1024) notes.push(`${file}: ${kb(size)} is a lot for a sound effect. A second or two of mp3 or ogg is plenty.`);
+      } else if (size > 400 * 1024) {
+        notes.push(`${file}: ${kb(size)} is a lot for a font. A woff2 file with only the letters needed is usually under 60 KB.`);
+      }
+      continue;
+    }
     const name = pictureName(file);
     const shape = PICTURES[name];
     if (!shape || !(RASTER.includes(ext) || (ext === '.svg' && shape.stencil))) { unused.push(file); continue; }
@@ -203,11 +231,16 @@ async function main() {
   }
   if (entered || renamed) {
     writeFileSync(themePath, `${JSON.stringify(theme, null, 2)}\n`);
-    console.log(`data/themes/${id}.json: ${entered} picture${entered === 1 ? '' : 's'} entered, ${renamed} file name${renamed === 1 ? '' : 's'} put right`);
+    console.log(`data/themes/${id}.json: ${entered} file${entered === 1 ? '' : 's'} entered, ${renamed} file name${renamed === 1 ? '' : 's'} put right`);
   }
   const named = new Set(assetsIn(theme));
   const idle = [...made].filter(([, file]) => !named.has(`themes/${id}/${file}`)).map(([, file]) => file);
-  if (idle.length) notes.push(`made but not used by the theme file: ${idle.join(', ')}. A fill has to name it, as url(themes/${id}/<file>).`);
+  if (idle.length) notes.push(`made but not used by the theme file: ${idle.join(', ')}. A fill has to name a picture, as url(themes/${id}/<file>), and "fonts" a font file, as themes/${id}/<file>.`);
+  // A typeface nothing asks for by name is never fetched.
+  const tokens = [theme.table?.['font-body'], theme.table?.['font-display'], theme.cards?.['font-card']].join(' ');
+  for (const font of theme.fonts ?? []) {
+    if (font?.family && !tokens.includes(font.family)) notes.push(`the typeface ${font.family} is listed under fonts, but none of font-body, font-display or font-card names it.`);
+  }
   if (unused.length) notes.push(`not used, because the name is not one the game knows: ${unused.join(', ')}`);
 
   // The same checks the tests make: every theme file sound, and every file a theme names present.

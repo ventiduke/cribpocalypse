@@ -7,8 +7,8 @@
 // this file, which is how the browser knows there is an update. The new
 // worker fetches its files and then waits: the page decides when to change
 // over (src/ui/update.ts), so a game in play never has its files swapped under it.
-const BUILD = "DBl4bDFj";
-const FILES = ["apple-touch-icon.png","assets/index-CQWSqCIQ.css","assets/index-DBl4bDFj.js","assets/index.esm-Cr6fKm18.js","assets/index.esm-DOVSp38Q.js","assets/index.esm-DlaO74i-.js","assets/index.esm-Wu_toKel.js","assets/index.esm-rD6pt168.js","assets/tslib.es6-CcvhQHsE.js","favicon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","index.html","manifest.webmanifest","themes/quantum-resonance/board-art.webp","themes/quantum-resonance/card-back.webp","themes/quantum-resonance/face-A.webp","themes/quantum-resonance/face-J.webp","themes/quantum-resonance/face-K.webp","themes/quantum-resonance/face-Q.webp","themes/quantum-resonance/home.webp","themes/quantum-resonance/table.webp"];
+const BUILD = "CozX7DXd";
+const FILES = ["apple-touch-icon.png","assets/index-CQWSqCIQ.css","assets/index-CozX7DXd.js","assets/index.esm-Cr6fKm18.js","assets/index.esm-DOVSp38Q.js","assets/index.esm-DlaO74i-.js","assets/index.esm-Wu_toKel.js","assets/index.esm-rD6pt168.js","assets/tslib.es6-CcvhQHsE.js","favicon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","index.html","manifest.webmanifest","themes/quantum-resonance/board-art.webp","themes/quantum-resonance/card-back.webp","themes/quantum-resonance/face-A.webp","themes/quantum-resonance/face-J.webp","themes/quantum-resonance/face-K.webp","themes/quantum-resonance/face-Q.webp","themes/quantum-resonance/home.webp","themes/quantum-resonance/table.webp"];
 
 const PREFIX = 'cribpocalypse-';
 const CACHE = PREFIX + BUILD;

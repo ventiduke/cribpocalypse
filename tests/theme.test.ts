@@ -5,7 +5,7 @@ import classic from '../data/themes/classic.json';
 import { fullDeck } from '../src/engine/cards';
 import {
   ART, CARD_RANKS, CARD_SUITS, assetsIn, colorsIn, contrast, contrastProblems, contrastReport, difference,
-  DEFAULT_THEME, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, THEMES, TOKENS, ThemeFile, buildThemes, choicesFor,
+  DEFAULT_THEME, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SoundEvent, SoundRecipe, THEMES, TOKENS, ThemeFile, buildThemes, choicesFor,
   cleanLook, knownVars, lookOf, problemsInFile, resolveLook, rgbOf, tonesOf, wholeOf, wholeThemes,
 } from '../src/theme';
 
@@ -306,7 +306,7 @@ describe('working out a look', () => {
     expect(served.vars['--card-back']).toBe('url("https://example.org/game/themes/pack/back.png") center / cover');
     expect(look.vars['--board-hole']).toBe(base.board!['board-hole']);
     expect(look).toMatchObject({ scheme: 'light', browserBar: '#101010' });
-    expect(look.sounds.card.wave).toBe('square');
+    expect((look.sounds.card as SoundRecipe).wave).toBe('square');
     expect(look.sounds.deal).toEqual(base.sounds!.deal);
     expect(wholeOf(look.from)).toBeNull();
   });
@@ -401,8 +401,74 @@ describe('whether a theme can be read', () => {
   });
 });
 
+describe('recordings and typefaces', () => {
+  const blip = base.sounds!.card!;
+
+  test('a sound may be a recording of the theme\'s own', () => {
+    const themes = buildThemes([base, file({
+      id: 'loud', extends: 'classic', sounds: { win: { file: 'themes/loud/win.mp3', volume: 0.6 }, card: { file: 'themes/loud/tap.ogg' } },
+    })]);
+    const look = resolveLook(themes, { ...lookOf('classic'), sounds: 'loud' }, 'classic', 'https://game.test/');
+    expect(look.sounds.win).toEqual({ url: 'https://game.test/themes/loud/win.mp3', volume: 0.6 });
+    expect(look.sounds.card).toEqual({ url: 'https://game.test/themes/loud/tap.ogg', volume: 1 });
+    // The rest are still the tones of the theme it extends.
+    expect(look.sounds.deal).toEqual(base.sounds!.deal);
+    expect(assetsIn(file({ id: 'loud', sounds: { win: { file: 'themes/loud/win.mp3' }, card: blip } }))).toEqual(['themes/loud/win.mp3']);
+  });
+
+  test.each([
+    [{ file: 'https://elsewhere.test/win.mp3' }, /audio file of the theme's own/],
+    [{ file: 'themes/loud/win.exe' }, /ending in mp3, ogg, wav, m4a/],
+    [{ file: 'themes/loud/../win.mp3' }, /audio file of the theme's own/],
+    [{ file: 'themes/loud/win.mp3', volume: 3 }, /volume must be between 0 and 1/],
+    [{ file: 'themes/loud/win.mp3', wave: 'sine' }, /unknown settings: wave/],
+  ])('a bad recording is refused: %j', (sound, message) => {
+    expect(problemsInFile(file({ id: 'loud', sounds: { win: sound as never } })).join('\n')).toMatch(message);
+  });
+
+  test('a theme brings its typefaces with it, and a look takes those of its table and cards', () => {
+    const orbit = { family: 'Orbit', file: 'themes/night/orbit.woff2', weight: '400 900' };
+    const themes = buildThemes([
+      base,
+      file({ id: 'night', extends: 'classic', table: { 'font-display': "'Orbit', Georgia, serif" }, cards: {}, fonts: [orbit] }),
+      file({ id: 'deck', extends: 'classic', cards: { 'font-card': "'Slab One', serif" }, fonts: [{ family: 'Slab One', file: 'themes/deck/slab.ttf', style: 'italic' }] }),
+      // A theme that extends another keeps its typefaces, each file once.
+      file({ id: 'dusk', extends: 'night', table: { accent: '#ff8800' }, fonts: [orbit, { family: 'Orbit', file: 'themes/dusk/orbit-thin.woff', weight: '200' }] }),
+    ]);
+    const fontsOf = (look: Record<string, string>) =>
+      resolveLook(themes, { ...lookOf('classic'), ...look }, 'classic', 'https://game.test/').fonts;
+    expect(fontsOf({})).toEqual([]);
+    expect(fontsOf({ table: 'night' })).toEqual([
+      { family: 'Orbit', url: 'https://game.test/themes/night/orbit.woff2', weight: '400 900', style: 'normal' }]);
+    expect(fontsOf({ table: 'night', cards: 'deck' }).map((f) => [f.family, f.weight, f.style])).toEqual([
+      ['Orbit', '400 900', 'normal'], ['Slab One', '400', 'italic']]);
+    // The board and the sounds name no font, so their themes' typefaces are not fetched.
+    expect(fontsOf({ board: 'night', sounds: 'night' })).toEqual([]);
+    expect(themes.get('dusk')!.fonts.map((f) => f.file)).toEqual(['themes/night/orbit.woff2', 'themes/dusk/orbit-thin.woff']);
+    expect(themes.get('classic')!.fonts).toEqual([]);
+    expect(assetsIn(file({ id: 'night', fonts: [orbit] }))).toEqual(['themes/night/orbit.woff2']);
+  });
+
+  test.each([
+    [{ family: 'Orbit', file: 'https://fonts.test/orbit.woff2' }, /font file of the theme's own/],
+    [{ family: 'Orbit', file: 'themes/night/orbit.zip' }, /ending in woff2, woff, ttf, otf/],
+    [{ family: "Orbit'; x", file: 'themes/night/orbit.woff2' }, /family must be a plain name/],
+    [{ family: 'Orbit', file: 'themes/night/orbit.woff2', weight: 'bold' }, /weight must be a weight such as "700"/],
+    [{ family: 'Orbit', file: 'themes/night/orbit.woff2', style: 'oblique' }, /style must be "normal" or "italic"/],
+    [{ family: 'Orbit', file: 'themes/night/orbit.woff2', src: 'x' }, /unknown settings: src/],
+  ])('a bad typeface is refused: %j', (font, message) => {
+    expect(problemsInFile(file({ id: 'night', fonts: [font as never] })).join('\n')).toMatch(message);
+  });
+
+  test('fonts must be a short list', () => {
+    expect(problemsInFile({ id: 'night', name: 'Night', fonts: {} })).toEqual(['night.fonts must be a list']);
+    const many = Array.from({ length: 9 }, (_, i) => ({ family: 'Orbit', file: `themes/night/f${i}.woff2` }));
+    expect(problemsInFile(file({ id: 'night', fonts: many }))).toEqual(['night.fonts may list at most 8 files']);
+  });
+});
+
 describe('the classic sounds', () => {
-  const sounds = resolveLook(THEMES, lookOf(DEFAULT_THEME), DEFAULT_THEME).sounds;
+  const sounds = resolveLook(THEMES, lookOf(DEFAULT_THEME), DEFAULT_THEME).sounds as Record<SoundEvent, SoundRecipe>;
 
   test('a sound is its notes one after another', () => {
     expect(tonesOf(sounds.card)).toEqual([{ wave: 'triangle', hertz: 190, start: 0, length: 0.07, volume: 0.12 }]);

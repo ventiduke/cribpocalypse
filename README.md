@@ -49,6 +49,16 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 - **Values.** A colour is a hex colour. A fill (`backdrop`, `card-back`, `panel-fill` and the
   like) is any CSS background: a colour, a gradient, or an image of the theme's own, written
   `url(themes/<id>/<file>)` with the file in `public/themes/<id>/`. A font is a CSS font list.
+- **Typefaces.** A theme can bring font files with it. List them beside the slots, and name the
+  family in `font-body`, `font-display` or `font-card`, with fallbacks after it:
+  `"fonts": [{ "family": "Orbitron", "file": "themes/<id>/orbitron-700.woff2", "weight": "700" }]`
+  and `"font-display": "'Orbitron', Georgia, serif"`. `weight` may be a range for a variable
+  font (`"400 900"`), and `style` may be `italic`. The file (woff2, woff, ttf or otf) is fetched
+  only when something on screen uses it. Check the font's licence allows it to be shipped.
+- **Recordings.** Any of the ten sounds can be an audio file in place of tones:
+  `"win": { "file": "themes/<id>/sound-win.mp3", "volume": 0.8 }` (mp3, ogg, wav or m4a). Keep
+  them short: the game does not wait for a sound to finish, and the score sound plays once
+  however many points it is for.
 - **Pictures.** The cards and the board can also be given pictures, each one optional
   (`ART` in `src/theme/slots.ts`). `face-K` pictures all four kings and `face-KS` one of them;
   the game still draws the rank and suit, on a plate in the top left corner. `suit-S`, `suit-H`,
@@ -69,6 +79,8 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   | `suit-S`, `suit-H`, `suit-D`, `suit-C` | A dark shape on a light ground (or an svg) | Square stencil |
   | `board-art` | The board's surface | The middle band, about 4:1 |
   | `panel` | A texture for pop-ups, used by the fill `panel-fill` | Kept whole |
+  | `sound-win`, `sound-card`, ... (mp3, ogg, wav, m4a) | A recording for that sound (the ten names are `SOUND_EVENTS` in `src/theme/slots.ts`) | Copied as it is, and entered in the theme file |
+  | Any font file (woff2, woff, ttf, otf) | A typeface the theme file lists under `fonts` | Copied as it is |
 
   `docs/theme-prompt.md` is a prompt that asks an image-and-text model for exactly these.
 - **Checking.** `npm test` checks every theme file and says what is wrong with it, including a
@@ -83,7 +95,7 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 - **Choosing.** "Theme" appears on the title screen, and "Mix and match themes" under More settings, once
   there is more than one theme. `classic` is the default and what any missing choice falls back to.
 
-A theme changes colours, fills, fonts, pictures, effect styles and sounds. It cannot move or resize
+A theme changes colours, fills, typefaces, pictures, effect styles and sounds. It cannot move or resize
 anything, or change how long an effect lasts.
 
 ## Installing and updating

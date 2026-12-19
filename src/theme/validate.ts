@@ -3,7 +3,8 @@
 // token, a misspelt one, a value that would break the stylesheet.
 
 import {
-  ART, ART_FILES, EFFECTS, SLOTS, SOUND_EVENTS, SOUND_LIMITS, STYLE_SLOTS, SoundRecipe, StyleSlotId, TOKENS, TokenKind, WAVES,
+  ART, ART_FILES, EFFECTS, FONT_FILES, FONT_LIMIT, SLOTS, SOUND_EVENTS, SOUND_FILES, SOUND_LIMITS, STYLE_SLOTS, SoundFile,
+  SoundRecipe, StyleSlotId, TOKENS, ThemeFont, TokenKind, WAVES, isSoundFile,
 } from './slots';
 import { Theme, ThemeFile } from './types';
 
@@ -17,8 +18,14 @@ const VAR = /var\(\s*--([a-z0-9-]+)\s*\)/g;
  * custom property is relative to.
  */
 export const ASSET = /url\((themes\/[a-z0-9][a-z0-9-]*\/(?:[A-Za-z0-9_-]+[./])*[A-Za-z0-9_-]+\.[a-z0-9]+)\)/g;
-/** A picture: the same kind of file, written bare. */
-const PICTURE = new RegExp(`^themes/[a-z0-9][a-z0-9-]*/(?:[A-Za-z0-9_-]+[./])*[A-Za-z0-9_-]+\\.(?:${ART_FILES.join('|')})$`);
+/** A file of a given kind, written bare. */
+const fileOf = (kinds: readonly string[]) =>
+  new RegExp(`^themes/[a-z0-9][a-z0-9-]*/(?:[A-Za-z0-9_-]+[./])*[A-Za-z0-9_-]+\\.(?:${kinds.join('|')})$`);
+const PICTURE = fileOf(ART_FILES);
+const RECORDING = fileOf(SOUND_FILES);
+const FONT_FILE = fileOf(FONT_FILES);
+const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,39}$/;
+const WEIGHT = /^[1-9]00( [1-9]00)?$/;
 /** In place of a picture: none, whatever the theme this one extends has there. */
 export const NO_ART = 'none';
 
@@ -31,6 +38,12 @@ export function assetsIn(file: ThemeFile): string[] {
       if (name in ART[slot]) { if (value !== NO_ART) found.add(value); continue; }
       for (const match of value.matchAll(ASSET)) found.add(match[1]);
     }
+  }
+  for (const sound of Object.values(file.sounds ?? {})) {
+    if (sound && typeof sound === 'object' && isSoundFile(sound) && typeof sound.file === 'string') found.add(sound.file);
+  }
+  for (const font of Array.isArray(file.fonts) ? file.fonts : []) {
+    if (font && typeof font.file === 'string') found.add(font.file);
   }
   return [...found];
 }
@@ -78,9 +91,18 @@ function checkValue(kind: TokenKind, value: unknown, where: string, known: Set<s
 }
 
 function checkSound(recipe: unknown, where: string): string | null {
-  if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) return `${where} must be a sound recipe`;
-  const r = recipe as Partial<SoundRecipe>;
+  if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) return `${where} must be a sound recipe or a sound file`;
   const num = (v: unknown, low: number, high: number) => typeof v === 'number' && Number.isFinite(v) && v >= low && v <= high;
+  if ('file' in recipe) {
+    const f = recipe as Partial<SoundFile>;
+    if (typeof f.file !== 'string' || !RECORDING.test(f.file)) {
+      return `${where}.file must be an audio file of the theme's own, written themes/<theme>/<file> and ending in ${SOUND_FILES.join(', ')}`;
+    }
+    if (f.volume !== undefined && !num(f.volume, 0, 1)) return `${where}.volume must be between 0 and 1`;
+    const extra = Object.keys(f).filter((k) => !['file', 'volume'].includes(k));
+    return extra.length ? `${where} has unknown settings: ${extra.join(', ')}` : null;
+  }
+  const r = recipe as Partial<SoundRecipe>;
   if (!WAVES.includes(r.wave as never)) return `${where}.wave must be one of ${WAVES.join(', ')}`;
   if (!Array.isArray(r.notes) || r.notes.length < 1 || r.notes.length > SOUND_LIMITS.notes
     || !r.notes.every((n) => num(n, SOUND_LIMITS.hertz[0], SOUND_LIMITS.hertz[1]))) {
@@ -98,6 +120,26 @@ function checkPicture(value: unknown, where: string): string | null {
   if (value === NO_ART) return null;
   return typeof value === 'string' && PICTURE.test(value) ? null
     : `${where} must be an image file of the theme's own, written themes/<theme>/<file> and ending in ${ART_FILES.join(', ')}, or "${NO_ART}"`;
+}
+
+function checkFonts(fonts: unknown, label: string): string[] {
+  if (!Array.isArray(fonts)) return [`${label}.fonts must be a list`];
+  if (fonts.length > FONT_LIMIT) return [`${label}.fonts may list at most ${FONT_LIMIT} files`];
+  const problems: string[] = [];
+  fonts.forEach((font: unknown, i) => {
+    const where = `${label}.fonts[${i}]`;
+    if (!font || typeof font !== 'object' || Array.isArray(font)) { problems.push(`${where} must be an object`); return; }
+    const f = font as Partial<ThemeFont>;
+    if (typeof f.family !== 'string' || !FAMILY.test(f.family)) problems.push(`${where}.family must be a plain name: letters, digits, spaces and hyphens`);
+    if (typeof f.file !== 'string' || !FONT_FILE.test(f.file)) {
+      problems.push(`${where}.file must be a font file of the theme's own, written themes/<theme>/<file> and ending in ${FONT_FILES.join(', ')}`);
+    }
+    if (f.weight !== undefined && (typeof f.weight !== 'string' || !WEIGHT.test(f.weight))) problems.push(`${where}.weight must be a weight such as "700", or a range such as "400 900"`);
+    if (f.style !== undefined && f.style !== 'normal' && f.style !== 'italic') problems.push(`${where}.style must be "normal" or "italic"`);
+    const extra = Object.keys(f).filter((k) => !['family', 'file', 'weight', 'style'].includes(k));
+    if (extra.length) problems.push(`${where} has unknown settings: ${extra.join(', ')}`);
+  });
+  return problems;
 }
 
 /** What a slot must contain, by key. */
@@ -128,6 +170,7 @@ export function problemsInFile(file: unknown): string[] {
   const known = knownVars();
   for (const key of Object.keys(f)) {
     if (['id', 'name', 'extends'].includes(key)) continue;
+    if (key === 'fonts') { problems.push(...checkFonts(f.fonts, label)); continue; }
     if (!SLOTS.includes(key as never)) { problems.push(`${label}: "${key}" is not a slot`); continue; }
     const slot = f[key];
     if (!slot || typeof slot !== 'object' || Array.isArray(slot)) { problems.push(`${label}.${key} must be an object`); continue; }
@@ -191,7 +234,10 @@ export function buildThemes(files: readonly unknown[]): Map<string, Theme> {
       base = build(file.extends, [...trail, id]);
       if (!base && !trail.includes(file.extends) && !byId.has(file.extends)) problems.push(`${id} extends ${file.extends}, which does not exist`);
     }
-    const theme: Theme = { id: file.id, name: file.name };
+    // Its own typefaces after those of the theme it extends, each file once.
+    const fonts = [...(base?.fonts ?? []), ...(Array.isArray(file.fonts) ? file.fonts : [])]
+      .filter((font, i, all) => font && all.findIndex((other) => other && other.file === font.file) === i);
+    const theme: Theme = { id: file.id, name: file.name, fonts };
     for (const slot of SLOTS) {
       const own = file[slot] as Record<string, unknown> | undefined;
       const from = base?.[slot] as Record<string, unknown> | undefined;

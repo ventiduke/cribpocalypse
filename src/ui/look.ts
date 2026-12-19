@@ -1,5 +1,6 @@
 // Puts the chosen look on the page: the theme's values as CSS custom
-// properties on the root element, the browser's bar colour, and the sound set.
+// properties on the root element, the browser's bar colour, its typefaces and
+// the sound set.
 // The look's pictures (card faces, suit shapes, the board) are kept here for
 // the components that draw them.
 
@@ -15,6 +16,29 @@ let art: LookArt = NO_ART;
 const watchers = new Set<() => void>();
 /** Pictures being fetched ahead of need, held so the browser does not drop them. */
 const fetching: HTMLImageElement[] = [];
+/** The typefaces this module has given the page, by what they are, so a later look can take them away. */
+const faces = new Map<string, FontFace>();
+
+/** Gives the page a look's typefaces. The browser fetches a file only when something on screen uses it. */
+function applyFonts(fonts: ResolvedLook['fonts']): void {
+  if (typeof FontFace === 'undefined' || !document.fonts) return;
+  const wanted = new Map(fonts.map((font) => [JSON.stringify(font), font]));
+  for (const [key, face] of faces) {
+    if (wanted.has(key)) continue;
+    document.fonts.delete(face);
+    faces.delete(key);
+  }
+  for (const [key, font] of wanted) {
+    if (faces.has(key)) continue;
+    try {
+      const face = new FontFace(font.family, `url("${font.url}")`, { weight: font.weight, style: font.style, display: 'swap' });
+      document.fonts.add(face);
+      faces.set(key, face);
+    } catch {
+      // A typeface the browser will not take: the font list's next name is used.
+    }
+  }
+}
 
 export function resolve(look: unknown): ResolvedLook {
   return resolveLook(THEMES, cleanLook(look, DEFAULT_THEME), DEFAULT_THEME, new URL('.', document.baseURI).href);
@@ -29,6 +53,7 @@ export function applyLook(look: unknown): ResolvedLook {
   root.style.setProperty('color-scheme', resolved.scheme);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved.browserBar);
   setSoundSet(resolved.sounds);
+  applyFonts(resolved.fonts);
   // The same pictures as before are left alone, so that nothing is redrawn for no reason.
   if (JSON.stringify(resolved.art) !== JSON.stringify(art)) {
     art = resolved.art;
