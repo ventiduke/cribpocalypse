@@ -26,7 +26,7 @@ Update this table whenever a milestone lands.
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 | M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry, two-phone play and leaderboards are in |
-| M11 | Themes: the look and sound as swappable data | Two themes, chosen on the title screen: Classic felt and Quantum Resonance, the second with pictures for court cards, ace and board |
+| M11 | Themes: the look and sound as swappable data | Three themes, chosen on the title screen: Classic felt, Quantum Resonance and Deco Stone Cats, the last two with pictures for court cards, ace and board |
 | M12 | Installable: home-screen app, offline play, updates | Built; checked in a desktop browser, not yet on a phone |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
@@ -586,6 +586,12 @@ a player can choose, are files to add and not code to change.
       one colour family, because dark text could not be read on its purple end; and the peg
       holes are lighter than the board, because the board is nearly black. Classic is still the
       default.
+- [x] **A third theme.** Deco Stone Cats: a theme file and twelve pictures (two backdrops, a
+      card back, the board, jack, queen, king, ace and the four suit shapes), the first theme
+      with its own suits. Kept in `art/deco-stone-cats/` as handed over, with two colours
+      changed because the contrast check refused them: the main button is a brighter jade,
+      because dark text could not be read on the dark one, and the darkest board tone is
+      lifted so the peg holes show against it. The pictures are used as drawn.
 - [x] **Pictures.** The cards and the board can be given image files as well as colours, each
       one optional. A card's picture covers its face (`face-K` for all four kings, `face-KS` for
       one); the rank and suit are still drawn by the game, on a plate in the top left corner, so
