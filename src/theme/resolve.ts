@@ -1,8 +1,8 @@
 // From a player's choice of look to what the screen and the speaker need.
 
-import { EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SlotId, SoundEvent, SoundRecipe, TOKENS } from './slots';
-import { Look, ResolvedLook, Theme } from './types';
-import { ASSET } from './validate';
+import { CARD_RANKS, CARD_SUITS, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SlotId, SoundEvent, SoundRecipe, TOKENS } from './slots';
+import { Look, LookArt, ResolvedLook, Theme } from './types';
+import { ASSET, NO_ART } from './validate';
 
 /** `#1a2b3c` or `#abc` as `26 43 60`, the form the stylesheet uses to set a colour's opacity. */
 export function rgbOf(hex: string): string {
@@ -58,8 +58,10 @@ export function resolveLook(
   };
   const vars: Record<string, string> = {};
   let scheme: 'light' | 'dark' = 'dark';
+  const chosen = {} as Record<typeof STYLE_SLOTS[number], Record<string, string>>;
   for (const slot of STYLE_SLOTS) {
     const values = pick(slot);
+    chosen[slot] = values;
     for (const [name, spec] of Object.entries(TOKENS[slot])) {
       const value = values[name];
       if (spec.kind === 'scheme') { scheme = value === 'light' ? 'light' : 'dark'; continue; }
@@ -70,8 +72,23 @@ export function resolveLook(
   const effects = pick('effects');
   for (const effect of Object.keys(EFFECTS)) vars[`--fx-${effect}`] = effects[effect];
   const sounds = pick('sounds');
+  const picture = (values: Record<string, string>, name: string): string | null => {
+    const path = values[name];
+    return path && path !== NO_ART ? `${assetBase}${path}` : null;
+  };
+  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art') };
+  for (const suit of CARD_SUITS) {
+    const shape = picture(chosen.cards, `suit-${suit}`);
+    if (shape) art.suits[suit] = shape;
+    for (const rank of CARD_RANKS) {
+      // The card's own picture if it has one, otherwise the one its rank shares.
+      const own = chosen.cards[`face-${rank}${suit}`];
+      const face = own === NO_ART ? null : picture(chosen.cards, own ? `face-${rank}${suit}` : `face-${rank}`);
+      if (face) art.faces[`${rank}${suit}`] = face;
+    }
+  }
   return {
-    from, vars, scheme,
+    from, vars, scheme, art,
     browserBar: vars['--browser-bar'],
     sounds: Object.fromEntries(SOUND_EVENTS.map((event) => [event, sounds[event]])) as Record<SoundEvent, SoundRecipe>,
   };

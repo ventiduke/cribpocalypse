@@ -3,7 +3,7 @@
 // token, a misspelt one, a value that would break the stylesheet.
 
 import {
-  EFFECTS, SLOTS, SOUND_EVENTS, SOUND_LIMITS, STYLE_SLOTS, SoundRecipe, StyleSlotId, TOKENS, TokenKind, WAVES,
+  ART, ART_FILES, EFFECTS, SLOTS, SOUND_EVENTS, SOUND_LIMITS, STYLE_SLOTS, SoundRecipe, StyleSlotId, TOKENS, TokenKind, WAVES,
 } from './slots';
 import { Theme, ThemeFile } from './types';
 
@@ -17,6 +17,23 @@ const VAR = /var\(\s*--([a-z0-9-]+)\s*\)/g;
  * custom property is relative to.
  */
 export const ASSET = /url\((themes\/[a-z0-9][a-z0-9-]*\/(?:[A-Za-z0-9_-]+[./])*[A-Za-z0-9_-]+\.[a-z0-9]+)\)/g;
+/** A picture: the same kind of file, written bare. */
+const PICTURE = new RegExp(`^themes/[a-z0-9][a-z0-9-]*/(?:[A-Za-z0-9_-]+[./])*[A-Za-z0-9_-]+\\.(?:${ART_FILES.join('|')})$`);
+/** In place of a picture: none, whatever the theme this one extends has there. */
+export const NO_ART = 'none';
+
+/** Every file of its own a theme file mentions, as written: `themes/<theme>/<file>`. */
+export function assetsIn(file: ThemeFile): string[] {
+  const found = new Set<string>();
+  for (const slot of STYLE_SLOTS) {
+    for (const [name, value] of Object.entries(file[slot] ?? {})) {
+      if (typeof value !== 'string') continue;
+      if (name in ART[slot]) { if (value !== NO_ART) found.add(value); continue; }
+      for (const match of value.matchAll(ASSET)) found.add(match[1]);
+    }
+  }
+  return [...found];
+}
 
 /** Every name the stylesheet can be given: each token, and `-rgb` beside each colour. */
 export function knownVars(): Set<string> {
@@ -77,11 +94,22 @@ function checkSound(recipe: unknown, where: string): string | null {
   return extra.length ? `${where} has unknown settings: ${extra.join(', ')}` : null;
 }
 
-/** What a slot may contain, by key. */
+function checkPicture(value: unknown, where: string): string | null {
+  if (value === NO_ART) return null;
+  return typeof value === 'string' && PICTURE.test(value) ? null
+    : `${where} must be an image file of the theme's own, written themes/<theme>/<file> and ending in ${ART_FILES.join(', ')}, or "${NO_ART}"`;
+}
+
+/** What a slot must contain, by key. */
 function slotKeys(slot: string): string[] {
   if (slot === 'effects') return Object.keys(EFFECTS);
   if (slot === 'sounds') return [...SOUND_EVENTS];
   return Object.keys(TOKENS[slot as StyleSlotId]);
+}
+
+/** The pictures a slot may also contain. */
+function artKeys(slot: string): string[] {
+  return STYLE_SLOTS.includes(slot as never) ? Object.keys(ART[slot as StyleSlotId]) : [];
 }
 
 /**
@@ -104,8 +132,14 @@ export function problemsInFile(file: unknown): string[] {
     const slot = f[key];
     if (!slot || typeof slot !== 'object' || Array.isArray(slot)) { problems.push(`${label}.${key} must be an object`); continue; }
     const allowed = slotKeys(key);
+    const pictures = artKeys(key);
     for (const [name, value] of Object.entries(slot)) {
       const where = `${label}.${key}.${name}`;
+      if (pictures.includes(name)) {
+        const problem = checkPicture(value, where);
+        if (problem) problems.push(problem);
+        continue;
+      }
       if (!allowed.includes(name)) { problems.push(`${where} is not something the ${key} slot has`); continue; }
       let problem: string | null;
       if (key === 'sounds') problem = checkSound(value, where);

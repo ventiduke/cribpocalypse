@@ -1,6 +1,12 @@
 // The cribbage board: three streets of 40 holes, one track per team, and a
 // finish hole. Each team has two pegs that leapfrog, and a coloured trail from
 // the start to its front peg so the standing reads at a glance.
+//
+// A theme may supply a picture for the board's surface. It is laid over the
+// wood and cut to the board's shape; everything that shows the score is still
+// drawn here, on top of it, so the holes are where the game says they are.
+
+import { useArt } from '../look';
 
 const HOLE = 10;
 const GROUP_GAP = 5;
@@ -37,6 +43,7 @@ interface Props {
 }
 
 export function Board({ scores, backPegs, colors }: Props) {
+  const picture = useArt().board;
   const teams = scores.length;
   const height = TOP * 2 + STREET_GAP * 2 + TRACK_GAP * (teams - 1);
   const holes: Point[] = [];
@@ -60,8 +67,16 @@ export function Board({ scores, backPegs, colors }: Props) {
           <stop offset="0" className="board-trim-1" />
           <stop offset="1" className="board-trim-2" />
         </linearGradient>
+        <clipPath id="board-shape"><rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" /></clipPath>
       </defs>
       <rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" fill="url(#wood)" stroke="url(#brass)" strokeWidth="1.6" />
+      {picture && (
+        <>
+          <image href={picture} x="1" y="1" width={WIDTH - 2} height={height - 2}
+            preserveAspectRatio="xMidYMid slice" clipPath="url(#board-shape)" />
+          <rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" fill="none" stroke="url(#brass)" strokeWidth="1.6" />
+        </>
+      )}
       {[0, 1, 2].map((street) => (
         <rect key={street} x={LEFT - 5} y={TOP + street * STREET_GAP - 5}
           width={STREET_LENGTH + 10} height={TRACK_GAP * (teams - 1) + 10} rx="5" className="board-street" />

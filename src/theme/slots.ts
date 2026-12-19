@@ -6,6 +6,10 @@
 //
 // A theme changes how things look and sound. It cannot change where things
 // are, how big they are, or how long anything takes: none of that is listed.
+//
+// Besides its tokens, which a slot must supply in full, the cards and the board
+// can be given pictures (`ART` below). Those are optional, one by one: a card
+// with no picture is drawn the usual way.
 
 export const SLOTS = ['table', 'cards', 'board', 'effects', 'sounds'] as const;
 export type SlotId = typeof SLOTS[number];
@@ -108,6 +112,41 @@ export const TOKENS: Record<StyleSlotId, Record<string, TokenSpec>> = {
     'peg-line': color('The outline of a peg.'),
   },
 };
+
+/** The cards, named as the game names them: a rank then a suit, such as `10S` or `KH`. */
+export const CARD_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
+export const CARD_SUITS = ['S', 'H', 'D', 'C'] as const;
+export type CardSuit = typeof CARD_SUITS[number];
+const SUIT_WORDS: Record<CardSuit, string> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
+
+/**
+ * The pictures a theme may supply. Each is one image file of the theme's own,
+ * written `themes/<theme>/<file>`, or `none` to drop one the theme it extends
+ * has. None is required.
+ *
+ * A card's picture covers its whole face; the rank and suit are still drawn by
+ * the game, on a plate in the top left corner, so a hand stays readable at any
+ * size. `face-K` is used for all four kings unless `face-KS` and so on are given.
+ * A suit's picture is used as a stencil: only its shape counts, and it is
+ * filled with `ink` or `red`. The board's picture replaces the wood; the holes,
+ * lines and pegs are drawn over it.
+ */
+export const ART: Record<StyleSlotId, Record<string, { what: string }>> = {
+  table: {},
+  cards: {
+    ...Object.fromEntries(CARD_SUITS.map((suit) => [`suit-${suit}`, { what: `The shape of the ${SUIT_WORDS[suit]} symbol.` }])),
+    ...Object.fromEntries(CARD_RANKS.map((rank) => [`face-${rank}`, { what: `The face of every ${rank}, whatever its suit.` }])),
+    ...Object.fromEntries(CARD_RANKS.flatMap((rank) => CARD_SUITS.map((suit) => [
+      `face-${rank}${suit}`, { what: `The face of the ${rank} of ${SUIT_WORDS[suit]}.` },
+    ]))),
+  },
+  board: {
+    'board-art': { what: 'The surface of the board, in place of the wood.' },
+  },
+};
+
+/** The kinds of image file a picture may be. */
+export const ART_FILES = ['webp', 'png', 'jpg', 'jpeg', 'svg', 'avif'] as const;
 
 /**
  * The effects a theme can restyle, and the styles that exist for each. A style

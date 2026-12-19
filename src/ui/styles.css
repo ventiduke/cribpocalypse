@@ -90,6 +90,23 @@ button { font: inherit; color: inherit; }
   display: grid; place-items: center;
   font-size: 1.75em; line-height: 1;
 }
+/* A theme's own pictures. The face picture covers the card; the rank and suit stay on a plate over it. */
+.card .face-art { position: absolute; inset: 0; background: center / cover no-repeat; }
+.card.has-art .idx {
+  top: 0; left: 0;
+  padding: 5% 6% 4% 8%;
+  background: rgb(var(--card-rgb) / 0.94);
+  border-radius: 0 0 calc(var(--cw) * 0.09) 0;
+  box-shadow: 0 0 0 1px rgb(var(--shade-rgb) / 0.18);
+}
+.card .suit-art {
+  display: block; width: 0.82em; height: 0.82em;
+  background: currentColor;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.card .idx .suit-art { margin-top: 0.06em; }
 .card.back {
   background: var(--card-back);
   box-shadow: 0 0 0 calc(var(--cw) * 0.045) var(--card) inset, 0 2px 5px rgb(var(--shade-rgb) / 0.45);

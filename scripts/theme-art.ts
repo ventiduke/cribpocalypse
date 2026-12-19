@@ -1,0 +1,198 @@
+// Takes a folder of pictures made for a theme and gets them ready for the game.
+//
+//   npm run theme:art -- <theme-id> <folder>
+//
+// The folder holds image files named for what they are (the list is PICTURES
+// below, and in the README), and may hold the theme itself as theme.json.
+// Each picture is cut to the shape the game shows it at, shrunk to the size it
+// is needed at, and written to public/themes/<theme-id>/. Card faces, suit
+// shapes and the board picture are then entered in data/themes/<theme-id>.json.
+// The fills (table, home, card-back, panel) are named by that file itself, as
+// url(themes/<theme-id>/table.png) and so on; where it names a picture by the
+// kind of file it was handed in as, that is put right. Nothing in the folder
+// is changed.
+
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { ART } from '../src/theme/slots';
+import { ThemeFile } from '../src/theme/types';
+import { assetsIn, buildThemes } from '../src/theme/validate';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+interface Shape {
+  /** The slot whose picture list this belongs in, if the script enters it in the theme file. */
+  slot?: 'cards' | 'board';
+  /** Cut to exactly this size, keeping the middle. */
+  cut?: [number, number];
+  /** How much of the picture may be cut away before it is worth mentioning. A fifth, unless given. */
+  spare?: number;
+  /** Or shrunk to fit inside this size, keeping its own proportions. */
+  within?: [number, number];
+  /** A stencil: only the shape is kept. */
+  stencil?: boolean;
+  quality?: number;
+}
+
+// A card is 5 wide to 7 tall, and at most 92 points wide on screen: 360 pixels covers a sharp phone.
+const CARD: [number, number] = [360, 504];
+// The board is drawn 489 by 119; three times that covers a wide, sharp screen.
+const BOARD: [number, number] = [1467, 357];
+
+const PICTURES: Record<string, Shape> = {
+  // The table during a game and the title screen: shown filling the window, whatever its shape.
+  table: { within: [1920, 1920], quality: 74 },
+  home: { within: [1920, 1920], quality: 74 },
+  panel: { within: [768, 768], quality: 74 },
+  'card-back': { cut: CARD, quality: 84 },
+  // No picture is made as long and narrow as the board: about half of one is expected to go.
+  'board-art': { slot: 'board', cut: BOARD, spare: 0.6, quality: 80 },
+  ...Object.fromEntries(Object.keys(ART.cards).map((name): [string, Shape] => [
+    name, name.startsWith('suit-') ? { slot: 'cards', stencil: true } : { slot: 'cards', cut: CARD, quality: 84 },
+  ])),
+};
+
+const RASTER = ['.png', '.jpg', '.jpeg', '.webp', '.avif'];
+
+/** `face-ks.PNG` is `face-KS`: the card's name is upper case, whatever the file was saved as. */
+function pictureName(file: string): string {
+  const stem = basename(file, extname(file)).toLowerCase();
+  const card = /^(face|suit)-([a-z0-9]+)$/.exec(stem);
+  return card ? `${card[1]}-${card[2].toUpperCase()}` : stem;
+}
+
+const kb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** A suit shape from a drawing: where the drawing is dark, the stencil is solid. A see-through drawing keeps its own outline. */
+async function stencil(from: string, to: string): Promise<string> {
+  const size = 256;
+  const source = sharp(from);
+  const { hasAlpha } = await source.metadata();
+  const opaque = !hasAlpha || (await source.stats()).isOpaque;
+  const grey = opaque
+    ? sharp(from).flatten({ background: '#ffffff' }).greyscale().negate()
+    : sharp(from).ensureAlpha().extractChannel('alpha');
+  const { data, info } = await grey
+    .trim({ background: '#000000', threshold: 40 })
+    .resize(size, size, { fit: 'contain', background: '#000000' })
+    .normalise()
+    .raw().toBuffer({ resolveWithObject: true });
+  const pixels = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) pixels[i * 4 + 3] = data[i * info.channels];
+  await sharp(pixels, { raw: { width: size, height: size, channels: 4 } }).png({ compressionLevel: 9 }).toFile(to);
+  const solid = pixels.filter((_v, i) => i % 4 === 3 && _v > 128).length / (size * size);
+  return solid < 0.08 || solid > 0.9 ? `only ${Math.round(solid * 100)}% of it is solid: is it a dark shape on a plain light ground?` : '';
+}
+
+async function main() {
+  const [id, folder] = process.argv.slice(2);
+  if (!id || !folder || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) {
+    console.error('usage: npm run theme:art -- <theme-id> <folder>\n  <theme-id> is lower-case letters, digits and hyphens');
+    process.exit(1);
+  }
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) { console.error(`${folder} is not a folder`); process.exit(1); }
+
+  const themePath = join(root, 'data/themes', `${id}.json`);
+  const given = join(folder, 'theme.json');
+  if (existsSync(given)) {
+    const theme = JSON.parse(readFileSync(given, 'utf8')) as ThemeFile;
+    if (theme.id !== id) { console.error(`theme.json says its id is "${theme.id}", not "${id}"`); process.exit(1); }
+    writeFileSync(themePath, `${JSON.stringify(theme, null, 2)}\n`);
+    console.log(`theme.json → data/themes/${id}.json`);
+  }
+  if (!existsSync(themePath)) { console.error(`there is no data/themes/${id}.json, and no theme.json in ${folder}`); process.exit(1); }
+  const theme = JSON.parse(readFileSync(themePath, 'utf8')) as ThemeFile;
+
+  const out = join(root, 'public/themes', id);
+  mkdirSync(out, { recursive: true });
+  const notes: string[] = [];
+  const unused: string[] = [];
+  /** What each picture was written as, by name: `table` → `table.webp`. */
+  const made = new Map<string, string>();
+  let entered = 0;
+
+  for (const file of readdirSync(folder).sort()) {
+    const from = join(folder, file);
+    const ext = extname(file).toLowerCase();
+    if (file === 'theme.json' || statSync(from).isDirectory()) continue;
+    const name = pictureName(file);
+    const shape = PICTURES[name];
+    if (!shape || !(RASTER.includes(ext) || (ext === '.svg' && shape.stencil))) { unused.push(file); continue; }
+
+    let written: string;
+    if (ext === '.svg') {
+      const text = readFileSync(from, 'utf8');
+      if (text.length > 20000 || /<script|<foreignObject|<image|href\s*=|url\(|<!ENTITY/i.test(text)) {
+        notes.push(`${file}: left out. A suit shape must be a small plain drawing, with nothing fetched from elsewhere.`);
+        continue;
+      }
+      written = `${name}.svg`;
+      copyFileSync(from, join(out, written));
+      console.log(`${file} → ${written} (${kb(text.length)})`);
+    } else if (shape.stencil) {
+      written = `${name}.png`;
+      const doubt = await stencil(from, join(out, written));
+      if (doubt) notes.push(`${file}: ${doubt}`);
+      console.log(`${file} → ${written} (${kb(statSync(join(out, written)).size)})`);
+    } else {
+      written = `${name}.webp`;
+      const { width = 0, height = 0 } = await sharp(from).metadata();
+      const image = sharp(from).rotate();
+      if (shape.cut) {
+        const [w, h] = shape.cut;
+        image.resize(w, h, { fit: 'cover', position: 'centre' });
+        // How much of the picture the cut throws away, and whether it had to be blown up.
+        const kept = Math.min((width / height) / (w / h), (w / h) / (width / height));
+        if (kept < 1 - (shape.spare ?? 0.2)) notes.push(`${file}: ${Math.round((1 - kept) * 100)}% of it is cut away to fit ${w}:${h}. Only the middle is kept.`);
+        if (width < w * 0.8 || height < h * 0.8) notes.push(`${file}: it is ${width}×${height}, smaller than the ${w}×${h} it is shown at, so it will look soft.`);
+      } else if (shape.within) {
+        image.resize(shape.within[0], shape.within[1], { fit: 'inside', withoutEnlargement: true });
+      }
+      const info = await image.webp({ quality: shape.quality ?? 80 }).toFile(join(out, written));
+      console.log(`${file} (${width}×${height}) → ${written} (${info.width}×${info.height}, ${kb(info.size)})`);
+    }
+
+    made.set(name, written);
+    if (shape.slot) {
+      const slot = (theme[shape.slot] ??= {});
+      slot[name] = `themes/${id}/${written}`;
+      entered += 1;
+    }
+  }
+
+  // A fill that names table.png is pointed at the table.webp that was made from it.
+  let renamed = 0;
+  for (const slot of ['table', 'cards', 'board'] as const) {
+    const values = theme[slot];
+    for (const [key, value] of Object.entries(values ?? {})) {
+      const fixed = value.replace(new RegExp(`themes/${id}/([A-Za-z0-9_-]+)\\.[a-z0-9]+`, 'g'), (all, stem: string) => {
+        const file = made.get(pictureName(stem));
+        return file ? `themes/${id}/${file}` : all;
+      });
+      if (fixed !== value) { values![key] = fixed; renamed += 1; }
+    }
+  }
+  if (entered || renamed) {
+    writeFileSync(themePath, `${JSON.stringify(theme, null, 2)}\n`);
+    console.log(`data/themes/${id}.json: ${entered} picture${entered === 1 ? '' : 's'} entered, ${renamed} file name${renamed === 1 ? '' : 's'} put right`);
+  }
+  const named = new Set(assetsIn(theme));
+  const idle = [...made].filter(([, file]) => !named.has(`themes/${id}/${file}`)).map(([, file]) => file);
+  if (idle.length) notes.push(`made but not used by the theme file: ${idle.join(', ')}. A fill has to name it, as url(themes/${id}/<file>).`);
+  if (unused.length) notes.push(`not used, because the name is not one the game knows: ${unused.join(', ')}`);
+
+  // The same checks the tests make: every theme file sound, and every file a theme names present.
+  const all = readdirSync(join(root, 'data/themes')).filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(join(root, 'data/themes', f), 'utf8')) as ThemeFile);
+  let failed = false;
+  try { buildThemes(all); } catch (error) { failed = true; console.error(`\n${(error as Error).message}`); }
+  const missing = assetsIn(theme).filter((path) => !existsSync(join(root, 'public', path)));
+  if (missing.length) { failed = true; console.error(`\ndata/themes/${id}.json names files that are not there:\n- ${missing.join('\n- ')}`); }
+  if (notes.length) console.log(`\nWorth a look:\n- ${notes.join('\n- ')}`);
+  console.log(failed ? '\nNot ready: see above.' : `\nReady. Run "npm run dev" and choose the theme under More settings.`);
+  process.exit(failed ? 1 : 0);
+}
+
+main();

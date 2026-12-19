@@ -1,4 +1,4 @@
-import { SlotId, SoundEvent, SoundRecipe, StyleSlotId } from './slots';
+import { CardSuit, SlotId, SoundEvent, SoundRecipe, StyleSlotId } from './slots';
 
 /** A theme as it is written in data/themes. Any slot may be left out. */
 export interface ThemeFile {
@@ -36,6 +36,15 @@ export interface ResolvedLook {
   scheme: 'light' | 'dark';
   browserBar: string;
   sounds: Record<SoundEvent, SoundRecipe>;
+  art: LookArt;
+}
+
+/** The pictures a look has, as addresses the page can load. Anything absent is drawn by the game. */
+export interface LookArt {
+  /** By card, such as `KS`. */
+  faces: Record<string, string>;
+  suits: Partial<Record<CardSuit, string>>;
+  board: string | null;
 }
 
 export type StyleSlots = Record<StyleSlotId, Record<string, string>>;

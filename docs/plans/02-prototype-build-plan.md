@@ -26,7 +26,7 @@ Update this table whenever a milestone lands.
 | M8 | Delivery experiments and simulation metrics | Started: shared deck and per-augment numbers are in |
 | M9 | Stretch: mini-games | Done: Speed count and Discard trainer |
 | M10 | Playtest services: feedback, telemetry, two phones, leaderboards | Feedback form, telemetry, two-phone play and leaderboards are in |
-| M11 | Themes: the look and sound as swappable data | The system is in with the current look as its one theme; no second theme yet |
+| M11 | Themes: the look and sound as swappable data | The system is in with the current look as its one theme, and takes pictures for cards and board; no second theme yet |
 
 M0–M5 are Phase 1 of the product plan, M6 finishes its player counts, M7 is Phase 2 and M8 is
 Phase 3.
@@ -67,6 +67,8 @@ index.html, assets/      Built site, committed (do not edit by hand)
 docs/plans/              These plans
 public/                  Static files copied into the build
 scripts/publish.mjs      Copies the Vite output to the repo root
+scripts/theme-art.ts     Gets a folder of pictures ready for a theme (M11)
+docs/theme-prompt.md     A prompt that asks a model for a theme file and its pictures (M11)
 src/index.html           Vite entry page
 src/engine/              Pure rules engine
 src/ai/                  AI players
@@ -542,8 +544,18 @@ a player can choose, are files to add and not code to change.
       or points anywhere but the theme's own files, an effect style that does not exist, a sound
       outside its limits, themes that extend each other in a circle.
 - [ ] **A second theme**, which is the visual direction itself.
-- [ ] Not built: card faces and the board as images (they are drawn by code, in theme colours),
-      audio files, a theme travelling with a shared table, and anything to do with earning or
+- [x] **Pictures.** The cards and the board can be given image files as well as colours, each
+      one optional. A card's picture covers its face (`face-K` for all four kings, `face-KS` for
+      one); the rank and suit are still drawn by the game, on a plate in the top left corner, so
+      a hand reads the same at any size. A suit's picture is a stencil filled with the suit's
+      colour. The board's picture replaces the wood; holes, lines and pegs are drawn over it.
+      `ART` in `src/theme/slots.ts` lists them.
+- [x] **Getting pictures in.** `npm run theme:art -- <id> <folder>` takes a folder of pictures
+      named for what they are, cuts each to the shape it is shown at, shrinks it, writes it to
+      `public/themes/<id>/` and enters it in the theme file. `docs/theme-prompt.md` is a prompt
+      that asks an image-and-text model for a theme file and those pictures.
+- [ ] Not built: audio files, web fonts, pictures for the augment cards, a theme travelling with a
+      shared table, and anything to do with earning or
       buying a cosmetic.
 
 A theme cannot move or resize anything, so the layout that keeps the table on one phone screen is
@@ -556,6 +568,14 @@ of writing the same two font lists became one). Screenshots of 28 screens before
 identical pixel for pixel. A throwaway second theme and card pack, not kept, were used to see
 the picker, a whole theme, a mixed look, an image file, the sound set and a saved choice whose
 theme had gone.
+
+**How pictures were checked.** The classic look has none, and the same 28 screenshots are still
+identical pixel for pixel. The prompt was run through an image-and-text model with an invented
+brief; its theme file passed the checks, and its pictures (three court cards, two suit shapes, a
+card back, a table and a board) went through `theme:art` and were looked at in the game on a
+phone-sized and a wide screen, as a whole theme and as a card pack on the classic table. That
+sample was not kept. Three faults it showed went back into the prompt: colours written with
+transparency, a table drawn with cards already on it, and a board drawn with its own lines.
 
 ## What to do next
 

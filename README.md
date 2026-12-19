@@ -49,12 +49,33 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 - **Values.** A colour is a hex colour. A fill (`backdrop`, `card-back`, `panel-fill` and the
   like) is any CSS background: a colour, a gradient, or an image of the theme's own, written
   `url(themes/<id>/<file>)` with the file in `public/themes/<id>/`. A font is a CSS font list.
-- **Checking.** `npm test` checks every theme file and says what is wrong with it. It also fails
-  if a colour or font is written into `src/ui/styles.css` or a component instead of a token.
+- **Pictures.** The cards and the board can also be given pictures, each one optional
+  (`ART` in `src/theme/slots.ts`). `face-K` pictures all four kings and `face-KS` one of them;
+  the game still draws the rank and suit, on a plate in the top left corner. `suit-S`, `suit-H`,
+  `suit-D` and `suit-C` are stencils, filled with the suit's colour. `board-art` replaces the
+  board's wood; holes, lines and pegs are drawn over it.
+- **Getting pictures in.** Put them in one folder, named for what they are, with the theme file
+  as `theme.json` if it is new, and run `npm run theme:art -- <id> <folder>`. It cuts each
+  picture to shape, shrinks it, writes it to `public/themes/<id>/` and enters it in
+  `data/themes/<id>.json`, then says what is missing or worth a look.
+
+  | File name (any of png, jpg, webp) | What it is | Shape it is cut to |
+  | --- | --- | --- |
+  | `table`, `home` | Backdrops, used by the fills `backdrop` and `backdrop-home` | Kept whole; square works best |
+  | `card-back` | Used by the fill `card-back` | 5:7 |
+  | `face-J`, `face-QH`, `face-A`, ... | A card's face, by rank or by rank and suit | 5:7 |
+  | `suit-S`, `suit-H`, `suit-D`, `suit-C` | A dark shape on a light ground (or an svg) | Square stencil |
+  | `board-art` | The board's surface | The middle band, about 4:1 |
+  | `panel` | A texture for pop-ups, used by the fill `panel-fill` | Kept whole |
+
+  `docs/theme-prompt.md` is a prompt that asks an image-and-text model for exactly these.
+- **Checking.** `npm test` checks every theme file and says what is wrong with it, including a
+  picture it names that is not in `public/themes/`. It also fails if a colour or font is written
+  into `src/ui/styles.css` or a component instead of a token.
 - **Choosing.** "Theme" and "Mix and match" appear under More settings on the title screen once
   there is more than one theme. `classic` is the default and what any missing choice falls back to.
 
-A theme changes colours, fills, fonts, effect styles and sounds. It cannot move or resize
+A theme changes colours, fills, fonts, pictures, effect styles and sounds. It cannot move or resize
 anything, or change how long an effect lasts.
 
 ## Playtest services

@@ -1,8 +1,10 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import classic from '../data/themes/classic.json';
+import { fullDeck } from '../src/engine/cards';
 import {
+  ART, CARD_RANKS, CARD_SUITS, assetsIn,
   DEFAULT_THEME, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, THEMES, TOKENS, ThemeFile, buildThemes, choicesFor,
   cleanLook, knownVars, lookOf, problemsInFile, resolveLook, rgbOf, tonesOf, wholeOf, wholeThemes,
 } from '../src/theme';
@@ -28,6 +30,114 @@ describe('the themes that ship', () => {
     expect(new Set(names).size).toBe(names.length);
     // No token may be mistaken for another one's opacity form.
     expect(names.filter((n) => n.endsWith('-rgb') || n.startsWith('fx-'))).toEqual([]);
+  });
+});
+
+describe('the files a theme uses', () => {
+  const files = readdirSync(join(root, 'data/themes')).filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(join(root, 'data/themes', f), 'utf8')) as ThemeFile);
+
+  test('every image a theme names is in public/themes', () => {
+    const missing = files.flatMap((theme) => assetsIn(theme).filter((path) => !existsSync(join(root, 'public', path)))
+      .map((path) => `${theme.id}: ${path}`));
+    expect(missing).toEqual([]);
+  });
+
+  test('the files a theme mentions are found wherever they are written', () => {
+    expect(assetsIn(file({
+      id: 'pack',
+      table: { backdrop: 'url(themes/pack/bg.webp) center / cover, url(themes/pack/grain.png)' },
+      cards: { 'card-back': 'url(themes/pack/back.webp)', 'face-K': 'themes/pack/face-K.webp', 'face-QS': 'none' },
+      board: { 'board-art': 'themes/pack/board.webp' },
+    })).sort()).toEqual([
+      'themes/pack/back.webp', 'themes/pack/bg.webp', 'themes/pack/board.webp', 'themes/pack/face-K.webp', 'themes/pack/grain.png',
+    ]);
+  });
+});
+
+describe('the prompt for making a theme', () => {
+  const prompt = /````text\n([\s\S]*?)````/.exec(readFileSync(join(root, 'docs/theme-prompt.md'), 'utf8'))?.[1] ?? '';
+
+  test('names every value a theme must supply, and says how many there are', () => {
+    for (const slot of STYLE_SLOTS) {
+      const names = Object.keys(TOKENS[slot]);
+      expect(names.filter((name) => !new RegExp(`(^|[\\s,])${name}[ ,(:]`, 'm').test(prompt)), slot).toEqual([]);
+      expect(prompt).toContain(`${slot.toUpperCase()} KEYS (${names.length})`);
+      expect(prompt).toContain(`all ${names.length} ${slot} keys`);
+    }
+  });
+
+  test('names only pictures the game can use', () => {
+    const files = [...prompt.matchAll(/\b((?:face|suit)-[A-Za-z0-9]+)\.png/g)].map((m) => m[1]);
+    expect(files.length).toBeGreaterThan(15);
+    expect(files.filter((name) => !(name in ART.cards))).toEqual([]);
+    expect(prompt).toContain('board-art.png');
+  });
+});
+
+describe('pictures', () => {
+  const pack = (cards: Record<string, string>, board: Record<string, string> = {}) => buildThemes([
+    base, file({ id: 'pack', extends: 'classic', cards, board }),
+  ]);
+  const art = (themes: Map<string, unknown>, id = 'pack') =>
+    resolveLook(themes as never, lookOf(id), 'classic', 'https://x.test/game/').art;
+
+  test('the cards a theme can picture are the cards the game deals', () => {
+    const ids = CARD_SUITS.flatMap((suit) => CARD_RANKS.map((rank) => `${rank}${suit}`));
+    expect(ids.sort()).toEqual(fullDeck().map((card) => card.id).sort());
+    expect(Object.keys(ART.cards)).toHaveLength(4 + 13 + 52);
+    // A picture is never also a token: a slot is whole without it.
+    for (const slot of STYLE_SLOTS) expect(Object.keys(ART[slot]).filter((name) => name in TOKENS[slot])).toEqual([]);
+  });
+
+  test('the classic look has no pictures, and nothing asks it for any', () => {
+    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null });
+  });
+
+  test('a rank\'s picture serves all four suits unless a card has its own', () => {
+    const faces = art(pack({ 'face-K': 'themes/pack/k.webp', 'face-KS': 'themes/pack/ks.webp', 'face-AS': 'themes/pack/as.webp' })).faces;
+    expect(faces).toEqual({
+      KS: 'https://x.test/game/themes/pack/ks.webp',
+      KH: 'https://x.test/game/themes/pack/k.webp',
+      KD: 'https://x.test/game/themes/pack/k.webp',
+      KC: 'https://x.test/game/themes/pack/k.webp',
+      AS: 'https://x.test/game/themes/pack/as.webp',
+    });
+  });
+
+  test('suit shapes and the board picture are passed on with their full address', () => {
+    const got = art(pack({ 'suit-H': 'themes/pack/heart.svg' }, { 'board-art': 'themes/pack/board.webp' }));
+    expect(got.suits).toEqual({ H: 'https://x.test/game/themes/pack/heart.svg' });
+    expect(got.board).toBe('https://x.test/game/themes/pack/board.webp');
+  });
+
+  test('"none" drops a picture the extended theme has, for one card or a whole rank', () => {
+    const themes = buildThemes([
+      base,
+      file({ id: 'pack', extends: 'classic', cards: { 'face-K': 'themes/pack/k.webp', 'face-Q': 'themes/pack/q.webp' }, board: { 'board-art': 'themes/pack/b.webp' } }),
+      file({ id: 'plain', extends: 'pack', cards: { 'face-KH': 'none', 'face-Q': 'none' }, board: { 'board-art': 'none' } }),
+    ]);
+    const got = art(themes, 'plain');
+    expect(Object.keys(got.faces).sort()).toEqual(['KC', 'KD', 'KS']);
+    expect(got.board).toBeNull();
+  });
+
+  test('a picture must be an image file of a theme\'s own', () => {
+    const bad = (value: string) => problemsInFile(file({ id: 'pack', cards: { 'face-K': value } }));
+    for (const value of [
+      'https://example.com/k.png', '//example.com/k.png', '/themes/pack/k.png', 'themes/pack/../../k.png',
+      'url(themes/pack/k.png)', 'themes/pack/k.exe', 'themes/pack/k', 'themes/Pack/k.png', 'data:image/png;base64,AAAA', '',
+    ]) expect(bad(value), value).toHaveLength(1);
+    for (const value of ['themes/pack/k.webp', 'themes/pack/faces/k-2.png', 'themes/other/k.svg', 'none']) expect(bad(value), value).toEqual([]);
+  });
+
+  test('a picture key that does not exist is named, and pictures belong to their own slot', () => {
+    expect(problemsInFile(file({ id: 'pack', cards: { 'face-1': 'themes/pack/a.webp', 'face-KX': 'themes/pack/a.webp', 'board-art': 'themes/pack/a.webp' } }))).toHaveLength(3);
+    expect(problemsInFile(file({ id: 'pack', table: { 'board-art': 'themes/pack/a.webp' } }))).toHaveLength(1);
+  });
+
+  test('a slot is whole without any picture', () => {
+    expect(() => pack({})).not.toThrow();
   });
 });
 

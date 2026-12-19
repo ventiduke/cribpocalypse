@@ -1,11 +1,20 @@
 // Puts the chosen look on the page: the theme's values as CSS custom
 // properties on the root element, the browser's bar colour, and the sound set.
+// The look's pictures (card faces, suit shapes, the board) are kept here for
+// the components that draw them.
 
-import { DEFAULT_THEME, ResolvedLook, THEMES, cleanLook, resolveLook } from '../theme';
+import { useSyncExternalStore } from 'react';
+import { DEFAULT_THEME, LookArt, ResolvedLook, THEMES, cleanLook, resolveLook } from '../theme';
 import { setSoundSet } from './sound';
 
 /** Properties this module has set, so that one a later look does not set is taken away. */
 let applied: string[] = [];
+
+const NO_ART: LookArt = { faces: {}, suits: {}, board: null };
+let art: LookArt = NO_ART;
+const watchers = new Set<() => void>();
+/** Pictures being fetched ahead of need, held so the browser does not drop them. */
+const fetching: HTMLImageElement[] = [];
 
 export function resolve(look: unknown): ResolvedLook {
   return resolveLook(THEMES, cleanLook(look, DEFAULT_THEME), DEFAULT_THEME, new URL('.', document.baseURI).href);
@@ -20,5 +29,27 @@ export function applyLook(look: unknown): ResolvedLook {
   root.style.setProperty('color-scheme', resolved.scheme);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved.browserBar);
   setSoundSet(resolved.sounds);
+  // The same pictures as before are left alone, so that nothing is redrawn for no reason.
+  if (JSON.stringify(resolved.art) !== JSON.stringify(art)) {
+    art = resolved.art;
+    // Fetch the pictures now, so a card does not turn up blank the first time it is dealt.
+    const wanted = new Set([...Object.values(art.faces), ...Object.values(art.suits), ...(art.board ? [art.board] : [])]);
+    fetching.length = 0;
+    for (const src of wanted) { const image = new Image(); image.src = src; fetching.push(image); }
+    for (const tell of watchers) tell();
+  }
   return resolved;
 }
+
+function watch(tell: () => void): () => void {
+  watchers.add(tell);
+  return () => { watchers.delete(tell); };
+}
+
+/** The pictures of the look in use. A component that reads this is redrawn when the look changes. */
+export function useArt(): LookArt {
+  return useSyncExternalStore(watch, () => art);
+}
+
+/** A picture as a CSS value. */
+export const cssUrl = (address: string) => `url("${address}")`;
