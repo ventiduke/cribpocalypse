@@ -3,6 +3,7 @@ import { AI_LEVELS, AiLevel } from '../../ai';
 import { AugmentDef, HeldAugment, augmentDef } from '../../augments';
 import { Card } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
+import { cssUrl, useArt } from '../look';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
@@ -445,10 +446,26 @@ export function distinctAugments(held: HeldAugment[]): { held: HeldAugment; copi
   return out;
 }
 
+/**
+ * An augment's picture, if the look in use has one for it. `fallback` is what
+ * stands in its place when it has not, such as the ✦ mark.
+ */
+export function AugmentArt({ id, className = '', fallback = null }: { id: string; className?: string; fallback?: ReactNode }) {
+  const picture = useArt().augments[id];
+  if (!picture) return <>{fallback}</>;
+  return <span className={`aug-art ${className}`} style={{ backgroundImage: cssUrl(picture) }} aria-hidden="true" />;
+}
+
+/** The ✦ before an augment's name, where it has no picture to stand there instead. */
+export function AugmentMark({ id }: { id: string }) {
+  return useArt().augments[id] ? null : <>✦ </>;
+}
+
 /** The face of an augment card. */
 export function AugmentCard({ def }: { def: AugmentDef }) {
   return (
     <div className={`aug-card rarity-${def.rarity}`}>
+      <AugmentArt id={def.id} className="large" />
       <span className="aug-when">{windowsText(def)}</span>
       <h3>{def.name}</h3>
       <p>{def.text}</p>
@@ -526,7 +543,8 @@ export function AugmentDock({ title, hint, playable, skipLabel, seconds, paused,
           const def = augmentDef(held.id);
           return (
             <button key={held.uid} type="button" className="dock-card" onClick={() => onPlay(held)}>
-              <b>✦ {def.name}{copies > 1 ? ` ×${copies}` : ''}</b>
+              <AugmentArt id={def.id} />
+              <b><AugmentMark id={def.id} />{def.name}{copies > 1 ? ` ×${copies}` : ''}</b>
               <span>{def.summary}</span>
               <em>Tap to play</em>
             </button>
@@ -543,7 +561,7 @@ export function PlayedBanner({ me, player, augment, detail }: { me: number; play
   const def = augmentDef(augment);
   return (
     <div className={`played p${player}`} role="status">
-      <span className="played-mark" aria-hidden="true">✦</span>
+      <AugmentArt id={augment} fallback={<span className="played-mark" aria-hidden="true">✦</span>} />
       <span className="played-text">
         <b>{player === me ? 'You played' : 'Opponent played'} {def.name}</b>
         <span>{detail ?? def.summary}</span>

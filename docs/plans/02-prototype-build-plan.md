@@ -597,8 +597,15 @@ a player can choose, are files to add and not code to change.
       `public/themes/<id>/` and enters it in the theme file. An `adjust.json` beside the pictures
       can say which part of one to use and deepen its tones. `docs/theme-prompt.md` is a prompt
       that asks an image-and-text model for a theme file and those pictures.
-- [ ] Not built: pictures for the augment cards, a theme travelling with a shared table, and
-      anything to do with earning or buying a cosmetic.
+- [x] **Augment pictures.** A theme's cards can carry a picture for any augment, named
+      `augment-<id>`. It appears on the chip, in the pop-up, in the play window and on the
+      played banner; an augment without one keeps its ✦. `theme:art` cuts each to a 384 px
+      square. Quantum Resonance has a first set of fourteen, made from the theme's own style
+      paragraph (kept in `art/quantum-resonance/style.txt`) and meant to be replaced one at a
+      time as better ones are drawn. Classic has none. The prompt in `docs/theme-prompt.md`
+      now asks for them.
+- [ ] Not built: a theme travelling with a shared table, and anything to do with earning or
+      buying a cosmetic.
 
 - [x] **Readable.** The tests measure the colours each theme puts together
       (`src/theme/contrast.ts`): 57 pairs for a whole theme, such as text on a panel, text on

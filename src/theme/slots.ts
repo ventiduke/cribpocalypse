@@ -145,6 +145,25 @@ export const ART: Record<StyleSlotId, Record<string, { what: string }>> = {
   },
 };
 
+/**
+ * Pictures named for things this file does not list. An augment's picture is
+ * `augment-` and the augment's id, such as `augment-recut`: a square picture,
+ * shown small beside the augment's name and larger on its card. The augments
+ * are data (data/augments), so which ids exist is checked by the tests and by
+ * `npm run theme:art`, not here.
+ */
+export const ART_PREFIXES: Record<StyleSlotId, Record<string, { what: string }>> = {
+  table: {},
+  cards: { 'augment-': { what: 'The picture on an augment\'s card, by the augment\'s id.' } },
+  board: {},
+};
+
+/** True if `name` is a picture the slot can be given. */
+export function isArt(slot: StyleSlotId, name: string): boolean {
+  if (name in ART[slot]) return true;
+  return Object.keys(ART_PREFIXES[slot]).some((prefix) => name.startsWith(prefix) && /^[a-z0-9][a-z0-9-]{0,39}$/.test(name.slice(prefix.length)));
+}
+
 /** The kinds of image file a picture may be. */
 export const ART_FILES = ['webp', 'png', 'jpg', 'jpeg', 'svg', 'avif'] as const;
 

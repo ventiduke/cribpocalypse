@@ -61,6 +61,8 @@ export interface LookArt {
   faces: Record<string, string>;
   suits: Partial<Record<CardSuit, string>>;
   board: string | null;
+  /** By augment id, such as `recut`. */
+  augments: Record<string, string>;
 }
 
 export type StyleSlots = Record<StyleSlotId, Record<string, string>>;

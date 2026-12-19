@@ -19,6 +19,7 @@ THEME BRIEF
   four suits | 12 pictures: one for every jack, queen and king]
 - Aces: [no pictures | 1 picture used for all four | 4 pictures]
 - Suit symbols: [the standard ones | 4 shapes of your own]
+- Power-up pictures: [none | all 14]
 
 HOW THE GAME USES A THEME
 The layout is fixed. A theme supplies colours, fills, fonts and pictures.
@@ -30,6 +31,10 @@ Screens are dark with light text; keep "scheme" as "dark".
 - Suit symbols. The standard ones, or four shapes you supply. Either way
   the game fills them with the "ink" colour (spades, clubs) or the "red"
   colour (hearts, diamonds).
+- Power-ups. Special cards a player holds and plays to bend the rules. Each
+  is shown as a small coloured chip with its name, and as a larger card when
+  it is opened. A power-up with a picture shows it as a small square beside
+  the name and a larger square on the card.
 - Scoring board. A wide strip at the top of the table. You supply a picture
   of its surface; the game draws the peg holes, lines and pegs on top.
 
@@ -263,6 +268,42 @@ THE PICTURES
 8. panel.png, optional: square, at least 512x512. A very subtle dark texture
    for pop-up surfaces that ordinary text stays readable on. If you make it,
    use it in panel-fill in the JSON; otherwise make panel-fill a gradient.
+
+9. Power-up pictures, only if the brief asks for them: 14 pictures, one for
+   each power-up, named as below. Each is square (1:1), at least 512x512.
+   - One bold emblem or object, centred, filling about 70% of the image, on
+     a plain dark background in the tones of aug-card-fill from the JSON.
+   - It is shown as small as 30 pixels wide, and never larger than 132: a
+     strong silhouette and two or three colours, no fine detail, no scene.
+   - The 14 must be told apart at a glance: a different silhouette for each.
+   - The subjects below are suggestions. Keep the idea, and draw it in the
+     theme's world.
+   augment-captain.png (the crib changes hands): a captain's hat.
+   augment-double-down.png (your pegging points are doubled): two pegs
+     side by side, one behind the other.
+   augment-double-tap.png (the next card scores double): one blank card
+     with two ripples spreading from where it was tapped.
+   augment-double-trouble.png (everyone's pegging points are doubled): two
+     crossed lightning bolts.
+   augment-finders-keepers.png (keep a card back from the crib): a magpie
+     holding something shiny.
+   augment-flush-with-points.png (flushes pay more): a fan of five blank
+     cards, all one colour.
+   augment-mitosis.png (a second starter card is cut): a cell dividing
+     into two.
+   augment-photo-finish.png (the round is counted out before anyone wins):
+     a chequered flag caught in a camera flash.
+   augment-recut.png (a new starter card is cut): a pack of cards cut in
+     two, the top half lifted.
+   augment-shoot-the-moon.png (a worthless hand pays): an arrow flying at
+     a crescent moon.
+   augment-skip-the-line.png (play two cards in a row): a figure leaping
+     over a rope barrier.
+   augment-sticky-fingers.png (take a card from the opponent): a hand
+     pinching one card out of a fan.
+   augment-suit-up.png (one card of each suit pays): a jacket and tie.
+   augment-twinsies.png (cards that match the starter pay): two identical
+     cherries on one stem.
 
 Do not make pictures for the number cards: the game draws those.
 

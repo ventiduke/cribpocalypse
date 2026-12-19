@@ -485,6 +485,18 @@ button.card:disabled { opacity: 1; }
   50% { box-shadow: 0 0 0 4px rgb(var(--aug-rgb) / 0.45), 0 2px 6px rgb(var(--shade-rgb) / 0.4); }
 }
 
+/* An augment's picture, where the look has one: small beside its name, larger on its card. */
+.aug-art {
+  flex: none; display: block; width: 30px; aspect-ratio: 1; border-radius: 7px;
+  background: center / cover no-repeat; box-shadow: 0 0 0 1px rgb(var(--light-rgb) / 0.3);
+}
+.aug-chip:has(.aug-art), .dock-card:has(.aug-art) { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+.aug-chip:has(.aug-art) { padding-left: 4px; }
+.aug-chip .aug-art, .dock-card .aug-art { grid-row: 1 / span 3; align-self: center; }
+.dock-card .aug-art { width: 44px; border-radius: 9px; }
+.aug-art.large { width: min(46%, 132px); border-radius: 12px; box-shadow: 0 0 0 1.5px rgb(var(--aug-rgb) / 0.6), 0 6px 16px rgb(var(--shade-rgb) / 0.5); }
+.played .aug-art { width: 34px; }
+
 .aug-card {
   width: min(100%, 300px);
   display: grid; gap: 8px; justify-items: center; text-align: center;

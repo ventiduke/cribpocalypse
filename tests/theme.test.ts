@@ -2,9 +2,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import classic from '../data/themes/classic.json';
+import { AUGMENTS } from '../src/augments';
 import { fullDeck } from '../src/engine/cards';
 import {
-  ART, CARD_RANKS, CARD_SUITS, assetsIn, colorsIn, contrast, contrastProblems, contrastReport, difference,
+  ART, CARD_RANKS, CARD_SUITS, assetsIn, isArt, colorsIn, contrast, contrastProblems, contrastReport, difference,
   DEFAULT_THEME, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SoundEvent, SoundRecipe, THEMES, TOKENS, ThemeFile, buildThemes, choicesFor,
   cleanLook, knownVars, lookOf, problemsInFile, resolveLook, rgbOf, tonesOf, wholeOf, wholeThemes,
 } from '../src/theme';
@@ -68,10 +69,18 @@ describe('the prompt for making a theme', () => {
   });
 
   test('names only pictures the game can use', () => {
-    const files = [...prompt.matchAll(/\b((?:face|suit)-[A-Za-z0-9]+)\.png/g)].map((m) => m[1]);
+    // `augment-suit-up.png` is an augment's picture, not a suit's: those are checked below.
+    const files = [...prompt.matchAll(/(?<!augment-)\b((?:face|suit)-[A-Za-z0-9]+)\.png/g)].map((m) => m[1]);
     expect(files.length).toBeGreaterThan(15);
     expect(files.filter((name) => !(name in ART.cards))).toEqual([]);
     expect(prompt).toContain('board-art.png');
+  });
+
+  test('asks for a picture for every augment, by its id', () => {
+    const asked = [...prompt.matchAll(/\baugment-([a-z0-9-]+)\.png/g)].map((m) => m[1]).sort();
+    expect(asked).toEqual(Object.keys(AUGMENTS).sort());
+    expect(prompt).toContain(`all ${asked.length}]`);
+    expect(prompt).toContain(`${asked.length} pictures, one for`);
   });
 });
 
@@ -91,7 +100,7 @@ describe('pictures', () => {
   });
 
   test('the classic look has no pictures, and nothing asks it for any', () => {
-    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null });
+    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, augments: {} });
   });
 
   test('a rank\'s picture serves all four suits unless a card has its own', () => {
@@ -398,6 +407,37 @@ describe('whether a theme can be read', () => {
     expect(tweak('table', { you: '#d8684a', opp: '#7f9a3c' }).filter((p) => p.includes('look too alike')).join()).toMatch(
       /^odd: you \(#d8684a\) and opp \(#7f9a3c\) look too alike to green-weak sight: the two players' colours are 1 apart and need 8$/);
     expect(tweak('table', { you: '#f0683c', opp: '#f06a40' }).filter((p) => p.includes('look too alike'))).toHaveLength(3);
+  });
+});
+
+describe('pictures for augments', () => {
+  test('an augment is pictured by its id, in the cards slot', () => {
+    const themes = buildThemes([base, file({
+      id: 'pack', extends: 'classic',
+      cards: { 'augment-recut': 'themes/pack/augment-recut.webp', 'augment-mitosis': 'themes/pack/cell.png', 'augment-captain': 'none' },
+    })]);
+    const look = resolveLook(themes, { ...lookOf('classic'), cards: 'pack' }, 'classic', 'https://game.test/');
+    expect(look.art.augments).toEqual({
+      recut: 'https://game.test/themes/pack/augment-recut.webp', mitosis: 'https://game.test/themes/pack/cell.png',
+    });
+    expect(resolveLook(themes, lookOf('classic'), 'classic').art.augments).toEqual({});
+    expect(isArt('cards', 'augment-double-down')).toBe(true);
+    expect(isArt('cards', 'augment-')).toBe(false);
+    expect(isArt('cards', 'augment-Recut')).toBe(false);
+    expect(isArt('table', 'augment-recut')).toBe(false);
+    expect(isArt('board', 'augment-recut')).toBe(false);
+  });
+
+  test('an augment\'s picture must be a file of the theme\'s own, in the cards slot', () => {
+    expect(problemsInFile(file({ id: 'pack', cards: { 'augment-recut': 'https://elsewhere.test/a.png' } })).join()).toMatch(/must be an image file of the theme's own/);
+    expect(problemsInFile(file({ id: 'pack', table: { 'augment-recut': 'themes/pack/a.png' } })).join()).toMatch(/not something the table slot has/);
+  });
+
+  test('every augment a shipped theme pictures is an augment the game has', () => {
+    const unknown = [...THEMES.values()].flatMap((theme) => Object.keys(theme.cards ?? {})
+      .filter((name) => name.startsWith('augment-') && !(name.slice('augment-'.length) in AUGMENTS))
+      .map((name) => `${theme.id}: ${name}`));
+    expect(unknown).toEqual([]);
   });
 });
 

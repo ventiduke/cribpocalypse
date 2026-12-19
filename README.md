@@ -64,6 +64,12 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   the game still draws the rank and suit, on a plate in the top left corner. `suit-S`, `suit-H`,
   `suit-D` and `suit-C` are stencils, filled with the suit's colour. `board-art` replaces the
   board's wood; holes, lines and pegs are drawn over it.
+- **Augment pictures.** An augment can have a picture too, named `augment-<its id>` (the ids
+  are the file names in `data/augments`). It is shown on the augment's chip, in its pop-up, in
+  the play window and on the banner when it is played. An augment without one keeps its ✦, so a
+  theme can picture some and not others. Quantum Resonance has a first set of fourteen, drawn
+  from the style paragraph in `art/quantum-resonance/style.txt`; to replace one, put a new
+  picture of the same name in that folder and run `theme:art` again.
 - **Getting pictures in.** Put them in one folder, named for what they are, with the theme file
   as `theme.json` if it is new, and run `npm run theme:art -- <id> <folder>`. It cuts each
   picture to shape, shrinks it, writes it to `public/themes/<id>/` and enters it in
@@ -77,6 +83,7 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   | `card-back` | Used by the fill `card-back` | 5:7 |
   | `face-J`, `face-QH`, `face-A`, ... | A card's face, by rank or by rank and suit | 5:7 |
   | `suit-S`, `suit-H`, `suit-D`, `suit-C` | A dark shape on a light ground (or an svg) | Square stencil |
+  | `augment-recut`, `augment-captain`, ... | An augment's emblem, by the augment's id | Square, shown as small as 30 px |
   | `board-art` | The board's surface | The middle band, about 4:1 |
   | `panel` | A texture for pop-ups, used by the fill `panel-fill` | Kept whole |
   | `sound-win`, `sound-card`, ... (mp3, ogg, wav, m4a) | A recording for that sound (the ten names are `SOUND_EVENTS` in `src/theme/slots.ts`) | Copied as it is, and entered in the theme file |

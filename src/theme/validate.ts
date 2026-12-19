@@ -3,8 +3,8 @@
 // token, a misspelt one, a value that would break the stylesheet.
 
 import {
-  ART, ART_FILES, EFFECTS, FONT_FILES, FONT_LIMIT, SLOTS, SOUND_EVENTS, SOUND_FILES, SOUND_LIMITS, STYLE_SLOTS, SoundFile,
-  SoundRecipe, StyleSlotId, TOKENS, ThemeFont, TokenKind, WAVES, isSoundFile,
+  ART_FILES, EFFECTS, FONT_FILES, FONT_LIMIT, SLOTS, SOUND_EVENTS, SOUND_FILES, SOUND_LIMITS, STYLE_SLOTS, SoundFile,
+  SoundRecipe, StyleSlotId, TOKENS, ThemeFont, TokenKind, WAVES, isArt, isSoundFile,
 } from './slots';
 import { Theme, ThemeFile } from './types';
 
@@ -35,7 +35,7 @@ export function assetsIn(file: ThemeFile): string[] {
   for (const slot of STYLE_SLOTS) {
     for (const [name, value] of Object.entries(file[slot] ?? {})) {
       if (typeof value !== 'string') continue;
-      if (name in ART[slot]) { if (value !== NO_ART) found.add(value); continue; }
+      if (isArt(slot, name)) { if (value !== NO_ART) found.add(value); continue; }
       for (const match of value.matchAll(ASSET)) found.add(match[1]);
     }
   }
@@ -149,10 +149,8 @@ function slotKeys(slot: string): string[] {
   return Object.keys(TOKENS[slot as StyleSlotId]);
 }
 
-/** The pictures a slot may also contain. */
-function artKeys(slot: string): string[] {
-  return STYLE_SLOTS.includes(slot as never) ? Object.keys(ART[slot as StyleSlotId]) : [];
-}
+/** True if a slot may also contain a picture of this name. */
+const pictureOf = (slot: string, name: string) => STYLE_SLOTS.includes(slot as never) && isArt(slot as StyleSlotId, name);
 
 /**
  * Everything wrong with a theme file as written: unknown keys and bad values.
@@ -175,10 +173,9 @@ export function problemsInFile(file: unknown): string[] {
     const slot = f[key];
     if (!slot || typeof slot !== 'object' || Array.isArray(slot)) { problems.push(`${label}.${key} must be an object`); continue; }
     const allowed = slotKeys(key);
-    const pictures = artKeys(key);
     for (const [name, value] of Object.entries(slot)) {
       const where = `${label}.${key}.${name}`;
-      if (pictures.includes(name)) {
+      if (pictureOf(key, name)) {
         const problem = checkPicture(value, where);
         if (problem) problems.push(problem);
         continue;

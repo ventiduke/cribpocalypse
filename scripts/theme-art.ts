@@ -4,6 +4,7 @@
 //
 // The folder holds image files named for what they are (the list is PICTURES
 // below, and in the README), and may hold the theme itself as theme.json.
+// An augment's picture is named augment-<its id>, such as augment-recut.
 // Each picture is cut to the shape the game shows it at, shrunk to the size it
 // is needed at, and written to public/themes/<theme-id>/. Card faces, suit
 // shapes and the board picture are then entered in data/themes/<theme-id>.json.
@@ -23,6 +24,9 @@
 //   "deepen": 1.5                        darkens everything but white (1 leaves it alone)
 //   "saturation": 1.3                    strengthens the colours (1 leaves them alone)
 //   "brightness": 1.2                    lightens the whole picture (1 leaves it alone)
+//
+// It may hold style.txt as well: the theme's style paragraph, kept beside the
+// pictures so that a later one can be drawn to match. It is left where it is.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
@@ -64,6 +68,10 @@ const PICTURES: Record<string, Shape> = {
   'board-art': { slot: 'board', cut: BOARD, spare: 0.6, quality: 80 },
   ...Object.fromEntries(Object.keys(ART.cards).map((name): [string, Shape] => [
     name, name.startsWith('suit-') ? { slot: 'cards', stencil: true } : { slot: 'cards', cut: CARD, quality: 84 },
+  ])),
+  // An augment's picture, by its id: square, at most 132 points wide on its card.
+  ...Object.fromEntries(readdirSync(join(root, 'data/augments')).filter((f) => f.endsWith('.json')).map((f): [string, Shape] => [
+    `augment-${basename(f, '.json')}`, { slot: 'cards', cut: [384, 384], spare: 0.35, quality: 82 },
   ])),
 };
 
@@ -136,7 +144,7 @@ async function main() {
   for (const file of readdirSync(folder).sort()) {
     const from = join(folder, file);
     const ext = extname(file).toLowerCase();
-    if (file === 'theme.json' || file === 'adjust.json' || statSync(from).isDirectory()) continue;
+    if (file === 'theme.json' || file === 'adjust.json' || file === 'style.txt' || statSync(from).isDirectory()) continue;
     if (AUDIO.includes(ext) || FONTS.includes(ext)) {
       // A recording or a typeface goes in as it is.
       const stem = basename(file, extname(file));

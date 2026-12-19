@@ -6,6 +6,9 @@ import {
 import { Look, LookArt, LookFont, LookSound, ResolvedLook, Theme } from './types';
 import { ASSET, NO_ART } from './validate';
 
+/** What an augment's picture is called in the cards slot, before its id. */
+const AUGMENT_ART = 'augment-';
+
 /** `#1a2b3c` or `#abc` as `26 43 60`, the form the stylesheet uses to set a colour's opacity. */
 export function rgbOf(hex: string): string {
   const h = hex.slice(1);
@@ -78,7 +81,12 @@ export function resolveLook(
     const path = values[name];
     return path && path !== NO_ART ? `${assetBase}${path}` : null;
   };
-  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art') };
+  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art'), augments: {} };
+  for (const name of Object.keys(chosen.cards)) {
+    if (!name.startsWith(AUGMENT_ART)) continue;
+    const drawn = picture(chosen.cards, name);
+    if (drawn) art.augments[name.slice(AUGMENT_ART.length)] = drawn;
+  }
   for (const suit of CARD_SUITS) {
     const shape = picture(chosen.cards, `suit-${suit}`);
     if (shape) art.suits[suit] = shape;

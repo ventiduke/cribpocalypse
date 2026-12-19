@@ -11,7 +11,7 @@ import { setSoundSet } from './sound';
 /** Properties this module has set, so that one a later look does not set is taken away. */
 let applied: string[] = [];
 
-const NO_ART: LookArt = { faces: {}, suits: {}, board: null };
+const NO_ART: LookArt = { faces: {}, suits: {}, board: null, augments: {} };
 let art: LookArt = NO_ART;
 const watchers = new Set<() => void>();
 /** Pictures being fetched ahead of need, held so the browser does not drop them. */
@@ -58,7 +58,9 @@ export function applyLook(look: unknown): ResolvedLook {
   if (JSON.stringify(resolved.art) !== JSON.stringify(art)) {
     art = resolved.art;
     // Fetch the pictures now, so a card does not turn up blank the first time it is dealt.
-    const wanted = new Set([...Object.values(art.faces), ...Object.values(art.suits), ...(art.board ? [art.board] : [])]);
+    const wanted = new Set([
+      ...Object.values(art.faces), ...Object.values(art.suits), ...Object.values(art.augments), ...(art.board ? [art.board] : []),
+    ]);
     fetching.length = 0;
     for (const src of wanted) { const image = new Image(); image.src = src; fetching.push(image); }
     for (const tell of watchers) tell();
