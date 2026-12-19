@@ -23,6 +23,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { contrastReport } from '../src/theme/contrast';
 import { ART } from '../src/theme/slots';
 import { ThemeFile } from '../src/theme/types';
 import { assetsIn, buildThemes } from '../src/theme/validate';
@@ -213,7 +214,18 @@ async function main() {
   const all = readdirSync(join(root, 'data/themes')).filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(readFileSync(join(root, 'data/themes', f), 'utf8')) as ThemeFile);
   let failed = false;
-  try { buildThemes(all); } catch (error) { failed = true; console.error(`\n${(error as Error).message}`); }
+  try {
+    // Whether the theme can be read: the pairs of colours the game puts together, measured.
+    const built = buildThemes(all).get(theme.id);
+    const { lines, problems } = built ? contrastReport(built) : { lines: [], problems: [] };
+    if (problems.length) {
+      failed = true;
+      console.error(`\nHard to read:\n- ${problems.join('\n- ')}`);
+    } else if (lines.length) {
+      const tightest = [...lines].sort((a, b) => a.got / a.needs - b.got / b.needs)[0];
+      console.log(`contrast: ${lines.length} pairs of colours measured, all readable. The closest call is ${tightest.pair}, ${tightest.got.toFixed(1)} to 1 where ${tightest.needs} is needed.`);
+    }
+  } catch (error) { failed = true; console.error(`\n${(error as Error).message}`); }
   const missing = assetsIn(theme).filter((path) => !existsSync(join(root, 'public', path)));
   if (missing.length) { failed = true; console.error(`\ndata/themes/${id}.json names files that are not there:\n- ${missing.join('\n- ')}`); }
   if (notes.length) console.log(`\nWorth a look:\n- ${notes.join('\n- ')}`);

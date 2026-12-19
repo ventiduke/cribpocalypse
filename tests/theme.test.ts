@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import classic from '../data/themes/classic.json';
 import { fullDeck } from '../src/engine/cards';
 import {
-  ART, CARD_RANKS, CARD_SUITS, assetsIn,
+  ART, CARD_RANKS, CARD_SUITS, assetsIn, colorsIn, contrast, contrastProblems, contrastReport, difference,
   DEFAULT_THEME, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, THEMES, TOKENS, ThemeFile, buildThemes, choicesFor,
   cleanLook, knownVars, lookOf, problemsInFile, resolveLook, rgbOf, tonesOf, wholeOf, wholeThemes,
 } from '../src/theme';
@@ -336,6 +336,68 @@ describe('working out a look', () => {
     expect(rgbOf('#000000')).toBe('0 0 0');
     expect(rgbOf('#fff')).toBe('255 255 255');
     expect(rgbOf('#1a2B3c')).toBe('26 43 60');
+  });
+});
+
+describe('whether a theme can be read', () => {
+  const tweak = (slot: 'table' | 'cards' | 'board', over: Record<string, string>) => {
+    const theme = buildThemes([base, file({ id: 'odd', extends: 'classic', [slot]: over })]).get('odd')!;
+    // A theme that changes one slot is measured for that slot alone; give it the rest to measure the pegs too.
+    return contrastProblems({ ...buildThemes([base]).get('classic')!, ...theme });
+  };
+
+  test('every theme that ships can be read', () => {
+    expect([...THEMES.values()].flatMap(contrastProblems)).toEqual([]);
+    for (const theme of wholeThemes(THEMES)) expect(contrastReport(theme).lines.length, theme.id).toBeGreaterThan(50);
+  });
+
+  test('contrast is measured as WCAG measures it', () => {
+    expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    expect(contrast('#fff', '#ffffff')).toBe(1);
+    expect(contrast('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
+    expect(contrast('#ffffff', '#767676')).toBe(contrast('#767676', '#ffffff'));
+  });
+
+  test('the plain colours in a fill are found, and see-through ones and pictures passed over', () => {
+    expect(colorsIn('#ABC')).toEqual(['#abc']);
+    expect(colorsIn('linear-gradient(135deg, #4de8f4, #4b2d8f 80%)')).toEqual(['#4de8f4', '#4b2d8f']);
+    expect(colorsIn('linear-gradient(#09071466, #090714aa), url(themes/x/table.webp) center / cover')).toEqual([]);
+    expect(colorsIn('url(themes/x/panel.webp) center / cover, #1a1030')).toEqual(['#1a1030']);
+    expect(colorsIn('linear-gradient(var(--panel), rgb(var(--accent-rgb) / 0.3))', { panel: '#10261e', accent: '#e0b85c' })).toEqual(['#10261e']);
+  });
+
+  test('dark text on the dark end of a button is caught', () => {
+    // The main button of a theme as it first arrived: readable at one end only.
+    const problems = tweak('table', { 'on-accent': '#080614', accent: '#4de8f4', 'primary-fill': 'linear-gradient(135deg, #4de8f4, #4b2d8f)' });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^odd: on-accent on primary-fill \(#4b2d8f\) is 2\.\d to 1 and needs 4\.5/);
+  });
+
+  test('faint text, faint suits and a lost peg are caught', () => {
+    expect(tweak('table', { muted: '#4a5a52' }).map((p) => p.split(' is ')[0])).toEqual([
+      'odd: muted on panel', 'odd: muted on panel-fill (#10261e)', 'odd: muted on ground']);
+    expect(tweak('cards', { red: '#f2a6a0' }).map((p) => p.split(' is ')[0])).toEqual([
+      'odd: red on card', 'odd: red on card-face (#efe6cf)']);
+    expect(tweak('table', { you: '#5a3a20' }).some((p) => p.includes('your peg on the board'))).toBe(true);
+    expect(tweak('board', { 'board-hole': '#55341b' }).join('\n')).toMatch(/board-hole on board-wood-2 is 1\.0 to 1 and needs 1\.3/);
+  });
+
+  test('a fill that is only a picture has to say what colour is under it', () => {
+    expect(tweak('table', { 'aug-card-fill': 'url(themes/odd/card.webp) center / cover' })).toEqual([
+      'odd: aug-card-fill has no plain colour to measure text against: put a hex colour under the picture or in the gradient']);
+    expect(tweak('table', { 'aug-card-fill': 'url(themes/odd/card.webp) center / cover, #22133f' })).toEqual([]);
+  });
+
+  test('the two players must look different, to colour-blind players too', () => {
+    expect(difference('#000000', '#ffffff')['most people']).toBeCloseTo(100, 0);
+    expect(difference('#e0b85c', '#e0b85c')['most people']).toBe(0);
+    // A red and a green of the same lightness: far apart to most people, close to some.
+    const apart = difference('#d8684a', '#7f9a3c');
+    expect(apart['most people']).toBeGreaterThan(15);
+    expect(apart['green-weak sight']).toBeLessThan(2);
+    expect(tweak('table', { you: '#d8684a', opp: '#7f9a3c' }).filter((p) => p.includes('look too alike')).join()).toMatch(
+      /^odd: you \(#d8684a\) and opp \(#7f9a3c\) look too alike to green-weak sight: the two players' colours are 1 apart and need 8$/);
+    expect(tweak('table', { you: '#f0683c', opp: '#f06a40' }).filter((p) => p.includes('look too alike'))).toHaveLength(3);
   });
 });
 

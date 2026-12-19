@@ -151,14 +151,27 @@ peg-line (color): outline of a peg; solid, usually white or black
 The card-face pictures, any suit shapes and board-art.png are NOT written in
 the JSON. They are matched to the game by their file names.
 
-RULES THE COLOURS MUST MEET
-- text on panel and on ground: contrast at least 7:1. muted: at least 4.5:1.
-- on-accent on accent, on-warn on warn, on-good on good, on-aug on aug:
-  at least 4.5:1. bright on danger, on good-deep and on aug-fill: at least 4.5:1.
-- ink on card and red on card: at least 4.5:1, and ink and red clearly
-  different from each other in both hue and lightness.
+RULES THE COLOURS MUST MEET (the game measures these and refuses a theme
+that falls short; where a fill is a gradient, every colour in it must pass)
+- text and bright, each on panel, on panel-fill and on ground: at least 7:1.
+- muted, accent, aug, warn, you and opp, each on panel, on panel-fill and on
+  ground: at least 4.5:1.
+- on-accent on accent and on primary-fill; on-warn on warn; on-good on good;
+  on-aug on aug: at least 4.5:1.
+- bright on danger, on good-deep, on aug-fill and on aug-dock-fill: at least
+  4.5:1. aug-soft on aug-fill: at least 4.5:1.
+- accent on aug-fill and on aug-dock-fill; warn-strong on aug-dock-fill: at
+  least 3:1.
+- aug-text on aug-chip-fill; aug on aug-card-fill; aug-muted on
+  aug-dock-fill: at least 4.5:1. aug-card-text on aug-card-fill: at least 7:1.
+- ink on card and on card-face: at least 7:1. red on card and on card-face:
+  at least 4.5:1. ink and red clearly different in both hue and lightness.
 - you and opp: clearly different in hue AND lightness (must be told apart by
-  colour-blind players), and both clearly visible on the board's surface.
+  colour-blind players), and each at least 3:1 on all three board-wood colours.
+- board-line at least 3:1 on all three board-wood colours; board-hole visibly
+  different from them (at least 1.3:1).
+- A fill that carries text (panel-fill, primary-fill, the four aug fills,
+  card-face) must contain at least one plain 7-character hex colour.
 - accent, aug, warn, good and danger must be five visibly different colours.
 
 1C. PICTURE LIST and CONTRAST CHECK: a numbered list of every picture you

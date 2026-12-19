@@ -74,6 +74,12 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
 - **Checking.** `npm test` checks every theme file and says what is wrong with it, including a
   picture it names that is not in `public/themes/`. It also fails if a colour or font is written
   into `src/ui/styles.css` or a component instead of a token.
+- **Readable.** `npm test` also measures the colours a theme puts together (`src/theme/contrast.ts`):
+  text on panels and buttons, suits on cards, pegs and holes on the board, and whether the two
+  players' colours can be told apart, by colour-blind players too. A theme that falls short
+  fails, and the message names the pair and what it needs. Where a fill is a picture, put a
+  plain colour under it (`url(...) center / cover, #1a1030`), since that is what is measured.
+  `npm run theme:art` prints the same report.
 - **Choosing.** "Theme" appears on the title screen, and "Mix and match themes" under More settings, once
   there is more than one theme. `classic` is the default and what any missing choice falls back to.
 

@@ -570,9 +570,19 @@ a player can choose, are files to add and not code to change.
       shared table, and anything to do with earning or
       buying a cosmetic.
 
+- [x] **Readable.** The tests measure the colours each theme puts together
+      (`src/theme/contrast.ts`): 57 pairs for a whole theme, such as text on a panel, text on
+      each end of the main button, a suit on a card, a peg on the board. Ordinary text must reach
+      7 to 1, small print and text on buttons 4.5, shapes 3. The two players' colours, and the
+      black and red suits, must also look different, to red-weak and green-weak sight as well.
+      Run on the two themes it found five shortfalls in Classic, which had never been measured:
+      white on the red and green answer buttons, small print and the timer on a playable
+      augment, and the orange peg on the lightest corner of the board. Four colours were moved
+      slightly to pass (`danger`, `good-deep`, the top of `aug-fill`, `board-wood-1`). It does
+      not look inside pictures, and it does not measure mixes of two themes.
+
 A theme cannot move or resize anything, so the layout that keeps the table on one phone screen is
-out of its reach. It can make text unreadable or two players' colours alike; nothing checks
-contrast yet.
+out of its reach.
 
 **How the move was checked.** The rewritten stylesheet, with the classic values put back in, is
 the old stylesheet declaration for declaration (2,462 of them; the only edit is that three ways
