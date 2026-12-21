@@ -183,76 +183,92 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
     }
   };
 
+  // Three groups, so a wide screen can set them side by side: what this is,
+  // what to do, and the small print. On a tall screen they simply stack.
   return (
     <main className="home lobby">
       <FullscreenButton className="home-fullscreen" />
       <div className="home-card">
-        <h1>Play a friend</h1>
-        {hosting ? (
-          <>
+        <div className="lobby-lead">
+          <h1>Play a friend</h1>
+          {hosting ? (
             <p className="tagline">Your table is open. Give your friend this code, or send them the link.</p>
-            <p className="table-code" aria-label={`Table code ${hosting.code.split('').join(' ')}`}>{hosting.code}</p>
-            <p className="muted" role="status">Waiting for them to join…</p>
-            <div className="home-actions">
-              <button type="button" className="btn primary" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button>
-              <button type="button" className="btn" onClick={() => setHosting(null)}>Back</button>
-            </div>
+          ) : (
+            <>
+              <p className="tagline">Two phones, one game. One of you opens a table, the other joins with its code.</p>
+              <div className="home-fields">
+                <label className="field-label" htmlFor="lobby-name">Your name (optional)</label>
+                <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
+                  autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+              </div>
+            </>
+          )}
+        </div>
+        <div className="lobby-main">
+          {hosting ? (
+            <>
+              <p className="table-code" aria-label={`Table code ${hosting.code.split('').join(' ')}`}>{hosting.code}</p>
+              <p className="muted" role="status">Waiting for them to join…</p>
+              <div className="home-actions">
+                <button type="button" className="btn primary" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button>
+                <button type="button" className="btn" onClick={() => setHosting(null)}>Back</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="home-fields">
+                <span className="field-label" id="lobby-timer">Turn timer for a table you open</span>
+                <div className="segmented" role="radiogroup" aria-labelledby="lobby-timer">
+                  {TURN_TIMERS.map((seconds) => (
+                    <button key={seconds} type="button" role="radio" aria-checked={seconds === timer}
+                      className={seconds === timer ? 'on' : ''} onClick={() => setTimer(seconds)}>{TIMER_LABEL(seconds)}</button>
+                  ))}
+                </div>
+                <span className="muted small">
+                  {timer === 0 ? 'Take as long as you like over each decision.'
+                    : `Each decision has ${timerText(timer)}. When time runs out, the game plays a sensible card for that player.`}
+                </span>
+              </div>
+              <div className="home-actions">
+                <button type="button" className="btn primary" disabled={busy !== ''} onClick={open}>Open a table</button>
+              </div>
+              <form className="home-fields join" onSubmit={(e) => { e.preventDefault(); if (isCode(code)) join(code); }}>
+                <label className="field-label" htmlFor="lobby-code">Join with a code</label>
+                <div className="join-row">
+                  <input id="lobby-code" className="note-name code-input" type="text" inputMode="text" autoCapitalize="characters"
+                    autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={CODE_LENGTH + 2} value={code}
+                    placeholder={'·'.repeat(CODE_LENGTH)} onChange={(e) => setCode(cleanCode(e.target.value))} />
+                  <button type="submit" className="btn" disabled={busy !== '' || !isCode(code)}>Join</button>
+                </div>
+              </form>
+              {isCode(last) && last !== code && (
+                <button type="button" className="link" disabled={busy !== ''} onClick={() => join(last)}>
+                  Back to table {last}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <div className="lobby-foot">
+          {hosting ? (
             <p className="muted small">
               Augments are {hosting.augments ? 'on' : 'off'} at this table
               {hosting.timer > 0 ? `, and each decision has ${timerText(hosting.timer)}` : ''}. It stays open for a day.
             </p>
-          </>
-        ) : (
-          <>
-            <p className="tagline">Two phones, one game. One of you opens a table, the other joins with its code.</p>
-            <div className="home-fields">
-              <label className="field-label" htmlFor="lobby-name">Your name (optional)</label>
-              <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
-                autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div className="home-fields">
-              <span className="field-label" id="lobby-timer">Turn timer for a table you open</span>
-              <div className="segmented" role="radiogroup" aria-labelledby="lobby-timer">
-                {TURN_TIMERS.map((seconds) => (
-                  <button key={seconds} type="button" role="radio" aria-checked={seconds === timer}
-                    className={seconds === timer ? 'on' : ''} onClick={() => setTimer(seconds)}>{TIMER_LABEL(seconds)}</button>
-                ))}
-              </div>
-              <span className="muted small">
-                {timer === 0 ? 'Take as long as you like over each decision.'
-                  : `Each decision has ${timerText(timer)}. When time runs out, the game plays a sensible card for that player.`}
-              </span>
-            </div>
-            <div className="home-actions">
-              <button type="button" className="btn primary" disabled={busy !== ''} onClick={open}>Open a table</button>
-            </div>
-            <form className="home-fields join" onSubmit={(e) => { e.preventDefault(); if (isCode(code)) join(code); }}>
-              <label className="field-label" htmlFor="lobby-code">Join with a code</label>
-              <div className="join-row">
-                <input id="lobby-code" className="note-name code-input" type="text" inputMode="text" autoCapitalize="characters"
-                  autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={CODE_LENGTH + 2} value={code}
-                  placeholder={'·'.repeat(CODE_LENGTH)} onChange={(e) => setCode(cleanCode(e.target.value))} />
-                <button type="submit" className="btn" disabled={busy !== '' || !isCode(code)}>Join</button>
-              </div>
-            </form>
-            {isCode(last) && last !== code && (
-              <button type="button" className="link" disabled={busy !== ''} onClick={() => join(last)}>
-                Back to table {last}
-              </button>
-            )}
+          ) : (
             <p className="muted small">
               Augments are {settings.augments ? 'on' : 'off'} for a table you open; change that on the title screen.
               Online play is for friends: it is not proof against a player who goes looking at the cards.
             </p>
-          </>
-        )}
-        <p className="lobby-state" role="status" aria-live="polite">
-          {busy && <span className="muted">{busy}</span>}
-          {!busy && error && <span className="lobby-error">{error}</span>}
-        </p>
-        <p className="home-links">
-          <button type="button" className="link" onClick={onExit}>‹ Title screen</button>
-        </p>
+          )}
+          <p className="lobby-state" role="status" aria-live="polite">
+            {busy && <span className="muted">{busy}</span>}
+            {!busy && error && <span className="lobby-error">{error}</span>}
+          </p>
+          <p className="home-links">
+            <button type="button" className="link" onClick={onExit}>‹ Title screen</button>
+          </p>
+        </div>
       </div>
     </main>
   );

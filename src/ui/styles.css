@@ -645,6 +645,9 @@ button.card:disabled { opacity: 1; }
 /* Play a friend: opening and joining a table. */
 .lobby h1 { font-size: clamp(1.8rem, 8vw, 2.4rem); }
 .lobby .home-fields { text-align: left; gap: 8px; }
+/* The lobby's three groups: on a tall screen they are not boxes at all, so
+   everything in them stacks in the one column like the title screen. */
+.lobby-lead, .lobby-main, .lobby-foot { display: contents; }
 .table-code {
   font-family: var(--font-display); font-size: clamp(2.6rem, 16vw, 4rem); font-weight: 700; line-height: 1;
   letter-spacing: 0.18em; padding-left: 0.18em; color: var(--accent); user-select: all;
@@ -967,6 +970,16 @@ button.card:disabled { opacity: 1; }
   .crib-banner span { display: none; }
   .home-actions { grid-column: 1 / -1; grid-auto-flow: column; }
   .home .small { grid-column: 1 / -1; }
+  /* The lobby has several boxes, so it does not use the title screen's
+     places: what it is on the left, what to do on the right, small print under. */
+  .home.lobby { padding-inline: 56px; }  /* clear of the full-screen button in the corner */
+  .lobby .home-card { align-items: start; }
+  .lobby-lead, .lobby-main, .lobby-foot { display: grid; gap: 10px; justify-items: center; width: 100%; min-width: 0; }
+  .lobby-lead { grid-column: 1; grid-row: 1; align-self: center; }
+  .lobby-main { grid-column: 2; grid-row: 1; }
+  .lobby-foot { grid-column: 1 / -1; grid-row: 2; gap: 4px; }
+  .lobby .home-fields, .lobby .home-actions { grid-column: auto; grid-row: auto; }
+  .lobby .home-actions { grid-auto-flow: row; }
 }
 
 @media (prefers-reduced-motion: reduce) {
