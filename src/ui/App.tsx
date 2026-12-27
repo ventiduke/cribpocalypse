@@ -15,6 +15,7 @@ import { Notes } from './components/Notes';
 import { Stats } from './components/Stats';
 import { TableGame } from './components/TableGame';
 import { applyLook } from './look';
+import { setBuzz } from './native';
 import { cardsOwned, payDrill, payGame } from './progress';
 import { syncProfile } from './profile';
 import { gameReport } from './report';
@@ -73,6 +74,7 @@ export function App() {
   const [lesson, setLesson] = useState('');
 
   useEffect(() => saveApp(state), [state]);
+  useEffect(() => setBuzz(state.settings.buzz), [state.settings.buzz]);
   const look = state.settings.look;
   useEffect(() => { applyLook(look); }, [look]);
 

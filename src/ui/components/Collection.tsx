@@ -45,7 +45,7 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   return (
     <main className="home decks collection">
       <header className="decks-head">
-        <button type="button" className="btn" onClick={onExit}>‹ Done</button>
+        <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
         <div className="segmented" role="tablist" aria-label="What to change">
           {tabs.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{TAB_NAMES[t]}</button>

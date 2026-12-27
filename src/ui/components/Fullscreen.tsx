@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
+import { inApp } from '../native';
 
 type Doc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type Root = HTMLElement & { webkitRequestFullscreen?: () => void };
 
 const current = () => document.fullscreenElement ?? (document as Doc).webkitFullscreenElement ?? null;
 
-/** True where the browser lets a page fill the screen. An iPhone does not. */
+/** True where the browser lets a page fill the screen. An iPhone does not, and the app always does. */
 export function canFullscreen(): boolean {
+  if (inApp()) return false;
   const root = document.documentElement as Root;
   return Boolean(root.requestFullscreen ?? root.webkitRequestFullscreen);
 }

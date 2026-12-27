@@ -69,7 +69,7 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
   return (
     <main className="home decks rewards">
       <header className="decks-head">
-        <button type="button" className="btn" onClick={onExit}>‹ Done</button>
+        <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
         <p className="rewards-points"><Pin name="star" /><b>{points}</b> points</p>
         <div className="rewards-next">
           {next ? <><span>{next.of - next.done} more for step {next.step.number}</span><i><i style={{ width: `${(next.done / next.of) * 100}%` }} /></i></>

@@ -7,6 +7,7 @@ import { Card, cardText } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
 import { cssUrl, sharedPicture, useArt } from '../look';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
+import { inApp } from '../native';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
 
@@ -14,7 +15,7 @@ export function Sheet({ children, className, onClose, label }: {
   children: ReactNode; className?: string; onClose?: () => void; label: string;
 }) {
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" data-back={onClose && ''} onClick={onClose}>
       <div className={`sheet ${className ?? ''}`} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
@@ -258,7 +259,7 @@ export function GameOver({ me, earned, game, stats, augments, again = 'Play agai
         </tbody>
       </table>
       <div className="row">
-        <button type="button" className="btn" onClick={onHome}>Title screen</button>
+        <button type="button" data-back="" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
         {left === undefined && <button type="button" className="btn primary" onClick={onAgain}>{again}</button>}
       </div>
@@ -304,6 +305,7 @@ export function SettingsFields({ settings, onChange, online }: {
     <>
       <Segmented label="Speed" value={settings.speed} options={SPEED_OPTIONS} onChange={(speed: Speed) => onChange({ speed })} />
       <Segmented label="Sound" value={settings.sound ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ sound: v === 'on' })} />
+      {inApp() && <Segmented label="Vibration" value={settings.buzz ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ buzz: v === 'on' })} />}
       <Segmented label="Scoring hints" value={settings.hints ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ hints: v === 'on' })} />
       <Segmented label="Augment timer" value={settings.augmentTimer ? 'on' : 'off'} options={ON_OFF}
         onChange={(v) => onChange({ augmentTimer: v === 'on' })} />
@@ -326,7 +328,7 @@ export function TableOver({ code, why, scores, round, onHome }: {
       <p role="status">{why}</p>
       {round > 0 && <p className="final">{scores[0]} – {scores[1]}</p>}
       {round > 0 && <p className="muted small">You – opponent, after {round} {round === 1 ? 'round' : 'rounds'}. The game is not counted.</p>}
-      <button type="button" className="btn primary" onClick={onHome}>Title screen</button>
+      <button type="button" data-back="" className="btn primary" onClick={onHome}>Title screen</button>
     </Sheet>
   );
 }
@@ -378,7 +380,7 @@ export function LogDrawer({ log, onClose }: { log: LogEntry[]; onClose: () => vo
   // In braces: newer browsers return a promise from scrolling, and an effect may return only a clean-up.
   useEffect(() => { end.current?.scrollIntoView(); }, []);
   return (
-    <div className="overlay drawer-overlay" onClick={onClose}>
+    <div className="overlay drawer-overlay" data-back="" onClick={onClose}>
       <aside className="drawer" aria-label="Game log" onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>Game log</h2>

@@ -44,7 +44,7 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
   return (
     <main className="home decks">
       <header className="decks-head">
-        <button type="button" className="btn" onClick={onExit}>‹ Done</button>
+        <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
         <div className="segmented" role="radiogroup" aria-label="Which deck">
           {Array.from({ length: DECK_SLOTS }, (_, i) => (
             <button key={i} type="button" role="radio" aria-checked={slot === i} className={slot === i ? 'on' : ''}

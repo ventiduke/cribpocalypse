@@ -61,7 +61,7 @@ export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
           <p>{lesson.done}</p>
           {earned && <EarnedLine earned={earned} />}
           <div className="row">
-            <button type="button" className="btn" onClick={onExit}>Title screen</button>
+            <button type="button" data-back="" className="btn" onClick={onExit}>Title screen</button>
             {following && <button type="button" className="btn primary" onClick={() => onLesson(following.id)}>Next: {following.name}</button>}
           </div>
         </Sheet>

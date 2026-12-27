@@ -11,6 +11,7 @@ site plus a Firebase project.
 - `npm run sim -- --games 2000 --augments`: AI against AI, for balance. `--pool a,b` picks augments,
   `--decks first,black-tie` gives each side its own deck.
 - `npx tsx sim/big.ts --players 8 --games 500 --augments`: the same for the big table.
+- `npm run app`: builds the Android test app (Capacitor), using Android Studio's own Java. `node scripts/app-icons.mjs` remakes its icons.
 - `npm run theme:art -- <id> <folder>`: gets a theme's pictures ready.
 - `python scripts/gemini.py run <id>`: makes a theme's pictures from `art/<id>/prompts.json`. Costs money, stops at the agreed limits.
 
@@ -28,6 +29,7 @@ site plus a Firebase project.
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/big/`, `data/big.json` | The big table, 3 to 8 players: deals, pairs, cribs and the score. Each pair is an ordinary match |
 | `src/online/`, `src/ui/table.ts`, `src/ui/bigTable.ts` | Two phones, or up to eight. All replay the same list of moves |
+| `android/`, `capacitor.config.json`, `src/ui/native.ts` | The phone app: the same built game in an Android shell. Back button, vibration |
 | `src/theme/`, `data/themes/` | Looks and sounds as data |
 | `data/boards/`, `art/boards/` | Board shapes: an outline, and the line the pegs follow. `python scripts/board.py <id>` makes the picture, in Blender |
 | `sim/` | The simulator |
@@ -44,6 +46,7 @@ site plus a Firebase project.
   `docs/theme-prompt.md`, and a step on the track in `data/progress.json`. A new theme needs a step too.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
+- Every screen has a way back: a button marked `data-back`, which the phone's Back button presses. A test checks this.
 - No colours or fonts in `styles.css` or components. A test checks this.
 - Every screen must work at 844 x 390. Touch targets at least 44 px.
 - This repo is public. No keys, no private details.

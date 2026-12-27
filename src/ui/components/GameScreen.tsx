@@ -506,8 +506,8 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
       <header className="topbar">
         <div className="top-left">
           {coach
-            ? <button type="button" className="icon-btn" onClick={onHome} aria-label="Leave the lesson">✕</button>
-            : <button type="button" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>}
+            ? <button type="button" data-back="" className="icon-btn" onClick={onHome} aria-label="Leave the lesson">✕</button>
+            : <button type="button" data-back="" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>}
           <RuleStrip rules={session.aug.rules} onOpen={() => setShowRules(true)} />
         </div>
         <div className="title">
