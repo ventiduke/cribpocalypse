@@ -11,7 +11,7 @@ import { setSoundSet } from './sound';
 /** Properties this module has set, so that one a later look does not set is taken away. */
 let applied: string[] = [];
 
-const NO_ART: LookArt = { faces: {}, suits: {}, board: null, shape: DEFAULT_BOARD, augments: {} };
+const NO_ART: LookArt = { faces: {}, suits: {}, board: null, shape: DEFAULT_BOARD, drift: 'none', augments: {} };
 let art: LookArt = NO_ART;
 const watchers = new Set<() => void>();
 /** Pictures being fetched ahead of need, held so the browser does not drop them. */

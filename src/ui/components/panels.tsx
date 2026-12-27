@@ -307,6 +307,7 @@ export function SettingsFields({ settings, onChange, online }: {
       <Segmented label="Scoring hints" value={settings.hints ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ hints: v === 'on' })} />
       <Segmented label="Augment timer" value={settings.augmentTimer ? 'on' : 'off'} options={ON_OFF}
         onChange={(v) => onChange({ augmentTimer: v === 'on' })} />
+      <Segmented label="Table effects" value={settings.motion ? 'on' : 'off'} options={ON_OFF} onChange={(v) => onChange({ motion: v === 'on' })} />
       <Segmented label="Share stats" value={settings.shareStats ? 'on' : 'off'} options={ON_OFF}
         onChange={(v) => onChange({ shareStats: v === 'on' })} />
     </>

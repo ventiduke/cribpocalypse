@@ -72,6 +72,6 @@
     "board-line": "#4de8f4",
     "peg-line": "#090714"
   },
-  "effects": {},
+  "effects": { "drift": "quanta" },
   "sounds": {}
 }

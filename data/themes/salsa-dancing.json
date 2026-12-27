@@ -75,6 +75,6 @@
     "board-line": "#e0ad4a",
     "peg-line": "#140a05"
   },
-  "effects": {},
+  "effects": { "drift": "petals" },
   "sounds": {}
 }

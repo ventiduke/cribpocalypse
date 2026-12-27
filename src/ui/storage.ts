@@ -23,6 +23,8 @@ export interface Settings {
   shareStats: boolean;
   /** Which theme fills each part of the look: table, cards, board, effects, sounds. */
   look: Look;
+  /** Smoke, rain, stars: whatever the theme has moving over the table. */
+  motion: boolean;
   /** Everything is unlocked, whatever has been earned. For testing, and for those who had it all before there was a track. */
   openAll: boolean;
   /** At a table this player opens, every card may be used, unlocked or not. */
@@ -34,7 +36,7 @@ export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fa
 
 export const DEFAULT_SETTINGS: Settings = {
   level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
-  look: lookOf(DEFAULT_THEME), openAll: false, allCards: false,
+  look: lookOf(DEFAULT_THEME), motion: true, openAll: false, allCards: false,
 };
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };

@@ -72,6 +72,6 @@
     "board-line": "#e5bc5b",
     "peg-line": "#0b0d0e"
   },
-  "effects": {},
+  "effects": { "drift": "sand" },
   "sounds": {}
 }

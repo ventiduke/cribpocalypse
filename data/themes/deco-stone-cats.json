@@ -81,6 +81,6 @@
     "peg-line": "#0b0d0e",
     "board-art": "themes/deco-stone-cats/board-art.webp"
   },
-  "effects": {},
+  "effects": { "drift": "sand" },
   "sounds": {}
 }
