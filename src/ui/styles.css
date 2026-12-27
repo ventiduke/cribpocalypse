@@ -514,7 +514,7 @@ button.card:disabled { opacity: 1; }
   50% { box-shadow: 0 0 0 4px rgb(var(--aug-rgb) / 0.45), 0 2px 6px rgb(var(--shade-rgb) / 0.4); }
 }
 
-/* An augment's picture, where the look has one: small beside its name, larger on its card. */
+/* An augment's picture: small beside its name, larger on its card. */
 .aug-art {
   flex: none; display: block; width: 30px; aspect-ratio: 1; border-radius: 7px;
   background: center / cover no-repeat; box-shadow: 0 0 0 1px rgb(var(--light-rgb) / 0.3);
@@ -687,7 +687,6 @@ button.card:disabled { opacity: 1; }
 }
 .played.p1 { top: 0; transform-origin: center top; }
 .played.p0 { bottom: 0; transform-origin: center bottom; }
-.played-mark { font-size: 1.4rem; line-height: 1; color: var(--accent); }
 .played-text { display: grid; line-height: 1.2; text-align: left; min-width: 0; }
 .played-text b { font-size: 0.9rem; }
 .played-text span { font-size: 0.74rem; color: var(--aug-soft); }

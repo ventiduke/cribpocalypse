@@ -76,10 +76,10 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   use. It needs Blender 5, and a graphics card helps. Add `--quick` for a rough one.
 - **Augment pictures.** An augment can have a picture too, named `augment-<its id>` (the ids
   are the file names in `data/augments`). It is shown on the augment's chip, in its pop-up, in
-  the play window and on the banner when it is played. An augment without one keeps its ✦, so a
-  theme can picture some and not others. Quantum Resonance has a first set of fourteen, drawn
-  from the style paragraph in `art/quantum-resonance/style.txt`; to replace one, put a new
-  picture of the same name in that folder and run `theme:art` again.
+  the play window and on the banner when it is played. A theme without its own uses the set every
+  theme shares: gold and enamel pins, in `public/themes/augments`. They come from sheets of nine in
+  `art/augments`, cut up by `python scripts/augment-art.py`. A new augment needs one there; a test
+  checks. Quantum Resonance has a set of its own, in `art/quantum-resonance`.
 - **Getting pictures in.** Put them in one folder, named for what they are, with the theme file
   as `theme.json` if it is new, and run `npm run theme:art -- <id> <folder>`. It cuts each
   picture to shape, shrinks it, writes it to `public/themes/<id>/` and enters it in

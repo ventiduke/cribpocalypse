@@ -36,7 +36,7 @@ site plus a Firebase project.
 - A push to `main` puts the game live. Work on a branch, one topic each, merge when `npm run check` passes.
 - Never edit `index.html`, `assets/`, `themes/` or `sw.js` at the top level: the build writes them.
 - A new augment needs: its JSON file, a line in `src/augments/registry.ts`, an AI value in
-  `src/ai/augments.ts`, tests, a simulator run, and its picture line in `docs/theme-prompt.md`.
+  `src/ai/augments.ts`, tests, a simulator run, a picture (`scripts/augment-art.py`), and its line in `docs/theme-prompt.md`.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
 - No colours or fonts in `styles.css` or components. A test checks this.
