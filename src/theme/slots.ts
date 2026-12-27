@@ -91,9 +91,10 @@ export const TOKENS: Record<StyleSlotId, Record<string, TokenSpec>> = {
     'font-display': font('Headings, scores and totals.'),
   },
   cards: {
-    card: color('The card\'s paper: the rim round a face-down card.'),
+    card: color('The card\'s paper: the rim round a face-down card, and the plate behind the rank and suit on a picture.'),
     'card-face': paint('The front of a card.'),
     'card-back': paint('The back of a card.'),
+    'card-edge': paint('A line round every card, on top of its picture: one colour, or `transparent` for none. Dark cards need one to stand out from a dark table.'),
     ink: color('Spades and clubs.'),
     red: color('Hearts and diamonds. Must stay distinct from `ink`.'),
     'deck-edge': color('The edge of the pack, nearest card.'),

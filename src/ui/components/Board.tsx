@@ -68,15 +68,15 @@ export function Board({ scores, backPegs, colors, crowd, upright }: Props) {
           const p = spots[n + 1];
           // Beside the track, always on its right; in a bend, on the inside.
           const bend = Math.abs(p.nx) < 0.6;
-          const side = bend ? (p.y < H / 2 ? 1 : -1) * Math.sign(p.ny || 1) : Math.sign(p.nx);
-          const far = shape.numbers! + (n > 99 && !bend ? 3 : 0);
+          const side = shape.numbersInside ? Math.sign((W / 2 - p.x) * p.nx + (H / 2 - p.y) * p.ny) : bend ? (p.y < H / 2 ? 1 : -1) * Math.sign(p.ny || 1) : Math.sign(p.nx);
+          const far = shape.numbers! + (n > 99 && !bend && !shape.numbersInside ? 3 : 0);
           const x = p.x + p.nx * side * far;
           const y = p.y + p.ny * side * far;
           return <text key={n} x={x} y={y} className="board-number" style={{ fill: shape.ink }} transform={beside ? undefined : `rotate(-90 ${x} ${y})`}>{n}</text>;
         })}
       </>
     );
-  }, [shape, spots, teams, beside, finished, H]);
+  }, [shape, spots, teams, beside, finished, W, H]);
 
   return (
     <svg className="board" style={{ '--board-w': W, '--board-h': H } as CSSProperties} viewBox={beside ? `0 0 ${W} ${H}` : `0 0 ${H} ${W}`} role="img"

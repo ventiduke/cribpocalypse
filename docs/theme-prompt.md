@@ -57,7 +57,7 @@ other keys.
   "name": "<theme name>",
   "extends": "classic",
   "table": { ...all 45 table keys... },
-  "cards": { ...all 8 cards keys... },
+  "cards": { ...all 9 cards keys... },
   "board": { ...all 11 board keys... },
   "effects": {},
   "sounds": {}
@@ -131,12 +131,13 @@ aug-card-text (color): text in the power-up pop-up
 font-body (font): ordinary text
 font-display (font): headings, scores and totals
 
-CARDS KEYS (8)
+CARDS KEYS (9)
 card (color): the card's paper: the rim round a face-down card, and the
   plate behind the rank and suit on a card that has a picture. Light.
 card-face (fill): front of a card that has no picture; light, plain, no
   picture file
 card-back (fill): back of a card; use card-back.png
+card-edge (fill): a line round every card, or `transparent` for none; dark cards need a light one
 ink (color): spades and clubs
 red (color): hearts and diamonds
 deck-edge (color): edge of the pack, nearest card

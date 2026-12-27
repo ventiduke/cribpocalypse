@@ -52,6 +52,7 @@
     "card": "#fdf9ee",
     "card-face": "linear-gradient(160deg, #fdf9ee, #efe6cf)",
     "card-back": "repeating-linear-gradient(45deg, #ffffff17 0 3px, transparent 3px 7px), repeating-linear-gradient(-45deg, #ffffff17 0 3px, transparent 3px 7px), linear-gradient(160deg, #7c2230, #4a1220)",
+    "card-edge": "transparent",
     "ink": "#1d1b18",
     "red": "#b8261d",
     "deck-edge": "#3a0e19",
