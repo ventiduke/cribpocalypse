@@ -14,3 +14,5 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | Line endings are LF on every computer (`.gitattributes`) | Three tests failed on Windows without it |
 | 2026-12-27 | Playing a House Rule pays 2 points at once (`effect.bonus` in its JSON file) | It helps both sides equally, so without this the player who spent the card gains nothing. To be playtested |
 | 2026-12-27 | House Rules are played before the throw only. The quick game's deck has 2 copies of each, against 4 of other augments | Everyone chooses their throw knowing the rules |
+| 2026-12-27 | The table design is our own, not modelled on another game | Designer |
+| 2026-12-27 | An installed game keeps only the themes it has used, not all of them | Twelve themes would be about 6 MB |

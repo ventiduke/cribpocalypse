@@ -1,0 +1,54 @@
+{
+  "style": "STYLE: a 1920s chromolithographed cigar-box label: rich hand-drawn stone lithography, confident ink outlines, soft stippled shading, warm lamplight from the upper left, slightly aged print. Colours: near-black walnut #1a100a, oxblood leather #6a2219, antique brass #d9a441, amber whiskey #c8741a, bottle green #1f4a38, warm cream #f3e6cb. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as the owner of an old whiskey club: a broad, stout older man with a full silver beard, in an oxblood velvet smoking jacket with quilted brass-coloured lapels, a small brass crown tilted on his head, a lit cigar held at chest height with one curl of smoke. A single upright picture, NOT mirrored like a real court card. Plain warm cream background #f3e6cb with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain cream: nothing in it. The figure stands in the middle of the width, in the lower two thirds, waist up, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented person, not anyone real.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as the finest blender in an old whiskey club: a poised woman with dark waved 1920s hair and a slim brass tiara, in a bottle-green evening gown with a high fan-shaped collar, raising a crystal tumbler of amber whiskey. A single upright picture, NOT mirrored like a real court card. Plain warm cream background #f3e6cb with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain cream: nothing in it. The figure stands in the middle of the width, in the lower two thirds, waist up, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented person, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as the young barman of an old whiskey club: a slim clean-shaven young man in a flat cap, cream shirt with rolled sleeves, amber waistcoat and dark bow tie, pouring from a tall slender glass decanter held high at an angle. A single upright picture, NOT mirrored like a real court card. Plain warm cream background #f3e6cb with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain cream: nothing in it. The figure stands in the middle of the width, in the lower two thirds, waist up, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented person, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people. One bold emblem: a heavy cut-crystal tumbler of glowing amber whiskey with one large ice cube, in front of two crossed cigars with plain brass-coloured bands.  A single upright picture, NOT mirrored like a real court card. Plain warm cream background #f3e6cb with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain cream: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "The bare surface of a card table in an old whiskey club, seen flat from directly above: one sheet of very dark oxblood-brown leather, #1f110c to #2e1712, with a faint natural grain. NOTHING on it: no objects, stitching, buttons, seams, metal, border or vignette. Dark, quiet and even everywhere, no focal point, nothing lighter than #3a1f17. White text is laid over all of it.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: the corner of an old whiskey club at night. The whole middle column and centre are very dark, calm, empty walnut panelling lost in shadow. Only towards the corners is there interest: lower left, a cut-crystal decanter and tumbler glowing amber; lower right, a cigar resting on a brass ashtray with thin smoke rising along the right edge; upper corners, a faint glow of brass lamps. No people. Low key, mostly near-black.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a large eight-pointed brass rosette in the centre on oxblood red, with tobacco leaves in brass and bottle green reaching to the four corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "board-art",
+      "prompt": "Only a bare material, like a close-up photograph of a tabletop: polished dark walnut, #3b2416 to #523420, seen flat from directly above, with fine grain running left to right. The same from top to bottom, mid-dark and low contrast. No holes, pegs, tracks, rails, inlay, knots, ornaments, planks, joins, rim or edge.",
+      "aspect": "21:9"
+    }
+  ]
+}

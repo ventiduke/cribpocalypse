@@ -32,9 +32,10 @@ if (!build || !existsSync(worker)) {
 }
 const filled = readFileSync(worker, 'utf8')
   .replace("'__BUILD__'", JSON.stringify(build))
-  .replace("['__FILES__']", JSON.stringify(files));
-if (filled.includes('__BUILD__') || filled.includes('__FILES__')) {
-  console.error('publish: public/sw.js no longer has the two lines to fill in');
+  .replace("['__FILES__']", JSON.stringify(files.filter((file) => !file.startsWith('themes/'))))
+  .replace("['__THEMES__']", JSON.stringify(files.filter((file) => file.startsWith('themes/'))));
+if (['__BUILD__', '__FILES__', '__THEMES__'].some((mark) => filled.includes(mark))) {
+  console.error('publish: public/sw.js no longer has the three lines to fill in');
   process.exit(1);
 }
 writeFileSync(worker, filled);
