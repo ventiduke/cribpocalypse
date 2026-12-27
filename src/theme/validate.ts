@@ -53,7 +53,7 @@ export function knownVars(): Set<string> {
   const names = new Set<string>();
   for (const slot of STYLE_SLOTS) {
     for (const [name, spec] of Object.entries(TOKENS[slot])) {
-      if (spec.kind === 'scheme') continue;
+      if (spec.kind === 'scheme' || spec.kind === 'shape') continue;
       names.add(name);
       if (spec.kind === 'color') names.add(`${name}-rgb`);
     }
@@ -75,6 +75,7 @@ function checkValue(kind: TokenKind, value: unknown, where: string, known: Set<s
   if (typeof value !== 'string' || value.trim() === '') return `${where} must be text`;
   if (kind === 'color') return HEX.test(value) ? null : `${where} must be a hex colour such as #1a2b3c, not "${value}"`;
   if (kind === 'scheme') return value === 'light' || value === 'dark' ? null : `${where} must be "light" or "dark"`;
+  if (kind === 'shape') return ID.test(value) ? null : `${where} must name a board in data/boards`;
   // Free text that ends up in a style rule: nothing that could close the rule or start another.
   if (/[;{}<>\\]|\/\*|@import/i.test(value) || !balanced(value)) return `${where} is not a single CSS value`;
   if (value.length > 600) return `${where} is too long`;

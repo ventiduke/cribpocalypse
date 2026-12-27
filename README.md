@@ -66,6 +66,10 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   the game still draws the rank and suit, on a plate in the top left corner. `suit-S`, `suit-H`,
   `suit-D` and `suit-C` are stencils, filled with the suit's colour. `board-art` replaces the
   board's wood; holes, lines and pegs are drawn over it.
+- **Board shapes.** `board-shape` names a file in `data/boards`: an outline, and one line the pegs
+  follow. The game spaces the holes along that line, so a board can be any shape the line fits in.
+  There is `plank`, and `bottle` for Cigars and Whiskey. `tests/board-shapes.test.ts` checks that
+  no holes touch and none are off the edge.
 - **Augment pictures.** An augment can have a picture too, named `augment-<its id>` (the ids
   are the file names in `data/augments`). It is shown on the augment's chip, in its pop-up, in
   the play window and on the banner when it is played. An augment without one keeps its ✦, so a

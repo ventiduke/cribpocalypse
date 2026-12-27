@@ -383,7 +383,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
       prompt = `Your ace: 1 or ${game.rules.aceHigh}?`;
     } else if (myTurn) {
       prompt = game.peg.again === me ? 'Your turn. You play again after this card.'
-        : canPlay.length > 0 ? 'Your turn. Play a card, or play an augment first:'
+        : canPlay.length > 0 ? 'Your turn. Play a card or an augment.'
         : game.peg.count === 0 ? 'Your lead. Tap a card to play it.' : 'Your turn. Tap a card to play it.';
     } else {
       prompt = 'Your opponent is thinking…';
@@ -559,7 +559,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           {seat(me)}
           {augmentsOn && (held.length > 0 || myEffects) && (
             <div className="aug-tray" aria-label="Your augments" onWheel={wheelSideways}>
-              {effects(me)}
+              {myEffects && <span className="aug-effects">{effects(me)}</span>}
               {trayOrder.map(({ held: h, copies }) => {
                 const now = !counting && playable.has(h.uid);
                 return (

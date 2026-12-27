@@ -21,3 +21,7 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | Two phones: each deck goes in as one of the table's first moves | Needs no new Firebase rules, so nothing to paste into the console |
 | 2026-12-27 | The computer's deck depends on its level: the first deck, then Peg Leg or Crib Baron, then Crib Baron or Black Tie | A new player's deck wins about 4 in 10 against the middle ones |
 | 2026-12-27 | I'm the Captain Now stays as it is, at about 9 points a play | The designer's choice. Do not weaken it for balance without asking |
+| 2026-12-27 | Table layout B: the board stands on the right, augments are a list on the left | The designer's choice, mostly because it leaves room for boards of any shape. Drawings in `docs/plans/table/` |
+| 2026-12-27 | A board's shape is data: an outline, and one line the pegs follow | A new shape needs no code. Themes name the shape they want |
+| 2026-12-27 | Held upright, the game still works, with the board lying on its side | It cost nothing to keep. The plan was to ask for the phone to be turned |
+| 2026-12-27 | Sideways, a playable augment is only lit in the list, not offered again as a button | It was on screen twice. Tapping it shows what it does, then plays it |

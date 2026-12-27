@@ -2,6 +2,16 @@ import { CSSProperties } from 'react';
 import { Card, SUIT_NAMES, SUIT_SYMBOLS, isRed, rankLabel, rankName } from '../../engine/cards';
 import { cssUrl, useArt } from '../look';
 
+/** Where the symbols go on a number card, across and down, in hundredths. They keep clear of the corner. */
+const [L, M, R] = [45, 64, 83];
+const pair = (...rows: number[]): [number, number][] => rows.flatMap((y) => [[L, y], [R, y]] as [number, number][]);
+const middle = (...rows: number[]): [number, number][] => rows.map((y) => [M, y]);
+const PIPS: Record<number, [number, number][]> = {
+  2: middle(20, 80), 3: middle(20, 50, 80), 4: pair(20, 80), 5: [...pair(20, 80), ...middle(50)],
+  6: pair(20, 50, 80), 7: [...pair(20, 50, 80), ...middle(35)], 8: [...pair(20, 50, 80), ...middle(35, 65)],
+  9: [...pair(16, 39, 61, 84), ...middle(50)], 10: [...pair(16, 39, 61, 84), ...middle(27.5, 72.5)],
+};
+
 interface Props {
   card: Card;
   faceDown?: boolean;
@@ -28,10 +38,12 @@ export function CardView({
   const suit = shape
     ? <i className="suit-art" style={{ WebkitMaskImage: cssUrl(shape), maskImage: cssUrl(shape) }} />
     : <i>{SUIT_SYMBOLS[card.suit]}</i>;
+  const pips = PIPS[card.rank];
   const classes = [
     'card',
     faceDown ? 'back' : isRed(card) ? 'red' : 'black',
     picture && 'has-art',
+    !picture && !faceDown && pips && 'number',
     selected && 'selected',
     dimmed && 'dimmed',
     highlight && 'highlight',
@@ -43,7 +55,10 @@ export function CardView({
     <>
       {picture && <span className="face-art" style={{ backgroundImage: cssUrl(picture) }} />}
       <span className="idx"><b>{rankLabel(card.rank)}</b>{suit}</span>
-      {!picture && <span className="pip">{suit}</span>}
+      {!picture && <span className={`pip ${pips ? 'lone' : ''}`}>{suit}</span>}
+      {!picture && pips?.map(([x, y]) => (
+        <span key={`${x},${y}`} className={`spot ${y > 50 ? 'down' : ''}`} style={{ left: `${x}%`, top: `${y}%` }}>{suit}</span>
+      ))}
     </>
   );
   const label = faceDown ? 'Face-down card' : `${rankName(card.rank)} of ${SUIT_NAMES[card.suit]}`;
