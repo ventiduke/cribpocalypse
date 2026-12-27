@@ -172,7 +172,7 @@ export const ART_FILES = ['webp', 'png', 'jpg', 'jpeg', 'svg', 'avif'] as const;
 /**
  * The effects a theme can restyle, and the styles that exist for each. A style
  * is the name of a set of keyframes in the stylesheet; to add one, write the
- * keyframes and list the name here. How long each effect lasts is not the
+ * keyframes and list the name here (for `drift`, a kind in src/ui/components/Drift.tsx). How long each effect lasts is not the
  * theme's to change, because the game's pacing waits on it.
  */
 export const EFFECTS: Record<string, { what: string; styles: readonly string[] }> = {
@@ -183,7 +183,14 @@ export const EFFECTS: Record<string, { what: string; styles: readonly string[] }
   ready: { what: 'An augment that can be played now.', styles: ['glow'] },
   played: { what: 'The strip that announces a played augment.', styles: ['played'] },
   reveal: { what: 'The starter being turned up.', styles: ['pop'] },
+  drift: {
+    what: 'What moves over the table, behind the cards. `none` for nothing.',
+    styles: ['none', 'smoke', 'mist', 'motes', 'sand', 'embers', 'quanta', 'petals', 'leaves', 'film', 'stars', 'rain'],
+  },
 };
+
+/** The effects done in the stylesheet, each with a token of its own. `drift` is drawn by script instead. */
+export const STYLE_EFFECTS = Object.keys(EFFECTS).filter((effect) => effect !== 'drift');
 
 /** The moments that make a sound. */
 export const SOUND_EVENTS = ['card', 'deal', 'go', 'window', 'augment', 'score', 'win', 'right', 'wrong', 'lose'] as const;

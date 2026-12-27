@@ -7,6 +7,7 @@ import { stepFor } from '../../progress';
 import { resolve, sharedPicture } from '../look';
 import { loadProgress, mayUse } from '../progress';
 import { sfx } from '../sound';
+import { DRIFT_NAMES } from './Drift';
 import { Scene, Tab } from './Scene';
 
 interface Props { look: Look; sound: boolean; openAll: boolean; onLook: (look: Look) => void; onExit: () => void }
@@ -31,7 +32,7 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   const choices = tab === 'whole' ? wholeThemes(THEMES) : distinct(tab);
   const isOn = (theme: Theme) => (tab === 'whole' ? whole === theme.id
     : JSON.stringify(theme[tab]) === JSON.stringify(THEMES.get(inUse[tab])?.[tab]));
-  const nameOf = (theme: Theme) => (tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
+  const nameOf = (theme: Theme) => (tab === 'effects' ? DRIFT_NAMES[theme.effects!.drift] : tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
   const [{ points }] = useState(loadProgress);
   // Themes that share a part give it together.
   const mine = (theme: Theme) => isOn(theme) || (tab === 'whole' ? mayUse(openAll, points, theme.id)

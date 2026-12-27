@@ -62,6 +62,8 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   `"win": { "file": "themes/<id>/sound-win.mp3", "volume": 0.8 }` (mp3, ogg, wav or m4a). Keep
   them short: the game does not wait for a sound to finish, and the score sound plays once
   however many points it is for.
+- **Something moving.** `"effects": { "drift": "rain" }` puts rain behind the cards. The kinds are at
+  the top of `src/ui/components/Drift.tsx`; a new one is one line of numbers. Players can turn it off.
 - **Pictures.** The cards and the board can also be given pictures, each one optional
   (`ART` in `src/theme/slots.ts`). `face-K` pictures all four kings and `face-KS` one of them;
   the game still draws the rank and suit, on a plate in the top left corner. `suit-S`, `suit-H`,

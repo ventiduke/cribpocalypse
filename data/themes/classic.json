@@ -78,7 +78,8 @@
     "arrive": "chip-in",
     "ready": "glow",
     "played": "played",
-    "reveal": "pop"
+    "reveal": "pop",
+    "drift": "none"
   },
   "sounds": {
     "card": { "wave": "triangle", "notes": [190], "gap": 0, "length": 0.07, "volume": 0.12 },

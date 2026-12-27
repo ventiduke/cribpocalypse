@@ -63,6 +63,8 @@ export interface LookArt {
   board: string | null;
   /** What shape the board is: a name in data/boards. */
   shape: string;
+  /** What moves over the table: a style of the `drift` effect. */
+  drift: string;
   /** By augment id, such as `recut`. */
   augments: Record<string, string>;
 }

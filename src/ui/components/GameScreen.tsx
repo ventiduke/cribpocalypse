@@ -17,6 +17,7 @@ import { Board } from './Board';
 import { CardView } from './Card';
 import { CountRing } from './CountRing';
 import { FeedbackSheet } from './Feedback';
+import { Drift } from './Drift';
 import { FullscreenButton } from './Fullscreen';
 import {
   AugmentArt, AugmentDock, AugmentPick, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
@@ -243,6 +244,9 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
       else if (e.type === 'gameOver') (e.winner === me ? sfx.win : sfx.lose)();
     }
   }, [session.step, session.lastEvents]);
+
+  // Points stir up whatever is moving over the table.
+  const stir = session.lastEvents.reduce((sum, e) => sum + (e.type === 'score' ? e.points : 0), 0);
 
   const onRevealed = useCallback(() => {
     dispatch({ type: 'revealCount' });
@@ -498,6 +502,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
 
   return (
     <div className={`game phase-${phase} ${cribOpen ? 'crib-open' : ''} ${coach ? 'coached' : ''}`} ref={root}>
+      {settings.motion && <Drift at={session.step} stir={stir} />}
       <header className="topbar">
         <div className="top-left">
           {coach

@@ -163,6 +163,11 @@ button.card:disabled { opacity: 1; }
   background: var(--backdrop);
 }
 
+/* What moves over the table lies on its cloth, under everything else. */
+.game, .home.title, .scene { isolation: isolate; }
+.drift { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.home.title { position: relative; }
+
 .topbar { grid-area: top; display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
 .topbar .title { font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
 .top-right { display: flex; align-items: center; }

@@ -110,6 +110,6 @@
     "peg-line": "#090714",
     "board-art": "themes/quantum-resonance/board-art.webp"
   },
-  "effects": {},
+  "effects": { "drift": "quanta" },
   "sounds": {}
 }

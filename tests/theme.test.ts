@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import classic from '../data/themes/classic.json';
 import { ALL_AUGMENT_IDS, AUGMENTS } from '../src/augments';
 import { fullDeck } from '../src/engine/cards';
+import { DRIFTS, DRIFT_NAMES } from '../src/ui/components/Drift';
 import {
   ART, CARD_RANKS, CARD_SUITS, assetsIn, isArt, colorsIn, contrast, contrastProblems, contrastReport, difference,
   DEFAULT_THEME, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SoundEvent, SoundRecipe, THEMES, TOKENS, ThemeFile, buildThemes, choicesFor,
@@ -37,6 +38,11 @@ describe('the themes that ship', () => {
 describe('the files a theme uses', () => {
   const files = readdirSync(join(root, 'data/themes')).filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(readFileSync(join(root, 'data/themes', f), 'utf8')) as ThemeFile);
+
+  test('every kind of moving effect a theme may name is one the game can draw', () => {
+    expect([...DRIFTS, 'none'].sort()).toEqual([...EFFECTS.drift.styles].sort());
+    expect(EFFECTS.drift.styles.every((style) => DRIFT_NAMES[style])).toBe(true);
+  });
 
   test('every augment has a picture that all themes share', () => {
     const drawn = readdirSync(join(__dirname, '..', 'public/themes/augments')).map((f) => f.replace('.webp', ''));
@@ -105,7 +111,7 @@ describe('pictures', () => {
   });
 
   test('the classic look has no pictures, and nothing asks it for any', () => {
-    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, shape: 'racetrack', augments: {} });
+    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, shape: 'racetrack', drift: 'none', augments: {} });
   });
 
   test('a rank\'s picture serves all four suits unless a card has its own', () => {
@@ -196,6 +202,7 @@ describe('the stylesheet and the components take everything from the theme', () 
 
   test('every effect style is a set of keyframes in the stylesheet, and the sheet picks them by token', () => {
     for (const [effect, { styles }] of Object.entries(EFFECTS)) {
+      if (effect === 'drift') continue; // drawn by script: see the test of the files
       for (const style of styles) expect(css).toMatch(new RegExp(`@keyframes ${style}\\b`));
       expect(css).toContain(`var(--fx-${effect})`);
       for (const style of styles) expect(withoutComments).not.toMatch(new RegExp(`animation:[^;]*[ ,]${style} `));

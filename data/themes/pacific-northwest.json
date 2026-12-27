@@ -88,6 +88,6 @@
     "board-line": "#3a2614",
     "peg-line": "#ffffff"
   },
-  "effects": {},
+  "effects": { "drift": "rain" },
   "sounds": {}
 }

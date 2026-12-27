@@ -3,7 +3,7 @@
 // token, a misspelt one, a value that would break the stylesheet.
 
 import {
-  ART_FILES, EFFECTS, FONT_FILES, FONT_LIMIT, SLOTS, SOUND_EVENTS, SOUND_FILES, SOUND_LIMITS, STYLE_SLOTS, SoundFile,
+  ART_FILES, EFFECTS, FONT_FILES, FONT_LIMIT, STYLE_EFFECTS, SLOTS, SOUND_EVENTS, SOUND_FILES, SOUND_LIMITS, STYLE_SLOTS, SoundFile,
   SoundRecipe, StyleSlotId, TOKENS, ThemeFont, TokenKind, WAVES, isArt, isSoundFile,
 } from './slots';
 import { Theme, ThemeFile } from './types';
@@ -58,7 +58,7 @@ export function knownVars(): Set<string> {
       if (spec.kind === 'color') names.add(`${name}-rgb`);
     }
   }
-  for (const effect of Object.keys(EFFECTS)) names.add(`fx-${effect}`);
+  for (const effect of STYLE_EFFECTS) names.add(`fx-${effect}`);
   return names;
 }
 

@@ -1,7 +1,7 @@
 // From a player's choice of look to what the screen and the speaker need.
 
 import {
-  CARD_RANKS, CARD_SUITS, EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SlotId, SoundEvent, SoundRecipe, TOKENS, isSoundFile,
+  CARD_RANKS, CARD_SUITS, STYLE_EFFECTS, SLOTS, SOUND_EVENTS, STYLE_SLOTS, SlotId, SoundEvent, SoundRecipe, TOKENS, isSoundFile,
 } from './slots';
 import { Look, LookArt, LookFont, LookSound, ResolvedLook, Theme } from './types';
 import { ASSET, NO_ART } from './validate';
@@ -76,13 +76,13 @@ export function resolveLook(
     }
   }
   const effects = pick('effects');
-  for (const effect of Object.keys(EFFECTS)) vars[`--fx-${effect}`] = effects[effect];
+  for (const effect of STYLE_EFFECTS) vars[`--fx-${effect}`] = effects[effect];
   const sounds = pick('sounds');
   const picture = (values: Record<string, string>, name: string): string | null => {
     const path = values[name];
     return path && path !== NO_ART ? `${assetBase}${path}` : null;
   };
-  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art'), shape: chosen.board['board-shape'], augments: {} };
+  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art'), shape: chosen.board['board-shape'], drift: effects.drift, augments: {} };
   for (const name of Object.keys(chosen.cards)) {
     if (!name.startsWith(AUGMENT_ART)) continue;
     const drawn = picture(chosen.cards, name);

@@ -6,6 +6,7 @@ import { BUILD } from '../build';
 import { PracticeBest, Settings, deckPlays, loadDecks, loadLearned, loadNotesReader } from '../storage';
 import { install, useUpdates } from '../update';
 import { CardView } from './Card';
+import { Drift } from './Drift';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import { AUGMENT_OPTIONS, LEVEL_OPTIONS, Segmented, SettingsFields, Sheet } from './panels';
@@ -61,6 +62,7 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
   ];
   return (
     <main className="home title">
+      {settings.motion && <Drift />}
       <RewardsButton onClick={onRewards} />
       <div className="home-corner">
         <button type="button" className="icon-btn" onClick={() => setOpen('settings')} aria-label="Settings">⚙{'\uFE0E'}</button>
