@@ -51,14 +51,16 @@ export function deckReady(deck: readonly string[]): boolean {
     && rulesIn(deck) <= DECK_HOUSE_RULES;
 }
 
-/** Fills a deck up to size with cards picked at random, one copy of each before a second of any. */
-export function fillDeck(deck: readonly string[], seed: number): string[] {
+/** Fills a deck up to size with cards picked at random from these, one copy of each before a second of any. */
+export function fillDeck(deck: readonly string[], seed: number, from: readonly string[] = ALL_AUGMENT_IDS): string[] {
   const full = [...deck];
   let rng: RngState = seedRng(seed);
   while (full.length < DECK_SIZE) {
     let order: string[];
-    [order, rng] = shuffle(ALL_AUGMENT_IDS, rng);
+    [order, rng] = shuffle(from, rng);
+    const before = full.length;
     for (const id of order) if (canAdd(full, id)) full.push(id);
+    if (full.length === before) break; // these cards cannot fill it
   }
   return full;
 }

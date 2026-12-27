@@ -1,3 +1,5 @@
+import { Earned } from '../../progress';
+import { EarnedLine } from './Rewards';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AI_LEVELS, AiLevel } from '../../ai';
 import { ActiveEffect, AugmentDef, HeldAugment, WindowId, augmentDef, isHouseRule } from '../../augments';
@@ -213,10 +215,10 @@ export function RoundSummary({ me, game, round, onNext }: {
 
 // ------------------------------------------------------------ game over
 
-export function GameOver({ me, game, stats, augments, again = 'Play again', left, onAgain, onHome, onFeedback }: {
+export function GameOver({ me, earned, game, stats, augments, again = 'Play again', left, onAgain, onHome, onFeedback }: {
   /** At a shared table that has closed: why. There is nobody to play again with. */
   left?: string;
-  me: number; again?: string; game: GameState; stats: PlayerStats[]; augments: boolean;
+  me: number; earned?: Earned; again?: string; game: GameState; stats: PlayerStats[]; augments: boolean;
   onAgain: () => void; onHome: () => void; onFeedback: () => void;
 }) {
   const won = game.winner === me;
@@ -245,6 +247,7 @@ export function GameOver({ me, game, stats, augments, again = 'Play again', left
         )}
         {skunk > 0 && <p className="skunk">{skunk === 2 ? 'Double skunk' : 'Skunk'}: {won ? 'they' : 'you'} finished under {skunk === 2 ? 61 : 91}.</p>}
       </div>
+      {earned && <EarnedLine earned={earned} />}
       {left !== undefined && <p className="muted small left-note" role="status">{left}</p>}
       <table>
         <thead><tr><th /><th>You</th><th>Opponent</th></tr></thead>

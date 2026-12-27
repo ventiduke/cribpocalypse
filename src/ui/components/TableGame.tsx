@@ -4,9 +4,11 @@ import {
   PRESENCE_BEAT_MS, TIMEOUT_GRACE_MS, TableAction, allowedFrom, encodeAction, stillThere, tableClosed,
 } from '../../online';
 import { encodeDeck } from '../../augments';
+import { Earned } from '../../progress';
+import { cardsOwned, payGame } from '../progress';
 import { gameReport } from '../report';
 import { SessionAction, matchOf } from '../session';
-import { Settings, loadTables, markReported, playDeck, randomSeed, saveTables, wasReported, withEnded } from '../storage';
+import { Settings, loadTables, markReported, openDeck, playDeck, randomSeed, saveTables, wasReported, withEnded } from '../storage';
 import { Table, defaultMove, nextMove, openTable, owing, reduceTable, setupOwed, tableReady } from '../table';
 import { GameScreen, TableLink } from './GameScreen';
 
@@ -228,10 +230,14 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   // Before the first deal each phone says what its player brings: whoever opened the table chooses the kind of game.
   const mustSetUp = upToDate && !finished && setupOwed(state) === table.me;
   const brings = table.me === 0 && !settings.decks ? null : 'deck';
+  /** All cards may be used here, unlocked or not. Whoever opened the table says so with their deck. */
+  const open = table.me === 0 ? settings.allCards : state.open;
   useEffect(() => {
     if (!mustSetUp) return;
-    setOutgoing((waiting) => waiting ?? { type: 'setup', player: table.me, deck: brings && encodeDeck(playDeck()) });
-  }, [mustSetUp, brings, table.me]);
+    // Someone with every card unlocked has no need of a deck kept for such tables.
+    const deck = open && !settings.openAll ? openDeck() : playDeck(cardsOwned(settings.openAll));
+    setOutgoing((waiting) => waiting ?? { type: 'setup', player: table.me, deck: brings && encodeDeck(deck), ...(open && brings ? { open: true as const } : {}) });
+  }, [mustSetUp, brings, table.me, open, settings.openAll]);
 
   const send = useCallback((action: TableAction) => setOutgoing((waiting) => waiting ?? action), []);
   const advance = useCallback(() => dispatch({ type: 'advance', now: Date.now() }), []);
@@ -271,6 +277,14 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
     // Runs only when a game ends, or the player changes their mind about sharing.
   }, [over, share, upToDate, session.gameId]);
 
+  const [earned, setEarned] = useState<{ game: string; what: Earned } | null>(null);
+  useEffect(() => {
+    if (!over || !upToDate) return;
+    const what = payGame(session, 'online', settings.openAll);
+    if (what) setEarned({ game: session.gameId, what });
+    // Runs only when a game ends.
+  }, [over, upToDate, session.gameId]);
+
   if (failed || !state.live || (!tableReady(state) && !finished)) {
     return (
       <main className="home lobby">
@@ -288,7 +302,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
     );
   }
   return (
-    <GameScreen net={net} session={session} settings={settings} dispatch={local}
+    <GameScreen net={net} earned={earned?.game === session.gameId ? earned.what : undefined} session={session} settings={settings} dispatch={local}
       onSettings={onSettings} onNewGame={rematch} onHome={leave} />
   );
 }

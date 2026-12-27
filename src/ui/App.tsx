@@ -11,17 +11,20 @@ import { Notes } from './components/Notes';
 import { Stats } from './components/Stats';
 import { TableGame } from './components/TableGame';
 import { applyLook } from './look';
+import { cardsOwned, payDrill, payGame } from './progress';
 import { syncProfile } from './profile';
 import { gameReport } from './report';
 import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
 import { cleanCode, isCode } from '../online';
+import { Earned } from '../progress';
+import { Rewards } from './components/Rewards';
 import { HUMAN, SessionAction, newSession, reduceSession } from './session';
 import {
   AppState, Settings, loadApp, loadBest, markReported, randomSeed, playDeck, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'decks' | 'collection' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
+type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
@@ -97,12 +100,22 @@ export function App() {
     // Runs only when a game ends, or the player changes their mind about sharing.
   }, [over, share, session?.gameId]);
 
+  // It also earns points, once.
+  const [earned, setEarned] = useState<{ game: string; what: Earned } | null>(null);
+  const { level, openAll } = state.settings;
+  useEffect(() => {
+    if (!session || !over) return;
+    const what = payGame(session, level, openAll);
+    if (what) setEarned({ game: session.gameId, what });
+    // Runs only when a game ends.
+  }, [over, session?.gameId]);
+
   const sessionDispatch = useCallback((action: SessionAction) => dispatch({ type: 'session', action }), []);
   const onSettings = useCallback((patch: Partial<Settings>) => dispatch({ type: 'settings', patch }), []);
   const newGame = useCallback(() => {
-    dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now(), deck: playDeck() });
+    dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now(), deck: playDeck(cardsOwned(openAll)) });
     setScreen('game');
-  }, []);
+  }, [openAll]);
   const goHome = useCallback(() => {
     // The address has done its work: a reload should come back to the title screen.
     if (location.hash === NOTES_HASH) history.replaceState(null, '', location.pathname + location.search);
@@ -117,7 +130,10 @@ export function App() {
   }, []);
   const onCountBest = useCallback((score: number) => setBest((b) => (score > b.count ? { ...b, count: score } : b)), []);
   const onDiscardBest = useCallback((score: number) => setBest((b) => (score > b.discard ? { ...b, discard: score } : b)), []);
-  useEffect(() => saveBest(best), [best]);
+  useEffect(() => {
+    saveBest(best);
+    payDrill({ speedCount: best.count, discardTrainer: best.discard });
+  }, [best]);
   // A new practice best, or a new name, goes on the boards.
   useEffect(() => { void syncProfile(best, share); }, [best, share, screen]);
 
@@ -131,13 +147,14 @@ export function App() {
   if (screen === 'lesson') {
     return <Lesson key={lesson} id={lesson} settings={state.settings} onSettings={onSettings} onLesson={setLesson} onExit={goHome} />;
   }
-  if (screen === 'decks') return <Decks onExit={goHome} />;
+  if (screen === 'decks') return <Decks openAll={openAll} onExit={goHome} />;
+  if (screen === 'rewards') return <Rewards openAll={openAll} onExit={goHome} />;
   if (screen === 'collection') {
-    return <Collection look={look} sound={state.settings.sound} onLook={(chosen) => onSettings({ look: chosen })} onExit={goHome} />;
+    return <Collection look={look} sound={state.settings.sound} openAll={openAll} onLook={(chosen) => onSettings({ look: chosen })} onExit={goHome} />;
   }
   if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
   if (screen === 'notes') return <Notes onExit={goHome} />;
-  if (screen === 'lobby') return <Lobby settings={state.settings} code={joinCode()} onSeated={sit} onExit={goHome} />;
+  if (screen === 'lobby') return <Lobby settings={state.settings} onSettings={onSettings} code={joinCode()} onSeated={sit} onExit={goHome} />;
   if (screen === 'table' && table) {
     return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
   }
@@ -148,11 +165,11 @@ export function App() {
         onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
         learning={lesson !== ''} onLesson={(id) => { setLesson(id); setScreen('lesson'); }}
         onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
-        onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} />
+        onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} onRewards={() => setScreen('rewards')} />
     );
   }
   return (
-    <GameScreen session={state.session} settings={state.settings} dispatch={sessionDispatch}
+    <GameScreen earned={earned?.game === state.session.gameId ? earned.what : undefined} session={state.session} settings={state.settings} dispatch={sessionDispatch}
       onSettings={onSettings} onNewGame={newGame} onHome={goHome} />
   );
 }

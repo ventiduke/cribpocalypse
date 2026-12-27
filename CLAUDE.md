@@ -22,6 +22,7 @@ site plus a Firebase project.
 | `data/augments/` | One JSON file per augment. Numbers live here, not in code |
 | `data/decks.json` | How decks are built, the first deck, the computer's decks |
 | `data/lessons.json`, `src/ui/lessons.ts` | The lessons: cards and words, and what makes a step end |
+| `data/progress.json`, `src/progress/` | The track of rewards, points and feats |
 | `src/ai/` | Computer players. They see only what a player could see |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/online/`, `src/ui/table.ts` | Two phones. Both replay the same list of moves |
@@ -37,7 +38,8 @@ site plus a Firebase project.
 - A push to `main` puts the game live. Work on a branch, one topic each, merge when `npm run check` passes.
 - Never edit `index.html`, `assets/`, `themes/` or `sw.js` at the top level: the build writes them.
 - A new augment needs: its JSON file, a line in `src/augments/registry.ts`, an AI value in
-  `src/ai/augments.ts`, tests, a simulator run, a picture (`scripts/augment-art.py`), and its line in `docs/theme-prompt.md`.
+  `src/ai/augments.ts`, tests, a simulator run, a picture (`scripts/augment-art.py`), its line in
+  `docs/theme-prompt.md`, and a step on the track in `data/progress.json`. A new theme needs a step too.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
 - No colours or fonts in `styles.css` or components. A test checks this.

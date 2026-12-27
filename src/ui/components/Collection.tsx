@@ -1,23 +1,19 @@
 // The collection: every look there is, shown with the game's own cards and
 // boards in that look's colours. Tapping one puts it in use at once.
 
-import { CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BOARDS, Look, SLOTS, SlotId, THEMES, Theme, choicesFor, lookOf, wholeOf, wholeThemes } from '../../theme';
-import { parseCard } from '../../engine/cards';
-import { ArtContext, resolve } from '../look';
+import { stepFor } from '../../progress';
+import { resolve, sharedPicture } from '../look';
+import { loadProgress, mayUse } from '../progress';
 import { sfx } from '../sound';
-import { Board } from './Board';
-import { CardView } from './Card';
+import { Scene, Tab } from './Scene';
 
-interface Props { look: Look; sound: boolean; onLook: (look: Look) => void; onExit: () => void }
+interface Props { look: Look; sound: boolean; openAll: boolean; onLook: (look: Look) => void; onExit: () => void }
 
-type Tab = 'whole' | SlotId;
 const TAB_NAMES: Record<Tab, string> = {
   whole: 'Themes', table: 'Tables', cards: 'Cards', board: 'Boards', effects: 'Effects', sounds: 'Sounds',
 };
-const PEGS = ['var(--you)', 'var(--opp)'];
-const SHOWN = { whole: ['5H', 'KD'], table: [], cards: ['5S', 'QH', 'KD'], board: [], effects: [], sounds: [] } as Record<Tab, string[]>;
-
 /** The choices for one part of the look. Themes that share the same one are a single choice. */
 function distinct(slot: SlotId): Theme[] {
   const seen = new Set<string>();
@@ -27,30 +23,7 @@ function distinct(slot: SlotId): Theme[] {
   });
 }
 
-/** A small table laid in a look. */
-function Scene({ look, show }: { look: Look; show: Tab }) {
-  const { vars, art } = useMemo(() => resolve(look), [look]);
-  const cards = SHOWN[show];
-  return (
-    <ArtContext.Provider value={art}>
-      <span className={`scene show-${show}`} style={vars as CSSProperties} aria-hidden="true">
-        {show === 'sounds' && <span className="scene-note">♪</span>}
-        {cards.length > 0 && (
-          <span className="scene-cards">
-            <CardView card={parseCard('2C')} faceDown flip={false} />
-            {cards.map((id) => <CardView key={id} card={parseCard(id)} flip={false} />)}
-          </span>
-        )}
-        {(show === 'whole' || show === 'board') && <Board upright scores={[52, 41]} backPegs={[46, 37]} colors={PEGS} />}
-        {show === 'table' && (
-          <span className="scene-table"><i style={{ background: 'var(--you)' }} /><i style={{ background: 'var(--opp)' }} /><b>31</b></span>
-        )}
-      </span>
-    </ArtContext.Provider>
-  );
-}
-
-export function Collection({ look, sound, onLook, onExit }: Props) {
+export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   const [tab, setTab] = useState<Tab>('whole');
   const tabs = useMemo<Tab[]>(() => ['whole', ...SLOTS.filter((slot) => distinct(slot).length > 1)], []);
   const inUse = resolve(look).from;
@@ -59,6 +32,10 @@ export function Collection({ look, sound, onLook, onExit }: Props) {
   const isOn = (theme: Theme) => (tab === 'whole' ? whole === theme.id
     : JSON.stringify(theme[tab]) === JSON.stringify(THEMES.get(inUse[tab])?.[tab]));
   const nameOf = (theme: Theme) => (tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
+  const [{ points }] = useState(loadProgress);
+  // Themes that share a part give it together.
+  const mine = (theme: Theme) => isOn(theme) || (tab === 'whole' ? mayUse(openAll, points, theme.id)
+    : choicesFor(THEMES, tab).some((other) => JSON.stringify(other[tab]) === JSON.stringify(theme[tab]) && mayUse(openAll, points, other.id, tab)));
   const pick = (theme: Theme) => {
     onLook(tab === 'whole' ? lookOf(theme.id) : { ...inUse, [tab]: theme.id });
     // The new sounds are in place once the look has been applied.
@@ -85,10 +62,12 @@ export function Collection({ look, sound, onLook, onExit }: Props) {
         </section>
         <div className={`looks looks-${tab}`} role="radiogroup" aria-label={TAB_NAMES[tab]}>
           {choices.map((theme) => (
-            <button key={theme.id} type="button" role="radio" aria-checked={isOn(theme)} className={`look-tile ${isOn(theme) ? 'on' : ''}`} onClick={() => pick(theme)}>
+            <button key={theme.id} type="button" role="radio" aria-checked={isOn(theme)} disabled={!mine(theme)}
+              className={`look-tile ${isOn(theme) ? 'on' : ''} ${mine(theme) ? '' : 'locked'}`} onClick={() => pick(theme)}>
               <Scene look={lookOf(theme.id)} show={tab} />
               <b>{nameOf(theme)}</b>
               {isOn(theme) && <em aria-hidden="true">✓</em>}
+              {!mine(theme) && <small className="lock"><img className="pin" src={sharedPicture('lock')} alt="Locked." /> Step {stepFor(theme.id, tab)?.number}</small>}
             </button>
           ))}
         </div>

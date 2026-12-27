@@ -17,8 +17,9 @@ export type TableAction =
    * Says what is being played, before the first deal at a table with augments.
    * The player who opened it goes first: null for a quick game from the shared
    * pile, or their deck (see `encodeDeck`), which the other answers with theirs.
+   * With `open` they may both use cards they have not unlocked.
    */
-  | { type: 'setup'; player: number; deck: string | null }
+  | { type: 'setup'; player: number; deck: string | null; open?: true }
   /** Starts the next game at the same table. Only once a game is over. */
   | { type: 'newGame'; seed: number }
   /** Ends play at this table for both players, whatever the state of the game. Nothing after it counts. */
@@ -141,7 +142,7 @@ export function decodeAction(text: string): TableAction | null {
     }
     case 'setup':
       if (!seat(raw.player) || !(raw.deck === null || (typeof raw.deck === 'string' && raw.deck.length <= 100))) return null;
-      return { type: 'setup', player: raw.player, deck: raw.deck };
+      return { type: 'setup', player: raw.player, deck: raw.deck, ...(raw.open === true ? { open: true as const } : {}) };
     case 'pass':
       return seat(raw.player) ? { type: 'pass', player: raw.player } : null;
     case 'newGame':

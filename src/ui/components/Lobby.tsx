@@ -9,6 +9,7 @@ import {
 } from '../storage';
 import { Table } from '../table';
 import { FullscreenButton } from './Fullscreen';
+import { Segmented } from './panels';
 
 /** The link that brings someone straight to joining this table. */
 export function tableLink(code: string): string {
@@ -35,6 +36,7 @@ function explain(error: unknown): string {
 
 interface Props {
   settings: Settings;
+  onSettings: (patch: Partial<Settings>) => void;
   /** A code from a shared link, to fill in. */
   code: string;
   onSeated: (table: Table) => void;
@@ -42,7 +44,7 @@ interface Props {
 }
 
 /** Where two players find each other: one opens a table and shares its code, the other types it in. */
-export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
+export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: Props) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(() => cleanCode(given));
   const [busy, setBusy] = useState('');
@@ -205,6 +207,10 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
                 <label className="field-label" htmlFor="lobby-name">Your name (optional)</label>
                 <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
                   autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+                {settings.augments && settings.decks && (
+                  <Segmented label="Decks at a table you open" value={settings.allCards ? 'all' : 'own'}
+                    options={[['own', 'Cards you have'], ['all', 'All cards']] as const} onChange={(v) => onSettings({ allCards: v === 'all' })} />
+                )}
               </div>
             </>
           )}
@@ -258,6 +264,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
           {hosting ? (
             <p className="muted small">
               Augments are {hosting.augments ? 'on' : 'off'} at this table
+              {hosting.augments && settings.decks && settings.allCards ? ', with all cards unlocked' : ''}
               {hosting.timer > 0 ? `, and each decision has ${timerText(hosting.timer)}` : ''}. It stays open for a day.
             </p>
           ) : (

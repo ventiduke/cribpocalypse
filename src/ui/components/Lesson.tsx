@@ -1,11 +1,14 @@
 // A lesson: the real table, with someone saying what to do. What happens is in
 // data/lessons.json and src/ui/lessons.ts.
 
-import { useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { LESSONS, holding, progressOf, reduceLesson, sayOf, startLesson, stepOf } from '../lessons';
 import { sfx } from '../sound';
+import { Earned } from '../../progress';
+import { payLesson } from '../progress';
 import { Settings, randomSeed, saveLearned } from '../storage';
 import { Coach, GameScreen } from './GameScreen';
+import { EarnedLine } from './Rewards';
 import { Sheet } from './panels';
 
 interface Props {
@@ -24,7 +27,14 @@ export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
   const at = LESSONS.indexOf(lesson);
   const following = LESSONS[at + 1];
 
-  useEffect(() => { if (done) { saveLearned(lesson.id); sfx.win(); } }, [done, lesson]);
+  const [earned, setEarned] = useState<Earned | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    saveLearned(lesson.id);
+    const paid = payLesson(lesson.id, 'Lesson done');
+    if (paid) setEarned(paid);
+    sfx.win();
+  }, [done, lesson]);
   useEffect(() => { if (wrong > 0) sfx.wrong(); }, [wrong]);
   // Lets automated browser tests read the lesson.
   useEffect(() => { (window as unknown as { __lesson?: unknown }).__lesson = state; }, [state]);
@@ -49,6 +59,7 @@ export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
         <Sheet label="Lesson done" className="lesson-done">
           <h2>{lesson.name}: done</h2>
           <p>{lesson.done}</p>
+          {earned && <EarnedLine earned={earned} />}
           <div className="row">
             <button type="button" className="btn" onClick={onExit}>Title screen</button>
             {following && <button type="button" className="btn primary" onClick={() => onLesson(following.id)}>Next: {following.name}</button>}
