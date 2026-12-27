@@ -91,7 +91,7 @@ describe('lessons', () => {
   test('the cards it says to throw are the best ones to throw', () => {
     for (const scene of LESSONS.find((l) => l.id === 'the-crib')!.scenes) {
       const step = scene.steps.find((x) => x.throw)!;
-      const view = { config: DEFAULT_CONFIG, player: 0, dealer: scene.dealer, hand: parseCards(scene.you!) } as PlayerView;
+      const view = { config: DEFAULT_CONFIG, player: 0, dealer: scene.dealer, cribShare: 1, hand: parseCards(scene.you!) } as PlayerView;
       expect(rankDiscards(view, 2, false)[0].thrown.map((c) => c.id).sort()).toEqual(step.throw!.split(' ').sort());
     }
   });
