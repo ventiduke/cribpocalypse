@@ -8,7 +8,7 @@
 // otherwise it is drawn here, on the theme's wood or its picture of a surface. The
 // pegs and all that shows the score are always drawn here, on top.
 
-import { CSSProperties, useMemo, useSyncExternalStore } from 'react';
+import { CSSProperties, useId, useMemo, useSyncExternalStore } from 'react';
 import { BOARDS, DEFAULT_BOARD, boxOf, holeOf, pictureOf, trackSpots } from '../../theme';
 import { useArt } from '../look';
 
@@ -28,11 +28,14 @@ interface Props {
   backPegs: number[];
   /** Each team's colour, as a CSS value: a theme token such as var(--you). */
   colors: string[];
+  /** Standing up, however the phone is held. */
+  upright?: boolean;
 }
 
-export function Board({ scores, backPegs, colors }: Props) {
+export function Board({ scores, backPegs, colors, upright }: Props) {
   const { board: picture, shape: wanted } = useArt();
-  const beside = useBeside();
+  const beside = useBeside() || upright === true;
+  const name = useId().replace(/\W/g, '');
   const teams = scores.length;
   const shape = BOARDS.get(wanted) ?? BOARDS.get(DEFAULT_BOARD)!;
   const spots = useMemo(() => trackSpots(shape), [shape]);
@@ -77,27 +80,27 @@ export function Board({ scores, backPegs, colors }: Props) {
     <svg className="board" style={{ '--board-w': W, '--board-h': H } as CSSProperties} viewBox={beside ? `0 0 ${W} ${H}` : `0 0 ${H} ${W}`} role="img"
       aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
       <defs>
-        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`wood${name}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" className="board-wood-1" />
           <stop offset="0.5" className="board-wood-2" />
           <stop offset="1" className="board-wood-3" />
         </linearGradient>
-        <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`brass${name}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" className="board-trim-1" />
           <stop offset="1" className="board-trim-2" />
         </linearGradient>
-        <clipPath id="board-shape"><path d={shape.outline} clipRule="evenodd" /></clipPath>
+        <clipPath id={`shape${name}`}><path d={shape.outline} clipRule="evenodd" /></clipPath>
       </defs>
       <g transform={beside ? undefined : `translate(${H} 0) rotate(90)`}>
         {finished && <image href={finished} width={W} height={H} />}
-        {!finished && <path d={shape.outline} fill="url(#wood)" fillRule="evenodd" />}
+        {!finished && <path d={shape.outline} fill={`url(#wood${name})`} fillRule="evenodd" />}
         {!finished && picture && (
           // The picture is wide and the board is tall, so it is laid along the board.
-          <g clipPath="url(#board-shape)">
+          <g clipPath={`url(#shape${name})`}>
             <image href={picture} width={H} height={W} preserveAspectRatio="xMidYMid slice" transform={`translate(0 ${H}) rotate(-90)`} />
           </g>
         )}
-        {!finished && <path d={shape.outline} fill="none" stroke="url(#brass)" strokeWidth="1.8" />}
+        {!finished && <path d={shape.outline} fill="none" stroke={`url(#brass${name})`} strokeWidth="1.8" />}
         {fixed}
         {!finished && <circle cx={finish.x} cy={finish.y} r={shape.hole * 1.6} className="board-hole finish" />}
         {scores.map((score, team) => {

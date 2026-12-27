@@ -7,7 +7,6 @@ import { cssUrl, useArt } from '../look';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
-import { MixFields, ThemeField } from './LookFields';
 
 export function Sheet({ children, className, onClose, label }: {
   children: ReactNode; className?: string; onClose?: () => void; label: string;
@@ -288,14 +287,12 @@ const SPEED_OPTIONS = [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]
 const ON_OFF = [['on', 'On'], ['off', 'Off']] as const;
 
 /** Each player's own deck, one shared pile, or plain cribbage. */
-const AUGMENT_OPTIONS = [['decks', 'My deck'], ['quick', 'Quick'], ['off', 'Off']] as const;
+export const AUGMENT_OPTIONS = [['decks', 'My deck'], ['quick', 'Quick'], ['off', 'Off']] as const;
 
-export function SettingsFields({ settings, onChange, newGame, online }: {
+export function SettingsFields({ settings, onChange, online }: {
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
-  /** At a table with another player: the AI's level does not apply. */
+  /** At a table with another player, or outside a game: the AI's level does not apply. */
   online?: boolean;
-  /** The title screen: lead with the choices for a new game and tuck the rest away. */
-  newGame?: boolean;
 }) {
   const level = (
     <Segmented label="Opponent" value={settings.level} options={LEVEL_OPTIONS} onChange={(level) => onChange({ level })} />
@@ -311,19 +308,7 @@ export function SettingsFields({ settings, onChange, newGame, online }: {
         onChange={(v) => onChange({ shareStats: v === 'on' })} />
     </>
   );
-  if (!newGame) return <>{!online && level}{comfort}</>;
-  return (
-    <>
-      <Segmented label="Augments" value={!settings.augments ? 'off' : settings.decks ? 'decks' : 'quick'} options={AUGMENT_OPTIONS}
-        onChange={(v) => onChange({ augments: v !== 'off', decks: v === 'decks' })} />
-      {level}
-      <ThemeField look={settings.look} onChange={(look) => onChange({ look })} />
-      <details className="more-settings">
-        <summary>More settings</summary>
-        <div className="more-fields">{comfort}<MixFields look={settings.look} onChange={(look) => onChange({ look })} /></div>
-      </details>
-    </>
-  );
+  return <>{!online && level}{comfort}</>;
 }
 
 /** Play at a shared table stopped before the game was finished. */

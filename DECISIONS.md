@@ -25,5 +25,7 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | A board's shape is data: an outline, and one line the pegs follow | A new shape needs no code. Themes name the shape they want |
 | 2026-12-27 | Boards copy real ones: one calm track, good material, one thing to look at. They need not fill the space | The designer found the first shapes (a 29, a cat, orbits) bad: they were bent to fill the space. Models: a walnut racetrack, a barrel stave, an oval with a carving, a pocket spiral |
 | 2026-12-27 | A board is made in Blender as one picture, with really drilled holes | Real light and depth, free, and the holes always match the pegs |
+| 2026-12-27 | The main menu is a hand of cards in the theme's own pictures: Learn, Play, Deck, Collection. Everything else is behind the gear | The designer's choice of three. Drawings in `docs/plans/menu/` |
+| 2026-12-27 | The Collection is for looks: whole themes, or tables, cards and boards mixed freely. A tap puts it in use | Designer. Themes left the settings, so there is one place to choose them |
 | 2026-12-27 | Held upright, the game still works, with the board lying on its side | It cost nothing to keep. The plan was to ask for the phone to be turned |
 | 2026-12-27 | Sideways, a playable augment is only lit in the list, not offered again as a button | It was on screen twice. Tapping it shows what it does, then plays it |

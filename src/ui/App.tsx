@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
 import { houseDeck } from '../augments';
+import { Collection } from './components/Collection';
 import { Decks } from './components/Decks';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
 import { Lobby } from './components/Lobby';
@@ -19,7 +20,7 @@ import {
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'decks' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | Drill;
+type Screen = 'home' | 'decks' | 'collection' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
@@ -126,6 +127,9 @@ export function App() {
   }
 
   if (screen === 'decks') return <Decks onExit={goHome} />;
+  if (screen === 'collection') {
+    return <Collection look={look} sound={state.settings.sound} onLook={(chosen) => onSettings({ look: chosen })} onExit={goHome} />;
+  }
   if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
   if (screen === 'notes') return <Notes onExit={goHome} />;
   if (screen === 'lobby') return <Lobby settings={state.settings} code={joinCode()} onSeated={sit} onExit={goHome} />;
@@ -138,7 +142,7 @@ export function App() {
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
         onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
         onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
-        onDecks={() => setScreen('decks')} />
+        onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} />
     );
   }
   return (

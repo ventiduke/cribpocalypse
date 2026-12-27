@@ -4,7 +4,7 @@
 // The look's pictures (card faces, suit shapes, the board) are kept here for
 // the components that draw them.
 
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { BOARDS, BOARD_BOX, DEFAULT_BOARD, DEFAULT_THEME, LookArt, ResolvedLook, THEMES, boxOf, cleanLook, pictureOf, resolveLook } from '../theme';
 import { setSoundSet } from './sound';
 
@@ -76,9 +76,13 @@ function watch(tell: () => void): () => void {
   return () => { watchers.delete(tell); };
 }
 
+/** Another look's pictures, for the part of the page that shows it (the collection). */
+export const ArtContext = createContext<LookArt | null>(null);
+
 /** The pictures of the look in use. A component that reads this is redrawn when the look changes. */
 export function useArt(): LookArt {
-  return useSyncExternalStore(watch, () => art);
+  const inUse = useSyncExternalStore(watch, () => art);
+  return useContext(ArtContext) ?? inUse;
 }
 
 /** A picture as a CSS value. */
