@@ -117,6 +117,11 @@ export function decodeAction(text: string): TableAction | null {
       return seat(raw.player) && cardId(raw.card) ? { type: raw.type, player: raw.player, card: raw.card } : null;
     case 'augment':
       return seat(raw.player) && whole(raw.uid, 100000) ? { type: 'augment', player: raw.player, uid: raw.uid } : null;
+    case 'drop': {
+      const uids = raw.uids;
+      if (!seat(raw.player) || !Array.isArray(uids) || uids.length > 20 || !uids.every((u) => whole(u, 100000))) return null;
+      return { type: 'drop', player: raw.player, uids: [...uids] };
+    }
     case 'pass':
       return seat(raw.player) ? { type: 'pass', player: raw.player } : null;
     case 'newGame':

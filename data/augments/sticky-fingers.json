@@ -9,6 +9,7 @@
     "handler": "stealCard"
   },
   "rarity": "uncommon",
+  "worth": 3.6,
   "tags": [
     "cards"
   ]

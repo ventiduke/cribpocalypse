@@ -50,6 +50,7 @@ describe('moves as text', () => {
     { type: 'augment', player: 1, uid: 7 },
     { type: 'pass', player: 0 },
     { type: 'give', player: 1, card: '5C' },
+    { type: 'drop', player: 1, uids: [4, 9] },
     { type: 'newGame', seed: 12345 },
     { type: 'end' },
     { type: 'timeout' },
@@ -388,8 +389,8 @@ describe('a turn timer', () => {
         log.now += 2 * SECOND;
       } else {
         expect(owing(a.session)).toEqual([1]);
-        // The game would never spend an augment for them.
-        expect(['discard', 'play', 'pass', 'give', 'cut']).toContain(defaultMove(a.session, 1)!.type);
+        // The game would never play an augment for them.
+        expect(['discard', 'play', 'pass', 'give', 'cut', 'drop']).toContain(defaultMove(a.session, 1)!.type);
         log.now = a.owedSince[1] + 30 * SECOND;
         action = { type: 'timeout' };
         forced++;

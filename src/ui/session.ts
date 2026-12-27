@@ -253,6 +253,12 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         });
         break;
       }
+      case 'augmentDropped':
+        log({
+          kind: 'info', player: e.player,
+          text: e.player === me ? `You dropped ${augmentDef(e.id).name}.` : 'Opponent dropped an augment.',
+        });
+        break;
       case 'augmentPlayed': {
         const def = augmentDef(e.id);
         s.stats[e.player].augmentsPlayed += 1;

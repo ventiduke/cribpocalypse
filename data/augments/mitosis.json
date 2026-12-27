@@ -9,6 +9,7 @@
     "handler": "extraStarter"
   },
   "rarity": "rare",
+  "worth": 3.5,
   "tags": [
     "cards",
     "scoring"

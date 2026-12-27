@@ -4,7 +4,7 @@
 
 import {
   HeldAugment, Match, MatchAction, augmentDef, flushBonusPoints, hasAllSuits, longestSuit, playWindow,
-  playableAugments, twinPoints, twinsOf, windowBlockers,
+  dropNeed, playableAugments, twinPoints, twinsOf, windowBlockers,
 } from '../augments';
 import { Card, fullDeck } from '../engine/cards';
 import { GameState, cribOwnerOf, seatsFromDealer, startersFor, teamOf } from '../engine/game';
@@ -251,6 +251,23 @@ export function chooseGive(match: Match, player: number): string {
 }
 
 /**
+ * The augments to drop to get down to the limit: the ones worth least. A
+ * second copy is worth less than the first, since there is seldom room for both.
+ */
+export function chooseDrop(match: Match, player: number): number[] {
+  const hand = [...match.aug.hands[player]];
+  const out: number[] = [];
+  const value = (held: HeldAugment) =>
+    augmentDef(held.id).worth - hand.filter((h) => h.id === held.id && h.uid < held.uid).length;
+  for (let need = dropNeed(match, player); need > 0; need--) {
+    const least = hand.reduce((a, b) => (value(b) < value(a) ? b : a));
+    hand.splice(hand.indexOf(least), 1);
+    out.push(least.uid);
+  }
+  return out;
+}
+
+/**
  * The augment action for this player, if any: play the most valuable augment,
  * or pass when the game is waiting on them. Null means there is nothing to do
  * with augments and the player should take a normal turn.
@@ -261,6 +278,7 @@ export function chooseAugmentAction(match: Match, player: number, greedy = false
       ? { type: 'give', player, card: chooseGive(match, player) }
       : null;
   }
+  if (dropNeed(match, player) > 0) return { type: 'drop', player, uids: chooseDrop(match, player) };
   const playable = playableAugments(match, player);
   let best: HeldAugment | null = null;
   let bestGain = greedy ? -Infinity : PLAY_THRESHOLD;

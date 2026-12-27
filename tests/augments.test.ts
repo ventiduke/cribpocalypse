@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { chooseAugmentAction, chooseMatchAction, estimateGain } from '../src/ai';
 import {
   ALL_AUGMENT_IDS, AUGMENTS, Match, MatchAction, MatchEvent, applyMatchAction, blockingWindow, createMatch,
-  nextMatchAuto, pendingInMatch, playableAugments, validateDef, windowBlockers,
+  dropNeed, nextMatchAuto, pendingInMatch, playableAugments, validateDef, windowBlockers,
 } from '../src/augments';
 import { parseCard, parseCards } from '../src/engine/cards';
 import { GameEvent, cribOwnerOf, discardNeed } from '../src/engine/game';
@@ -736,14 +736,78 @@ describe('shared deck delivery', () => {
     expect(r.match.aug.discard).toEqual([]);
   });
 
-  test('the hand limit stops draws', () => {
+});
+
+describe('holding three', () => {
+  /** A round just dealt, with these augments already in hand before it. */
+  function dealtWith(hands: string[][], next: string[]): Match {
+    const m = matchWith({ ...createMatch({ seed: 5 }).game, phase: 'deal' }, hands);
+    m.aug.deck = [...next];
+    return apply(m, [{ type: 'deal' }]).match;
+  }
+  const three = ['recut', 'mitosis', 'suit-up'];
+
+  test('a fourth augment is drawn, and must be answered by dropping one before the throw', () => {
+    let m = dealtWith([three, []], ['captain', 'twinsies']);
+    // Whoever is dealt to first draws first: either way seat 0 now holds four.
+    expect(m.aug.hands[0]).toHaveLength(4);
+    expect(dropNeed(m, 0)).toBe(1);
+    expect(dropNeed(m, 1)).toBe(0);
+    expect(pendingInMatch(m)).toEqual([0, 1]);
+    const throwTwo: MatchAction = { type: 'discard', player: 0, cards: m.game.hands[0].slice(0, 2).map((c) => c.id) };
+    expect(() => apply(m, [throwTwo])).toThrow(/drop an augment/);
+    const gone = uidOf(m, 0, 'recut');
+    const r = apply(m, [{ type: 'drop', player: 0, uids: [gone] }]);
+    m = r.match;
+    expect(r.events).toEqual([{ type: 'augmentDropped', player: 0, uid: gone, id: 'recut' }]);
+    expect(m.aug.hands[0]).toHaveLength(3);
+    expect(m.aug.discard).toContain('recut');
+    expect(() => apply(m, [throwTwo])).not.toThrow();
+  });
+
+  test('the new one can be the one dropped, and the other player does not wait', () => {
+    const m = dealtWith([three, []], ['captain', 'captain']);
+    expect(apply(m, [{ type: 'drop', player: 0, uids: [uidOf(m, 0, 'captain')] }]).match.aug.hands[0].map((h) => h.id)).toEqual(three);
+    const other: MatchAction = { type: 'discard', player: 1, cards: m.game.hands[1].slice(0, 2).map((c) => c.id) };
+    expect(() => apply(m, [other])).not.toThrow();
+  });
+
+  test('nothing can be played until the hand is down to three', () => {
+    const m = dealtWith([['finders-keepers', 'recut', 'mitosis'], []], ['captain', 'captain']);
+    expect(playableAugments(m, 0)).toEqual([]);
+    const after = apply(m, [{ type: 'drop', player: 0, uids: [uidOf(m, 0, 'recut')] }]).match;
+    expect(playableAugments(after, 0).map((h) => h.id)).toEqual(['finders-keepers']);
+  });
+
+  test('only the right number, once each, and only when there are too many', () => {
+    const m = dealtWith([three, []], ['captain', 'captain']);
+    const [a, b] = m.aug.hands[0].map((h) => h.uid);
+    expect(() => apply(m, [{ type: 'drop', player: 0, uids: [] }])).toThrow(/exactly 1/);
+    expect(() => apply(m, [{ type: 'drop', player: 0, uids: [a, b] }])).toThrow(/exactly 1/);
+    expect(() => apply(m, [{ type: 'drop', player: 0, uids: [9999] }])).toThrow(/not in hand/);
+    expect(() => apply(m, [{ type: 'drop', player: 1, uids: [m.aug.hands[1][0].uid] }])).toThrow(/nothing to drop/);
+  });
+
+  test('a bonus augment won at the count waits for the next deal, when two must go', () => {
     const game = peggingState(['2S 4H 6D 8C', '5H 5D 5C JS'], { dealer: 1, starter: 'KS' });
     game.phase = 'count';
-    const m = matchWith(game, [['recut'], []]);
-    m.aug.config = { ...m.aug.config, handLimit: 1 };
-    m.aug.deck = ['double-down'];
-    const r = apply(m, [{ type: 'count' }]);
-    expect(r.match.aug.hands[0]).toHaveLength(1);
+    game.crib = parseCards('AS 3D 9H KC');
+    let m = matchWith(game, [three, []]);
+    m.aug.deck = ['double-down', 'captain', 'twinsies'];
+    m = apply(m, [{ type: 'count' }]).match;
+    expect(m.aug.hands[0]).toHaveLength(4);
+    expect(dropNeed(m, 0)).toBe(0);
+    m = apply(m, [{ type: 'count' }, { type: 'count' }, { type: 'nextRound' }, { type: 'deal' }]).match;
+    expect(m.aug.hands[0]).toHaveLength(5);
+    expect(dropNeed(m, 0)).toBe(2);
+    expect(() => apply(m, [{ type: 'drop', player: 0, uids: [m.aug.hands[0][0].uid, m.aug.hands[0][0].uid] }])).toThrow(/exactly 2/);
+  });
+
+  test('the AI drops what is worth least, counting a second copy for less', () => {
+    const m = dealtWith([['captain', 'suit-up', 'shoot-the-moon'], []], ['mitosis', 'mitosis']);
+    expect(chooseAugmentAction(m, 0)).toEqual({ type: 'drop', player: 0, uids: [uidOf(m, 0, 'shoot-the-moon')] });
+    const twins = dealtWith([['recut', 'skip-the-line', 'recut'], []], ['captain', 'captain']);
+    expect(chooseAugmentAction(twins, 0)).toEqual({ type: 'drop', player: 0, uids: [twins.aug.hands[0][2].uid] });
   });
 });
 

@@ -494,6 +494,50 @@ export function AugmentSheet({ held, playable, onPlay, onClose }: {
 }
 
 /**
+ * Choosing among augments: which to drop, when there are too many to hold. The
+ * player's cards stay in view underneath, since they bear on the choice.
+ */
+export function AugmentPick({ title, hint, held, pick, fresh, label, onPick }: {
+  title: string; hint: string; held: HeldAugment[];
+  /** How many must be picked. */
+  pick: number;
+  /** The ones that have just arrived. */
+  fresh: ReadonlySet<number>;
+  label: string;
+  onPick: (uids: number[]) => void;
+}) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const toggle = (uid: number) => setPicked((cur) => (
+    cur.includes(uid) ? cur.filter((u) => u !== uid) : [...cur, uid].slice(-pick)));
+  return (
+    <div className="overlay pick-overlay">
+      <div className="sheet aug-pick" role="dialog" aria-label={title}>
+        <div className="pick-head">
+          <h2>{title}</h2>
+          <p>{hint}</p>
+          <button type="button" className="btn primary" disabled={picked.length !== pick} onClick={() => onPick(picked)}>{label}</button>
+        </div>
+        <div className="pick-row">
+          {held.map((h) => {
+            const def = augmentDef(h.id);
+            const on = picked.includes(h.uid);
+            return (
+              <button key={h.uid} type="button" className={`pick-card rarity-${def.rarity} ${on ? 'on' : ''}`} aria-pressed={on}
+                onClick={() => toggle(h.uid)}>
+                <AugmentArt id={h.id} />
+                <b><AugmentMark id={h.id} />{def.name}</b>
+                <small>{fresh.has(h.uid) ? <em>New · </em> : null}{windowsShort(def)}</small>
+                <span>{def.summary}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * The one place augments are played from. It takes over the prompt area
  * whenever the player can play something, says which moment this is, and
  * counts down when the game is waiting on the decision.

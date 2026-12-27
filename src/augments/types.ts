@@ -24,6 +24,8 @@ export interface AugmentDef {
   duration: 'instant' | 'thisRound';
   effect: { handler: string; [param: string]: unknown };
   rarity: 'common' | 'uncommon' | 'rare';
+  /** Roughly what a copy in hand is worth, in points. The AI uses it to choose what to keep. */
+  worth: number;
   tags: string[];
 }
 
@@ -65,7 +67,10 @@ export interface AugmentConfig {
   copies: number;
   /** Cards each player draws at the start of a round. */
   drawPerRound: number;
-  /** Most augments a player may hold, or null for no limit. */
+  /**
+   * Most augments a player may hold, or null for no limit. A player dealt more
+   * than this chooses which to drop before throwing to the crib.
+   */
   handLimit: number | null;
   /** A hand that scores 0 earns an extra draw. */
   bonusOnZeroHand: boolean;
@@ -99,12 +104,16 @@ export type MatchAction =
   | { type: 'augment'; player: number; uid: number }
   | { type: 'pass'; player: number }
   /** Answers a pending choice: hands over one card. */
-  | { type: 'give'; player: number; card: string };
+  | { type: 'give'; player: number; card: string }
+  /** Drops the augments a player holds beyond the limit: exactly that many. */
+  | { type: 'drop'; player: number; uids: number[] };
 
 export type MatchEvent =
   | GameEvent
   | { type: 'augmentDrawn'; player: number; uid: number; id: string; reason: 'round' | 'zeroHand' }
   | { type: 'augmentPlayed'; player: number; uid: number; id: string; window: WindowId }
+  /** An augment was dropped unplayed to get down to the limit. Only its player knows which. */
+  | { type: 'augmentDropped'; player: number; uid: number; id: string }
   | { type: 'augmentsCleared' };
 
 export interface MatchStep {
