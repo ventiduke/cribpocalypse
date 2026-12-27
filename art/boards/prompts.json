@@ -22,14 +22,29 @@
       "prompt": "A branding-iron stamp design: solid black shapes on a pure white background, only two tones, no grey, bold thick shapes with clear gaps, readable at a very small size. A cut-crystal whiskey tumbler, half full, in front of two crossed cigars, inside one plain ring. No letters, numbers or text of any kind."
     },
     {
-      "name": "dog-relief",
-      "aspect": "9:16",
-      "prompt": "A grayscale height map (depth map) for carving a stone relief: pure white is the highest point, pure black is the flat background, smooth continuous gradients in between, no lighting, no shadows, no texture, no outlines. The subject: one stout, dignified English bulldog sitting upright and facing the viewer, wearing a waistcoat with a watch chain and a bow tie, holding a fan of five blank playing cards against his chest with one paw. Above his head a simple hanging fringed lampshade with a few wide rays of light at low height. Below his paws two crossed bones. Centred, filling the tall frame, everything inside an upright oval area; outside the oval pure black. Bold simple shapes that read at a very small size. No text, numbers or suit symbols."
-    },
-    {
       "name": "thistle",
       "aspect": "1:1",
       "prompt": "A stamp design: solid black shapes on a pure white background, only two tones, no grey, bold thick shapes with clear gaps, readable at a very small size. One Scottish thistle, flower at the top, with two spiky leaves curving up either side, inside one plain ring. No letters, numbers or text of any kind."
+    },
+    {
+      "name": "dog-relief",
+      "aspect": "9:16",
+      "prompt": "A grayscale height map (depth map) for carving a stone relief: pure white is the highest point, pure black is the flat background, smooth continuous gradients in between, no lighting, no shadows, no texture, no outlines. The subject: one stout, dignified English bulldog in a waistcoat and bow tie, seated behind a card table and facing the viewer, seen only from the chest up. The straight front edge of the table crosses the whole width below his chest and hides everything lower: NO legs, hind legs, belly or feet are visible anywhere. He has exactly two arms: one paw holds up a fan of five blank playing cards in front of his chest, the other paw rests flat on the table top. On the front of the table, below the edge, two crossed bones. Above his head a simple hanging fringed lampshade with a few wide rays of light at low height. Centred, inside an upright oval area; outside the oval pure black. Bold simple shapes that read at a very small size. No text, numbers or suit symbols."
+    },
+    {
+      "name": "owl-relief",
+      "aspect": "9:16",
+      "prompt": "A grayscale height map (depth map) for carving a stone relief: pure white is the highest point, pure black is the flat background, smooth continuous gradients in between, no lighting, no shadows, no texture, no outlines. The subject: one wise little owl of ancient Greek myth, facing the viewer, standing upright on top of a short fluted Greek column. Anatomy: one head with two large round eyes, two wings folded closed at its sides, two feet gripping the top of the column. A small laurel wreath on its head. Two olive branches rise symmetrically on either side of the column. Behind the head a plain sun disc at low height. The owl and column are narrow and stay within the middle 60% of the width; the background behind is flat black. Perfectly symmetrical. Bold simple shapes that read at a very small size. No text."
+    },
+    {
+      "name": "film-frames",
+      "aspect": "1:1",
+      "prompt": "Four separate black-and-white photographs from invented 1950s films, in a 2 by 2 grid of four equal landscape-shaped pictures with thick plain black gaps between them and round the outside. Top left: a steam train rushing towards the camera through its own steam at night. Top right: a lone detective in a hat and long coat under a street lamp in fog, seen from behind. Bottom left: a flying saucer with round lights over a small desert town. Bottom right: a couple dancing, seen as dark silhouettes in front of a huge full moon. High contrast silver-screen lighting, simple shapes that read at a very small size. No text, letters, numbers or logos, no real actors."
+    },
+    {
+      "name": "gas-giant",
+      "aspect": "1:1",
+      "prompt": "A realistic photograph of one gas-giant planet seen exactly face-on as a perfect full circle that touches all four sides of the square picture, on pure black. Horizontal cloud bands in amber, cream, rust and pale blue-grey with fine swirling edges, and one large oval rust-red storm right of centre. Evenly lit from the front: no dark side, no shadow, no rings, no moons, no stars. No text."
     }
   ]
 }

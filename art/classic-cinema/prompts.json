@@ -1,0 +1,49 @@
+{
+  "style": "STYLE: a silver-gelatin glamour photograph from 1950s Hollywood, hand-tinted: rich black and white with dramatic studio spotlighting, and only small touches of colour in velvet red #a01f2d and gold #e3bd6a. Glossy, elegant, crisp. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as a grand old film director: a stout man with a white moustache, round dark glasses, a beret with a tiny gold crown pinned to it, a tweed jacket and a velvet-red cravat, holding a big metal megaphone in one hand, the other hand in his jacket pocket. Not resembling any real director or actor.  A single upright picture, NOT mirrored like a real court card. Plain very pale silver-cream #efebe2 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as a glamorous film star: a confident woman with sculpted dark waves of hair, a small diamond tiara, a velvet-red evening gown and long white gloves, one gloved hand at her collarbone, the other arm at her side. Not resembling any real actress.  A single upright picture, NOT mirrored like a real court card. Plain very pale silver-cream #efebe2 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a young cinema usher: a neat young man in a velvet-red uniform jacket with two rows of gold buttons and a round pillbox hat, pointing a torch with one hand, the other hand behind his back. Not resembling any real actor.  A single upright picture, NOT mirrored like a real court card. Plain very pale silver-cream #efebe2 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: one vintage film camera with two round film reels on top, on a wooden tripod, in a bright beam of light.  A single upright picture, NOT mirrored like a real court card. Plain very pale silver-cream #efebe2 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "Only a bare material: one sheet of very dark charcoal velvet seen flat from directly above, #141316 to #201e22, very fine soft nap, the same everywhere. NOTHING on it: no pattern, objects, folds, light patches, border or vignette. Dark, quiet and even, nothing lighter than #2a272d. White text is laid over all of it.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: an empty grand cinema from the 1950s at night. The whole middle column and centre are very dark, calm and empty. Only towards the edges is there interest: tall folds of velvet-red curtain down the far left and far right; lower left, the backs of two red velvet seats; a soft silver projector beam crossing the very top corner. No people, no picture on the screen. Low key, mostly black.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a gold art-deco fan of spotlight beams rising from a gold star in the centre, on velvet red, with black film strips curving symmetrically to the four corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}
