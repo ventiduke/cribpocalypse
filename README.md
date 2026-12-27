@@ -109,18 +109,9 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   fails, and the message names the pair and what it needs. Where a fill is a picture, put a
   plain colour under it (`url(...) center / cover, #1a1030`), since that is what is measured.
   `npm run theme:art` prints the same report.
-- **Choosing.** "Theme" appears on the title screen, and "Mix and match themes" under More settings, once
-  there is more than one theme. `classic` is the default and what any missing choice falls back to.
-
-A theme changes colours, fills, typefaces, pictures, effect styles and sounds. It cannot move or resize
-anything, or change how long an effect lasts.
-
-## Installing and updating
-
-The game can be put on a phone's home screen and then opens like an app, with no browser bars,
-and runs with no connection (everything except what needs the playtest database: notes, stats,
-boards and playing a friend).
-
+- **Choosing.** In the Collection, on the title screen (`src/ui/components/Collection.tsx`): whole
+  themes, or a table, cards and a board from different ones. Each is shown with the game's own
+  cards and boards. A part that every theme shares, such as the sounds today, is not offered.
 - **Installing.** Android and desktop Chrome offer "Install app" on the title screen. On an
   iPhone or iPad: Share, then Add to Home Screen, in Safari.
 - **Updating.** There is nothing to download again. Each time the game is opened with a
