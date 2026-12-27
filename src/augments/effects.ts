@@ -149,7 +149,7 @@ export const HANDLERS: Record<string, EffectHandler> = {
 
   /** The crib is counted for the player instead of its owner. */
   takeCrib: {
-    canPlay: (game, player) => teamOf(game.config, cribOwnerOf(game)) !== teamOf(game.config, player),
+    canPlay: (game, player) => !game.noCrib && teamOf(game.config, cribOwnerOf(game)) !== teamOf(game.config, player),
     onPlay(ctx) {
       const result = takeCrib(ctx.game, ctx.player);
       return { game: result.state, events: result.events };
@@ -297,7 +297,7 @@ export const HANDLERS: Record<string, EffectHandler> = {
 
   /** The crib scores more for its owner, or less when it is someone else's. Params: whose (mine or theirs), points. */
   cribPoints: {
-    canPlay: (game, player, def) =>
+    canPlay: (game, player, def) => !game.noCrib &&
       (teamOf(game.config, cribOwnerOf(game)) === teamOf(game.config, player)) === (def.effect.whose === 'mine'),
     modifyScore(def, effect, award, config) {
       if (award.source !== 'crib') return award.items;

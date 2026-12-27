@@ -51,7 +51,7 @@ export function rankDiscards(
       else for (const starter of starters) sum += scoreCardsTotal(keep, [starter], false, view.rules);
       handEv = sum / starters.length;
     }
-    const cribEv = cribValue(thrown);
+    const cribEv = cribValue(thrown) * view.cribShare;
     return { keep, thrown, handEv, cribEv, value: handEv + (ownCrib ? cribEv : -cribEv) };
   });
   return options.sort((a, b) => b.value - a.value);

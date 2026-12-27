@@ -16,7 +16,7 @@ export const POSSIBLE_SCORES: readonly number[] = Array.from({ length: 30 }, (_,
   .filter((n) => ![19, 25, 26, 27].includes(n));
 
 function ranked(hand: Card[], ownCrib: boolean): DiscardOption[] {
-  const view = { config: DEFAULT_CONFIG, player: 0, dealer: ownCrib ? 0 : 1, hand } as PlayerView;
+  const view = { config: DEFAULT_CONFIG, player: 0, dealer: ownCrib ? 0 : 1, cribShare: 1, hand } as PlayerView;
   return rankDiscards(view, 2, false);
 }
 

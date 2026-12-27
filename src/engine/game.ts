@@ -109,6 +109,10 @@ export interface GameState {
   extraStarter: Card | null;
   /** Who the crib is counted for, when that is not the dealer. */
   cribOwner: number | null;
+  /** True for a group at a big table that has no crib this round: it counts its hands and is done. */
+  noCrib?: boolean;
+  /** At a big table, the chance that a card thrown is offered to this group's crib. Left out, it is certain. */
+  cribShare?: number;
   /** Cards beyond the usual four that each player keeps, throwing that many fewer. */
   extraKeep: number[];
   /** Players whose hands count without a starter this round. */
@@ -297,7 +301,7 @@ export function canGoHigh(state: GameState, card: Card): boolean {
 
 /** True while the crib is next to be counted and its hidden card is not settled. */
 function cribHidden(state: GameState): boolean {
-  return state.rules.hiddenCrib && state.phase === 'count' && state.countIndex === state.config.players
+  return state.rules.hiddenCrib && !state.noCrib && state.phase === 'count' && state.countIndex === state.config.players
     && !state.hiddenCrib?.done;
 }
 
@@ -513,8 +517,9 @@ function finishDiscard(s: GameState, events: GameEvent[], player: number, thrown
   // A player who kept an extra card leaves the crib short: it is made up from the pack.
   const short = s.extraKeep[player];
   if (short > 0) {
-    for (let i = 0; i < short; i++) s.crib.push(s.deck.shift()!);
-    events.push({ type: 'cribTopUp', count: short });
+    const cards = s.deck.splice(0, short);
+    s.crib.push(...cards);
+    if (cards.length > 0) events.push({ type: 'cribTopUp', count: cards.length });
   }
   if (s.hands.every((_h, p) => discardNeed(s, p) === 0)) s.phase = 'cut';
 }
@@ -672,7 +677,7 @@ function count(s: GameState, events: GameEvent[], hooks?: Hooks): void {
   });
   s.countIndex += 1;
   pegPoints(s, events, player, items, source);
-  if (isCrib) {
+  if (isCrib || (s.noCrib && s.countIndex >= n)) {
     if (s.playOut) settlePlayOut(s, events);
     if (s.phase === 'count') {
       s.phase = 'roundEnd';
@@ -738,6 +743,7 @@ export function redrawStarter(state: GameState, cribOnly: boolean, hooks?: Hooks
 // Like redrawStarter, nothing below is called by the engine itself.
 
 function heelsFor(s: GameState, events: GameEvent[], card: Card, hooks?: Hooks): void {
+  if (s.noCrib) return;
   if (card.rank === 11) {
     award(s, events, s.dealer, [{ kind: 'heels', points: 2, cards: [card], label: 'His heels' }], 'heels', hooks);
   }

@@ -33,6 +33,8 @@ export interface PlayerView {
   discardNeed: number;
   /** Who the crib will be counted for. */
   cribOwner: number;
+  /** The chance that a card thrown reaches that crib: less than 1 only at a big table. */
+  cribShare: number;
   /** True while the round is being played to its end before anyone can win. */
   playOut: boolean;
   peg: PegState;
@@ -60,6 +62,7 @@ export function viewFor(state: GameState, player: number): PlayerView {
     cribStarters: startersFor(state, player, true),
     discardNeed: discardNeed(state, player),
     cribOwner: cribOwnerOf(state),
+    cribShare: state.noCrib ? 0 : state.cribShare ?? 1,
     playOut: state.playOut,
     peg: state.peg,
     scores: state.scores,
