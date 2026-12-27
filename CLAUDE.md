@@ -21,6 +21,7 @@ site plus a Firebase project.
 | `src/augments/` | Augments: what they do, when, and how players get them |
 | `data/augments/` | One JSON file per augment. Numbers live here, not in code |
 | `data/decks.json` | How decks are built, the first deck, the computer's decks |
+| `data/lessons.json`, `src/ui/lessons.ts` | The lessons: cards and words, and what makes a step end |
 | `src/ai/` | Computer players. They see only what a player could see |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/online/`, `src/ui/table.ts` | Two phones. Both replay the same list of moves |

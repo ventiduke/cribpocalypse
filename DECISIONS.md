@@ -33,3 +33,5 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | A board's track is a colour its theme's pegs show up on, even where the board is not | White marble hid the light pegs, so the temple's track is blue |
 | 2026-12-27 | Held upright, the game still works, with the board lying on its side | It cost nothing to keep. The plan was to ask for the phone to be turned |
 | 2026-12-27 | Sideways, a playable augment is only lit in the list, not offered again as a button | It was on screen twice. Tapping it shows what it does, then plays it |
+| 2026-12-27 | One set of augment pictures is shared by every theme, drawn as gold pins. A theme may have its own, as Quantum Resonance does | $0.33 for all, instead of about that much again for each theme |
+| 2026-12-27 | A lesson is data: fixed cards, and steps that each wait for one thing to be done. A wrong move changes nothing and shows a hint | The words can be changed without code. A test plays every lesson and checks each score it mentions |

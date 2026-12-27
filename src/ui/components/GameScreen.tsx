@@ -88,8 +88,26 @@ const SHOW_GAP: Partial<Record<TableAction['type'], number>> = {
   nextSequence: 1400, count: 350, showCrib: 350, deal: 350, nextRound: 0, newGame: 0,
 };
 
+/** Someone teaching the game: what they say, and what they are waiting for. */
+export interface Coach {
+  say: string;
+  /** True while this is a hint after a wrong move. */
+  hint: boolean;
+  /** Which lesson, and how far through it: steps done, of all there are. */
+  title: string;
+  progress: [number, number];
+  /** The game stands still while there is something to read or answer. */
+  hold: boolean;
+  /** A button to go on, or numbers to choose from. */
+  buttons: { label: string; onClick: () => void }[];
+  /** How many cards of the hand to tap, and what to do with them. */
+  find: number;
+  onFind: (cards: string[]) => void;
+}
+
 interface Props {
   net?: TableLink;
+  coach?: Coach;
   session: Session;
   settings: Settings;
   dispatch: (action: SessionAction) => void;
@@ -98,7 +116,7 @@ interface Props {
   onHome: () => void;
 }
 
-export function GameScreen({ net, session, settings, dispatch, onSettings, onNewGame, onHome }: Props) {
+export function GameScreen({ net, coach, session, settings, dispatch, onSettings, onNewGame, onHome }: Props) {
   const { game, counting, me } = session;
   const them = 1 - me;
   const speed = SPEED_FACTOR[settings.speed];
@@ -137,7 +155,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   useEffect(() => setSelected([]), [game.phase, game.round]);
 
   // ---- Pacing: run automatic steps and AI turns on timers.
-  const paused = showMenu || showFeedback;
+  const paused = showMenu || showFeedback || coach?.hold === true;
   /** When the table last changed on this screen. */
   const changedAt = useRef(Date.now());
   useEffect(() => {
@@ -261,7 +279,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   /** An augment has left the player owing the opponent a card. */
   const owed = session.aug.pending?.player === me ? session.aug.pending : null;
   const giving = owed !== null && !counting;
-  const pick = giving || swapping !== null ? 1 : need;
+  const finding = coach?.find ?? 0;
+  const pick = finding || (giving || swapping !== null ? 1 : need);
   const showPile = phase === 'pegging' || (phase === 'gameOver' && game.countIndex === 0);
   const dealerIsMe = game.dealer === me;
   const cribIsMine = cribOwnerOf(game) === me;
@@ -295,9 +314,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
     : game.burned.length > 0 ? 'Recut starter' : 'Starter';
   const startersText = [starter, second].filter((c) => c !== null).map((c) => cardText(c)).join(' and ');
   /** The player's turn to cut the starter, once any augment decisions are made. */
-  const cutting = !counting && phase === 'cut' && cutterOf(game) === me && nextMatchAuto(match) !== null;
+  const cutting = !counting && !coach?.hold && phase === 'cut' && cutterOf(game) === me && nextMatchAuto(match) !== null;
   const starterRecut = starter !== null && (game.burned.length > 0 || starter === game.cribStarter);
-  const timed = settings.augmentTimer ? AUGMENT_SECONDS[settings.speed] : null;
+  const timed = settings.augmentTimer && !coach ? AUGMENT_SECONDS[settings.speed] : null;
 
   // A soft cue when a decision starts waiting on you.
   useEffect(() => {
@@ -326,7 +345,11 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   useEffect(() => setSelected((cur) => (cur.length > pick ? cur.slice(-pick) : cur)), [pick]);
 
   const tapCard = (id: string) => {
-    if (discarding || giving) toggle(id);
+    if (finding) {
+      const cards = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+      setSelected(cards.length < finding ? cards : []);
+      if (cards.length === finding) coach!.onFind(cards);
+    } else if (discarding || giving) toggle(id);
     else if (myTurn && legal.has(id)) {
       const card = game.hands[me].find((c) => c.id === id);
       // An ace that could be either is asked about; any other card just goes down.
@@ -404,6 +427,10 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   if (net?.slow) prompt = 'Trouble reaching the table. Still trying…';
   if (net?.ending && !stopped) prompt = 'Ending the game…';
 
+  // Someone teaching says what to do instead.
+  if (coach && !button) prompt = '';
+  if (coach?.hold) { prompt = ''; button = null; }
+
   // ---- The augment dock: the moment the game waits on your augment decision.
   const DOCK = {
     beforeCut: { title: 'Before the cut', hint: 'Play one now, or cut the starter.', skip: 'Cut the starter' },
@@ -467,20 +494,29 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   const overlayOpen = !cutShort && (phase === 'cutForDeal' || (phase === 'deal' && game.round === 0));
 
   return (
-    <div className={`game phase-${phase} ${cribOpen ? 'crib-open' : ''}`} ref={root}>
+    <div className={`game phase-${phase} ${cribOpen ? 'crib-open' : ''} ${coach ? 'coached' : ''}`} ref={root}>
       <header className="topbar">
         <div className="top-left">
-          <button type="button" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>
+          {coach
+            ? <button type="button" className="icon-btn" onClick={onHome} aria-label="Leave the lesson">✕</button>
+            : <button type="button" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>}
           <RuleStrip rules={session.aug.rules} onOpen={() => setShowRules(true)} />
         </div>
         <div className="title">
           {game.round > 0 ? <>Round {game.round} <span>· {cribIsMine ? 'your' : "opponent's"} crib</span></> : 'Cribpocalypse'}
         </div>
         <div className="top-right">
-          <FullscreenButton />
-          <button type="button" className="icon-btn text" onClick={() => setShowLog(true)}>Log</button>
+          {!coach && <FullscreenButton />}
+          {!coach && <button type="button" className="icon-btn text" onClick={() => setShowLog(true)}>Log</button>}
         </div>
       </header>
+      {coach && (
+        <aside className={`coach ${coach.hint ? 'hint' : ''}`} aria-label={coach.title}>
+          <i className="coach-bar" style={{ width: `${(coach.progress[0] / coach.progress[1]) * 100}%` }} />
+          <p key={coach.say} aria-live="polite">{coach.say}</p>
+          {coach.buttons.map((b) => <button key={b.label} type="button" className="btn primary" onClick={b.onClick}>{b.label}</button>)}
+        </aside>
+      )}
 
       <div className="board-wrap">
         <Board scores={session.pegs.front} backPegs={session.pegs.back} colors={PEG_COLORS} />
@@ -576,14 +612,14 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
         </div>
         <div className={`hand your-hand ${myTurn ? 'my-turn' : ''}`}>
           {myHand.map((card) => {
-            const playable = myTurn && legal.has(card.id);
+            const playable = myTurn && !coach?.hold && legal.has(card.id);
             return (
               <CardView key={card.id} card={card}
                 selected={selected.includes(card.id) || ace === card.id}
                 highlight={giving && card.id === owed!.taken.id}
-                dimmed={!giving && phase === 'pegging' && myTurn && !playable}
+                dimmed={!giving && phase === 'pegging' && myTurn && !coach?.hold && !playable}
                 onClick={() => tapCard(card.id)}
-                disabled={!(discarding || giving || playable)} />
+                disabled={!(finding > 0 || (discarding && !coach?.hold) || giving || playable)} />
             );
           })}
         </div>
@@ -640,18 +676,18 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           result={game.hiddenCrib.done ? session.lastEvents.find((e) => e.type === 'hiddenCard') ?? { swap: false } : null}
           onChoose={(swap) => engine({ type: 'hiddenCard', player: me, swap })} />
       )}
-      {phase === 'roundEnd' && !counting && !cutShort && (
+      {phase === 'roundEnd' && !counting && !cutShort && !coach?.hold && (
         <RoundSummary me={me} game={game} round={session.roundStats}
           onNext={() => (waiting?.action?.type === 'nextRound' ? advance?.() : engine({ type: 'nextRound' }))} />
       )}
-      {phase === 'gameOver' && !counting && !showFeedback && (
+      {phase === 'gameOver' && !counting && !showFeedback && !coach && (
         <GameOver me={me} game={game} stats={session.stats} augments={augmentsOn} onHome={onHome}
           left={!stopped ? undefined : net?.closed ? 'This table has closed.' : `${net?.ended === me ? 'You' : otherName} left the table.`}
           again={!net ? 'Play again' : waiting?.action?.type === 'newGame' ? 'Join the rematch' : net.busy ? 'Asking…' : 'Rematch'}
           onAgain={() => (waiting?.action?.type === 'newGame' ? advance?.() : onNewGame())}
           onFeedback={() => setShowFeedback(true)} />
       )}
-      {offer.length > 0 && !cutShort && !showMenu && !showFeedback && !showLog && !opened && (
+      {offer.length > 0 && !coach?.hold && !cutShort && !showMenu && !showFeedback && !showLog && !opened && (
         <AugmentPick key={offer[0].uid} title="Keep one" hint="The others go to your discards."
           held={offer} pick={1} fresh={NONE} label="Keep it"
           note={held.length > 0 ? `You hold ${held.map((h) => augmentDef(h.id).name).join(', ')}.` : undefined}
