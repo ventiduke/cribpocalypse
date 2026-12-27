@@ -3,7 +3,7 @@
     "augments": ["small-change", "lucky-fifteen", "matching-socks", "stepping-stones", "last-word", "face-value", "low-ball", "rainy-day", "crib-note", "bad-neighbour", "sneak-peek", "second-thoughts", "recut", "double-down", "twinsies", "double-tap", "her-ears"],
     "theme": "classic"
   },
-  "points": { "finish": 10, "win": { "easy": 3, "medium": 5, "hard": 8, "online": 5 }, "lesson": 5 },
+  "points": { "finish": 10, "win": { "easy": 3, "medium": 5, "hard": 8, "online": 5 }, "lesson": 5, "beaten": 1 },
   "feats": [
     {"id": "first-win", "name": "First win", "text": "Win a game.", "points": 10, "when": {"won": true}},
     {"id": "beat-hard", "name": "Giant killer", "text": "Beat the hard computer.", "points": 15, "when": {"won": true, "level": "hard"}},

@@ -2,6 +2,7 @@
 // drills are worth. The rules are in src/progress, the numbers in data/progress.json.
 
 import { ALL_AUGMENT_IDS, STARTER_DECK, augmentDef } from '../augments';
+import { BigState, standings } from '../big';
 import { skunkLevel } from '../engine/game';
 import { Earned, Facts, Progress, Step, augmentsOwned, earn, lookOwned, newProgress } from '../progress';
 import { BOARDS, THEMES } from '../theme';
@@ -56,6 +57,21 @@ export function payGame(session: Session, level: string, openAll: boolean): Earn
   const own = session.aug.config.delivery === 'ownDecks'
     && [...playDeck(cardsOwned(openAll))].sort().join() !== [...STARTER_DECK.cards].sort().join();
   return pay({ type: 'game', id: session.gameId, facts: factsOf(session, level, own) });
+}
+
+/** Pays for a finished game at a big table, once. `level` is the computer's, or `online`. */
+export function payBig(id: string, state: BigState, me: number, level: string, openAll: boolean): Earned | null {
+  if (state.phase !== 'over') return null;
+  const deck = state.config.decks?.[me];
+  const stats = state.stats[me];
+  const others = state.scores.filter((_s, seat) => seat !== me);
+  const won = state.winner === me;
+  return pay({ type: 'game', id, facts: {
+    won, level, ownDeck: deck !== undefined && [...playDeck(cardsOwned(openAll))].sort().join() === [...deck].sort().join() && [...deck].sort().join() !== [...STARTER_DECK.cards].sort().join(),
+    skunk: 0, margin: Math.abs(state.scores[me] - Math.max(...others)), bestHand: stats.bestHand, pegging: stats.pegging,
+    houseRules: state.rules.length, augments: state.config.decks !== null,
+    beaten: standings(state).filter((row) => row.place > standings(state).find((r) => r.seat === me)!.place).length,
+  } });
 }
 
 export const payLesson = (id: string, name: string): Earned | null => pay({ type: 'lesson', id, name });

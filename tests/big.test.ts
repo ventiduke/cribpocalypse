@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { BIG_BRAIN, bestCrib } from '../src/ai/big';
-import { AUGMENTS, augmentDef, fillDeck, isHouseRule } from '../src/augments';
+import { AUGMENTS, STARTER_DECK, augmentDef, deckReady, fillDeck, isHouseRule } from '../src/augments';
 import {
   BigConfig, BigState, MAX_SEATS, MIN_SEATS, SeatPlayer, applyBig, countingOrder, createBig, cribCount, groupSizes, owed, placeOf,
   runBig, standings, stepBig,
 } from '../src/big';
 import { fullDeck, parseCards } from '../src/engine/cards';
+import { computerNames, pace, soloConfig, tell } from '../src/ui/big';
+import { DEFAULT_SETTINGS } from '../src/ui/storage';
 
 const SIZES = [3, 4, 5, 6, 7, 8];
 const seats = (n: number, person = false): SeatPlayer[] => Array.from({ length: n }, (_, i) => (person && i === 0 ? 'person' : 'medium'));
@@ -181,6 +183,53 @@ describe('people at the table', () => {
     const one = applyBig(two, { type: 'ready', seat: 1 });
     expect(owed(one)).toEqual([0]);
     expect(stepBig(applyBig(one, { type: 'ready', seat: 0 }), BIG_BRAIN)!.round).toBe(s.round + 1);
+  });
+});
+
+describe('on the screen', () => {
+  const settings = { ...DEFAULT_SETTINGS, players: 8 };
+
+  test('a game for one gives every computer player a name and a proper deck', () => {
+    const config = soloConfig(settings, 5, STARTER_DECK.cards);
+    expect(config.seats).toEqual(['person', ...new Array(7).fill('medium')]);
+    for (const deck of config.decks!) expect(deckReady(deck)).toBe(true);
+    expect(new Set(computerNames(5, 7)).size).toBe(7);
+    expect(soloConfig({ ...settings, augments: false }, 5, []).decks).toBeNull();
+  });
+
+  test('your own group is shown at a readable pace, the others in the background', () => {
+    const all = states(setup(8, 5, true));
+    const { group } = placeOf(all[0], 0);
+    for (let i = 1; i < 200; i++) {
+      const wait = pace(all[i - 1], { state: all[i], by: -1 }, 0);
+      const { last } = all[i];
+      if (all[i].phase !== 'peg' || all[i].round > 1) continue;
+      if (last.group === group && last.events.some((e) => e.type === 'played')) expect(wait).toBeGreaterThanOrEqual(900);
+      if (last.group >= 0 && last.group !== group) expect(wait < 100 || wait >= 1300).toBe(true);
+    }
+    expect(pace(all[0], { state: all[1], by: 0 }, 0)).toBe(0);
+  });
+
+  test('what is said names the right seat, and keeps other people\'s cards to themselves', () => {
+    const name = (seat: number) => (seat === 0 ? 'You' : `P${seat}`);
+    let said = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const all = states(setup(7, seed, true));
+      all.slice(1).forEach((s, i) => {
+        const news = tell(s, all[i], 0, name);
+        const { group } = placeOf(s, 0);
+        if (news.said?.tone === 'score' && s.last.group >= 0) {
+          said++;
+          expect(s.last.group).toBe(group);
+          expect(s.scores[news.said.seat]).toBeGreaterThan(all[i].scores[news.said.seat]);
+        }
+        const mine = s.groups[group].seats;
+        if (news.played && !mine.includes(news.played.seat)) expect(isHouseRule(augmentDef(news.played.augment))).toBe(true);
+        // A card taken or seen between two others is not named.
+        if (news.played?.detail && s.last.events.some((e) => e.type === 'peeked' && mine[e.player] !== 0)) expect(news.played.detail).not.toMatch(/[♠♥♦♣]/);
+      });
+    }
+    expect(said).toBeGreaterThan(50);
   });
 });
 

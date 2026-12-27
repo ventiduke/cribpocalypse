@@ -70,6 +70,8 @@ export interface CountedHand {
   starters: Card[];
   items: ScoreItem[];
   total: number;
+  /** True if somebody had already won before it came to be counted, so it paid nothing. */
+  late?: boolean;
 }
 
 /** What one seat made in a round. */

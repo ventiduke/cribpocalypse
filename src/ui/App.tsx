@@ -2,6 +2,9 @@ import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
 import { houseDeck } from '../augments';
+import { createBig } from '../big';
+import { BigGameSaved, computerNames, loadBig, soloConfig } from './big';
+import { BigSolo } from './components/BigGame';
 import { Collection } from './components/Collection';
 import { Decks } from './components/Decks';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
@@ -24,7 +27,7 @@ import {
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
+type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'big' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
@@ -116,6 +119,17 @@ export function App() {
     dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now(), deck: playDeck(cardsOwned(openAll)) });
     setScreen('game');
   }, [openAll]);
+  /** The big table in play, or the one to carry on with. */
+  const [big, setBig] = useState<BigGameSaved | null>(null);
+  const newBig = useCallback(() => {
+    const seed = randomSeed();
+    const { settings } = state;
+    setBig({
+      id: newId(), names: ['You', ...computerNames(seed, settings.players - 1)],
+      state: createBig(soloConfig(settings, seed, playDeck(cardsOwned(settings.openAll)))),
+    });
+    setScreen('big');
+  }, [state.settings]);
   const goHome = useCallback(() => {
     // The address has done its work: a reload should come back to the title screen.
     if (location.hash === NOTES_HASH) history.replaceState(null, '', location.pathname + location.search);
@@ -159,10 +173,16 @@ export function App() {
     return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
   }
 
+  if (screen === 'big' && big) {
+    return <BigSolo key={big.id} start={big} settings={state.settings} onSettings={onSettings} onNewGame={newBig} onHome={goHome} />;
+  }
+
   if (screen === 'home' || !state.session) {
+    const savedBig = loadBig();
     return (
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
-        onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
+        onNew={state.settings.players > 2 ? newBig : newGame} onContinue={() => setScreen('game')}
+        big={savedBig} onContinueBig={() => { setBig(savedBig); setScreen('big'); }} onPractice={setScreen}
         learning={lesson !== ''} onLesson={(id) => { setLesson(id); setScreen('lesson'); }}
         onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
         onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} onRewards={() => setScreen('rewards')} />

@@ -10,4 +10,4 @@ The plan is [docs/plans/03-next-plan.md](docs/plans/03-next-plan.md).
 6. Step 4: themes. All twelve are in, each with a moving effect (`drift`), 2026-12-27. No sounds of their own, by choice. All 33 augments have a picture: one set every theme shares, and one of its own for Quantum Resonance.
 7. Step 5: learning. Seven lessons on the real table, the last one about augments. Done 2026-12-27. Needs someone who has never played: can they finish a game alone afterwards?
 8. Step 6: progression. A track of 40 rewards, 15 first-time feats, locks in the Deck and the Collection. Done 2026-12-27. Needs a playtest: does it come too fast or too slow? The numbers are in `data/progress.json`. "Unlock everything" in Settings is for testing: take it out before the app stores.
-9. Next is step 7: the big table, 3 to 8 players.
+9. Step 7: the big table, 3 to 8 players. The rules and a game with computer players are in, 2026-12-27. Needs a playtest: is the wait for the other groups short enough, and is it clear who has a crib? Next is playing it with friends on their own phones.

@@ -331,7 +331,9 @@ export function TableOver({ code, why, scores, round, onHome }: {
   );
 }
 
-export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table, onEnd }: {
+export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table, onEnd, fixedLevel }: {
+  /** The computer's level was settled when the game began. */
+  fixedLevel?: boolean;
   /** Ends the game for both players. Only at a shared table that is still open. */
   onEnd?: () => void;
   /** The code of the table, when playing another person. */
@@ -344,7 +346,7 @@ export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, t
   return (
     <Sheet label="Menu" className="menu" onClose={onClose}>
       <h2>{table ? `Table ${table}` : 'Menu'}</h2>
-      <SettingsFields settings={settings} onChange={onChange} online={table !== undefined} />
+      <SettingsFields settings={settings} onChange={onChange} online={fixedLevel || table !== undefined} />
       {table !== undefined && onEnd && (
         <p className="muted small">Title screen keeps your seat: come back with Play a friend. End game stops it for both of you.</p>
       )}
@@ -546,19 +548,21 @@ export function RuleStrip({ rules, onOpen }: { rules: readonly ActiveEffect[]; o
 }
 
 /** What each House Rule in force does, and who brought it in. */
-export function RuleSheet({ me, rules, limit, onClose }: {
+export function RuleSheet({ me, rules, limit, names, onClose }: {
   me: number; rules: readonly ActiveEffect[]; limit: number; onClose: () => void;
+  /** At a big table: who each player is. */
+  names?: readonly string[];
 }) {
   return (
     <Sheet label="House Rules" className="rule-sheet" onClose={onClose}>
       <h2>House Rules</h2>
-      <p className="muted small">They last all game, and bind both players. At most {limit} at once.</p>
+      <p className="muted small">They last all game, and bind {names ? 'everyone' : 'both players'}. At most {limit} at once.</p>
       <ul>
         {rules.map((rule) => (
           <li key={rule.uid}>
             <AugmentArt id={rule.id} />
             <b>{augmentDef(rule.id).name}</b>
-            <small>{rule.player < 0 ? 'from the start' : rule.player === me ? 'yours' : 'your opponent\'s'}</small>
+            <small>{rule.player < 0 ? 'from the start' : rule.player === me ? 'yours' : names ? `from ${names[rule.player]}` : 'your opponent\'s'}</small>
             <span>{augmentDef(rule.id).summary}</span>
           </li>
         ))}
@@ -573,7 +577,9 @@ export function RuleSheet({ me, rules, limit, onClose }: {
  * keeps it or swaps it unseen. The cards they threw are listed, because that
  * is how they may know what it is.
  */
-export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose }: {
+export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose, name }: {
+  /** What the crib's owner is called, at a big table. */
+  name?: string;
   me: number; owner: number;
   crib: { shown: Card[]; hidden: Card; done: boolean };
   starters: Card[];
@@ -584,9 +590,10 @@ export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose 
   onChoose: (swap: boolean) => void;
 }) {
   const mine = owner === me;
+  const who = name && !mine ? name : nameOf(owner, me);
   return (
     <Sheet label="The Turn" className="turn-panel">
-      <h2>The Turn <span>· {possessive(owner, me).toLowerCase()} crib</span></h2>
+      <h2>The Turn <span>· {name && !mine ? `${name}'s` : possessive(owner, me).toLowerCase()} crib</span></h2>
       <div className="count-row">
         {crib.shown.map((card) => <CardView key={card.id} card={card} flip={false} />)}
         <CardView key={crib.done ? crib.hidden.id : 'hidden'} card={crib.hidden} faceDown={!crib.done} flip={false} highlight={crib.done} />
@@ -595,8 +602,8 @@ export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose 
       </div>
       {result ? (
         <p role="status">{result.swap && result.from && result.to
-          ? `${nameOf(owner, me)} swapped the ${cardText(result.from)} for the ${cardText(result.to)}.`
-          : `${nameOf(owner, me)} kept the hidden card.`}</p>
+          ? `${who} swapped the ${cardText(result.from)} for the ${cardText(result.to)}.`
+          : `${who} kept the hidden card.`}</p>
       ) : (
         <>
           {thrown.length > 0 && <p>You threw {thrown.map((c) => cardText(c)).join(' and ')}.</p>}
@@ -605,7 +612,7 @@ export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose 
               <button type="button" className="btn" onClick={() => onChoose(false)}>Keep it</button>
               <button type="button" className="btn primary" onClick={() => onChoose(true)}>Swap it, unseen</button>
             </div>
-          ) : <p className="muted small">Your opponent is deciding whether to swap the hidden card…</p>}
+          ) : <p className="muted small">{name ?? 'Your opponent'} is deciding whether to swap the hidden card…</p>}
         </>
       )}
     </Sheet>
@@ -676,13 +683,17 @@ export function AugmentDock({ title, hint, playable, skipLabel, seconds, paused,
 }
 
 /** A strip beside whoever played an augment, saying what was played and what it does. */
-export function PlayedBanner({ me, player, augment, detail }: { me: number; player: number; augment: string; detail?: string }) {
+export function PlayedBanner({ me, player, augment, detail, name = 'Opponent' }: {
+  me: number; player: number; augment: string; detail?: string;
+  /** What the other player is called. */
+  name?: string;
+}) {
   const def = augmentDef(augment);
   return (
     <div className={`played p${player}`} role="status">
       <AugmentArt id={augment} />
       <span className="played-text">
-        <b>{player === me ? 'You played' : 'Opponent played'} {def.name}</b>
+        <b>{player === me ? 'You' : name} played {def.name}</b>
         <span>{detail ?? def.summary}</span>
       </span>
     </div>

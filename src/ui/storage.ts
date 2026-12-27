@@ -9,6 +9,8 @@ export type Speed = 'slow' | 'normal' | 'fast';
 
 export interface Settings {
   level: AiLevel;
+  /** How many play, the player included. More than two is a big table. */
+  players: number;
   speed: Speed;
   sound: boolean;
   /** On your turn, shake the played cards that a card in your hand would score with. */
@@ -35,7 +37,7 @@ export interface Settings {
 export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fast: 7 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
+  level: 'medium', players: 2, speed: 'normal', sound: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
   look: lookOf(DEFAULT_THEME), motion: true, openAll: false, allCards: false,
 };
 

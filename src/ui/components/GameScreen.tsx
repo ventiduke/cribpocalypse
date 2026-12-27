@@ -5,10 +5,10 @@ import {
   playableAugments, rulesFull, windowBlockers,
 } from '../../augments';
 import { cardText, sortCards } from '../../engine/cards';
-import { canGoHigh, cribOwnerOf, currentSequence, cutForDealPack, cutterOf, discardNeed, legalPlays, startersFor } from '../../engine/game';
-import { scorePegPlay } from '../../engine/pegging';
+import { canGoHigh, cribOwnerOf, cutForDealPack, cutterOf, discardNeed, legalPlays, startersFor } from '../../engine/game';
 import { scoreCards } from '../../engine/scoring';
 import { useFlip } from '../flip';
+import { scoringWith } from '../hints';
 import { TableAction } from '../../online';
 import { Session, SessionAction, countingIds, cutForDealAction, matchOf, nameOf } from '../session';
 import { sfx, setSoundEnabled } from '../sound';
@@ -275,23 +275,8 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
   const hidden = countingIds(session);
   const myTurn = phase === 'pegging' && !game.peg.awaitingReset && game.peg.turn === me;
   const legal = useMemo(() => new Set(legalPlays(game, me).map((c) => c.id)), [game]);
-  const sequence = useMemo(() => currentSequence(game), [game]);
   const myHand = useMemo(() => sortCards(game.hands[me]), [game.hands]);
-  // A hint that does not give the answer away: on your turn, the played cards
-  // that some card of yours would score with shake. Which card is for you to find.
-  const scoringWith = useMemo(() => {
-    const ids = new Set<string>();
-    if (!settings.hints || !myTurn) return ids;
-    for (const card of game.hands[me]) {
-      if (!legal.has(card.id)) continue;
-      for (const high of canGoHigh(game, card) ? [false, true] : [false]) {
-        for (const item of scorePegPlay(sequence, card, { before: game.peg.count, high, rules: game.rules })) {
-          for (const c of item.cards) if (c.id !== card.id) ids.add(c.id);
-        }
-      }
-    }
-    return ids;
-  }, [settings.hints, myTurn, game, legal, sequence]);
+  const shaking = useMemo(() => (settings.hints && myTurn ? scoringWith(game, me, legal) : new Set<string>()), [settings.hints, myTurn, game, legal, me]);
   const need = discardNeed(game, me);
   /** Augments held beyond the limit. They go before anything else. */
   const over = dropNeed(match, me);
@@ -601,7 +586,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
           )}
           {showPile && game.peg.played.map((p, i) => (
             <CardView key={p.card.id} card={p.card}
-              wiggle={scoringWith.has(p.card.id)}
+              wiggle={shaking.has(p.card.id)}
               className={[
                 p.player === me ? 'mine' : 'theirs',
                 p.seq !== game.peg.seq ? 'old' : '',
