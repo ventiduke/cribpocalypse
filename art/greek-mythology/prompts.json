@@ -1,0 +1,44 @@
+{
+  "style": "STYLE: a bold, funny modern cartoon of Greek myth: thick clean outlines, big simple shapes, flat colours with one hard shadow, strong exaggerated characters, small Greek-key and laurel details. An original design, not like any film or existing cartoon. Colours: deep Aegean blue #123a5c, terracotta #d0673a, gold #f0b93f, marble white #f4f1ea, olive #7f8f3e. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as a mighty, jolly sky god: an enormous barrel chest, a huge curly white beard like a cloud, a gold laurel crown, a blue toga over one shoulder, gripping one zigzag gold lightning bolt in a raised fist, the other fist on his hip.  A single upright picture, NOT mirrored like a real court card. Plain marble white #f4f1ea background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as a clever goddess of wisdom: a tall proud woman with black curls, a gold crested helmet pushed up on her head, a terracotta robe, a small round owl sitting on one raised hand, the other hand resting on the rim of a round gold shield.  A single upright picture, NOT mirrored like a real court card. Plain marble white #f4f1ea background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a cheeky messenger god: a lanky grinning young man with a gold cap with two little white wings, an olive-green tunic, holding up a rolled scroll in one hand, the other hand giving a thumbs-up.  A single upright picture, NOT mirrored like a real court card. Plain marble white #f4f1ea background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: one tall terracotta vase with two handles and bold black Greek-key bands, inside a gold laurel wreath.  A single upright picture, NOT mirrored like a real court card. Plain marble white #f4f1ea background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: the top of a mythical mountain at night. The whole middle column and centre are very dark, calm, empty deep-blue sky. Only towards the edges is there interest: tall white marble columns down the far left and far right; low puffy clouds along the bottom corners; lower left, a gold harp leaning on a column; a few small gold stars near the top corners. No people. Low key, mostly dark blue.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a round gold sun with a calm stylised face in the centre inside a white Greek-key ring, on deep Aegean blue, with terracotta laurel branches curving symmetrically to the four corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}

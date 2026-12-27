@@ -1,0 +1,49 @@
+{
+  "style": "STYLE: a realistic space photograph, like the best pictures from a space telescope and a lunar mission: true deep blacks, crisp sunlight from the upper left, real materials, fine detail but simple composition. Colours: black #05070c, sunlit amber #f2b45a, rust #b5562e, ice blue #9fc4e6, moon grey #c9ccd2. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as a veteran astronaut commander: a white spacesuit with a gold mirrored visor pushed up, a calm older man with a short grey beard inside the helmet, a thin gold crown ring fixed round the helmet, one gloved hand holding a small model of a ringed planet, the other arm at his side.  A single upright picture, NOT mirrored like a real court card. Plain very pale moon grey #e8eaee background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as a mission scientist astronaut: a confident woman with short dark curly hair in a deep-blue spacesuit without a helmet, a thin gold crown ring like an orbit floating just above her head, one gloved hand holding a glowing small golden sun, the other arm at her side.  A single upright picture, NOT mirrored like a real court card. Plain very pale moon grey #e8eaee background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a small friendly exploration robot: a square camera head with two round lens eyes on a slim neck, a dusty white and gold body, one mechanical arm holding up a small red rock, the other arm folded.  A single upright picture, NOT mirrored like a real court card. Plain very pale moon grey #e8eaee background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: one realistic ringed gas-giant planet in amber and cream bands, tilted, lit from the upper left.  A single upright picture, NOT mirrored like a real court card. Plain very pale moon grey #e8eaee background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "a real photograph of empty deep space: almost pure black, #05070c to #0b0f18, with only a very few tiny faint stars. No planets, galaxies, nebula, bright stars, light patches, border or vignette. Dark, quiet and even everywhere, nothing larger than a pin-prick. White text is laid over all of it.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: deep space. The whole middle column and centre are very dark, calm, empty black space with tiny faint stars. Only towards the edges is there interest: lower left, the huge curved sunlit edge of an amber gas giant with thin rings; lower right, a small cratered grey moon; upper right, a faint dusting of distant stars. No people or spacecraft. Low key, mostly black.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: the sun as a bold amber disc in the centre with thin concentric gold orbit rings round it, small simple planets placed symmetrically on the rings, on deep blue-black, with a fine gold line pattern in the four corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}

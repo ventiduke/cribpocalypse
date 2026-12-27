@@ -141,6 +141,15 @@ def rings_of(k, wide=0.55):
     return m
 
 
+def last_ring(k, sheet, colour, metal):
+    """A ring round the last hole, for boards where it stands on something dark."""
+    m, d = k["blank"]()
+    x, y = k["board"]["finish"]
+    r = (k["board"]["hole"] * 1.45 + 1.7) * S
+    d.ellipse((x * S - r, y * S - r, x * S + r, y * S + r), fill=255)
+    sheet.lay(m, colour, 75, metal, 138)
+
+
 def walnut(k):
     """The classic: oiled walnut, maple lines either side of the track, the four suits let into the wood."""
     s = k["Sheet"](k["tone"](k["picture"]("walnut"), 1.45, (1.08, 0.98, 0.86)), 95)
@@ -307,23 +316,42 @@ def bulldog(k):
     s.lay(rings_of(k), bone, 90)
     for a, b in k["board"]["lines"][:3]:
         s.lay(k["line"]([a, b], 1.0, False), bone, 90, high=138)
-    a = np.maximum(np.asarray(Image.open(k["art"] / "dog-relief.jpg").convert("L"), float) / 255, 0.11)
+    a = np.asarray(Image.open(k["art"] / "dog-relief.jpg").convert("L"), float) / 255
+    # The picture is an oval on black. The table front goes on to the edges, and so does the wall.
+    for y in range(953, a.shape[0]):
+        a[y][a[y] < 0.3] = np.median(a[y, 330:440]) if y < 1330 else np.median(a[1320, 330:440])
+    a = np.maximum(a, 0.2)
     size = (a.shape[1], a.shape[0])
     grain = np.asarray(k["tone"](k["picture"]("walnut", size), 1.0), float) / 255
     lift = ((a - 0.34) / 0.14).clip(0, 1)[..., None]
-    skin = (0.5 + grain * 1.6) * (np.array([52, 26, 16.]) * (1 - lift) + np.array([176, 112, 62.]) * lift) * (0.7 + 0.5 * a[..., None])
-    lamp = mask_of(k, size, [[(326, 88), (442, 88), (445, 98), (457, 142), (509, 198), (509, 235), (259, 235), (259, 198), (303, 150), (323, 98)]])
-    cards = mask_of(k, size, [[(355, 805), (384, 779), (382, 764), (416, 750), (417, 738), (453, 733), (455, 725), (498, 727), (541, 735), (574, 755), (549, 836), (522, 826), (500, 825), (485, 830), (478, 845), (462, 850), (454, 880), (441, 907)]])
-    tie = mask_of(k, size, [[(312, 682), (322, 667), (365, 683), (403, 683), (445, 667), (456, 690), (450, 737), (403, 716), (365, 716), (322, 738)]])
-    nose = mask_of(k, size, [[(346, 486), (356, 466), (384, 460), (412, 466), (422, 486), (412, 499), (384, 492), (356, 499)]])
+    grained = lambda colour: (0.5 + grain * 1.6) * np.array(colour, float) * (0.7 + 0.5 * a[..., None])
+    skin = grained((52, 26, 16)) * (1 - lift) + grained((176, 112, 62)) * lift
+    # Traced on the carving. He has two arms: one paw holds the cards, one rests on the table.
+    lamp = mask_of(k, size, [[(378, 0), (390, 0), (390, 83), (462, 85), (464, 98), (455, 104), (538, 197), (537, 212), (541, 254), (227, 254), (231, 212), (230, 197), (305, 104), (303, 90), (306, 84), (378, 83)]])
+    vest = mask_of(k, size, [[(240, 602), (176, 655), (195, 720), (250, 713), (257, 733), (307, 742), (347, 783), (288, 912), (268, 905), (262, 925), (240, 953), (575, 953), (560, 905), (567, 780), (594, 655), (532, 600), (522, 660), (470, 742), (384, 872), (300, 742), (246, 660)]])
+    cards = mask_of(k, size, [[(117, 777), (157, 750), (155, 733), (250, 713), (257, 733), (307, 740), (308, 761), (347, 783), (288, 912), (269, 905), (268, 880), (263, 867), (237, 843), (207, 840), (180, 860), (165, 873)]])
+    tie = mask_of(k, size, [[(300, 708), (330, 713), (364, 733), (404, 729), (440, 713), (468, 710), (478, 745), (466, 797), (453, 796), (407, 770), (368, 774), (348, 795), (347, 783), (308, 761), (306, 742), (296, 736)]])
+    nose = mask_of(k, size, [[(351, 536), (357, 521), (385, 517), (413, 521), (419, 536), (410, 549), (385, 545), (360, 549)]])
+    paws = mask_of(k, size, [[(60, 945), (100, 870), (165, 873), (207, 838), (240, 842), (268, 880), (268, 910), (240, 950), (150, 992), (90, 985)], [(522, 965), (545, 920), (590, 895), (640, 895), (665, 930), (662, 985), (600, 1006), (530, 992)]])
+    table = np.zeros_like(lamp)
+    table[953:] = 1
+    table *= 1 - paws
+    front = table.copy()
+    front[:1062] = 0
     bones = np.zeros_like(lamp)
-    bones[1138:1322, 250:520] = ((a[1138:1322, 250:520] - 0.2) / 0.1).clip(0, 1)[..., None]
+    base = np.median(a[1090:1300, 180:240])
+    bones[1085:1310, 255:515] = ((a[1085:1310, 255:515] - base - 0.05) / 0.06).clip(0, 1)[..., None]
+    cloth = (front * (1 - bones))[..., 0]  # the cloth is flat, whatever the picture's edge did
+    a = a * (1 - cloth) + base * cloth
     round_eye = lambda x, y, w, h: [(x + w * math.cos(q / 8 * math.pi), y + h * math.sin(q / 8 * math.pi)) for q in range(16)]
-    eyes = mask_of(k, size, [round_eye(x, 460, 19, 12) for x in (306, 462)])
-    pupils = mask_of(k, size, [round_eye(x, 459, 9, 10) for x in (308, 460)])
+    eyes = mask_of(k, size, [round_eye(x, 513, 17, 10) for x in (310, 459)])
+    pupils = mask_of(k, size, [round_eye(x, 512, 8, 9) for x in (311, 458)])
+    skin = skin * (1 - vest) + grained((92, 58, 40)) * vest
+    skin = skin * (1 - table) + grained((150, 74, 40)) * table
+    skin = skin * (1 - front) + grained((40, 92, 62)) * front
     for m, colour in ((lamp, (232, 180, 78)), (cards, (246, 236, 212)), (tie, (168, 42, 28)), (nose, (40, 26, 20)), (eyes, (250, 240, 215)), (pupils, (30, 16, 8)), (bones, (240, 228, 198))):
         skin = skin * (1 - m) + np.array(colour, float) * m
-    where = carve(k, a, skin, lamp[..., 0] * 235, 589)
+    where = carve(k, a, skin, lamp[..., 0] * 235, 700)
     k["scorch"](s, k["edge_dark"](k["whole"], 5, 0.4), (24, 8, 4))
     return s, {"thick": 16, "relief": where, "deep": 9}
 
@@ -421,7 +449,262 @@ def tartan(k):
     return s, {"thick": 14}
 
 
-LOOKS = {"racetrack": walnut, "stave": oak, "cat-stone": stone, "spiral": resin, "oval-dog": bulldog, "ship": deck, "tartan": tartan}
+def clouds(k, shape, cells, seed):
+    """Soft noise from 0 to 1, in a few sizes: (cells across, weight) for each."""
+    np, Image = k["np"], k["Image"]
+    rng = np.random.default_rng(seed)
+    total = np.zeros(shape)
+    for n, weight in cells:
+        small = Image.fromarray((rng.random((max(2, round(n * shape[0] / shape[1])), n)) * 255).astype("uint8"))
+        total += np.asarray(small.resize((shape[1], shape[0]), Image.BICUBIC), float) / 255 * weight
+    return total / sum(w for _, w in cells)
+
+
+def summit(k):
+    """A slab of maple with its bark on, and a mountain and lake in the middle, cut in layers like a map."""
+    np, Image = k["np"], k["Image"]
+    s = k["Sheet"](k["tone"](k["picture"]("oak"), 1.12, (1.0, 0.96, 0.88), 0.9), 110)
+    burnt, wide = (58, 36, 20), k["street"]
+    rim = k["ImageChops"].subtract(k["line"](k["track"], wide + 3.8), k["line"](k["track"], wide + 2.8))
+    s.lay(rim, burnt, 190, high=100)
+    s.lay(rings_of(k), burnt, 150)
+    for a, b in k["board"]["lines"]:
+        s.lay(k["line"]([a, b], 1.0, False), burnt, 190, high=100)
+    ring = k["board"]["rings"][1]
+    s.lay(k["line"](ring + ring[:2], 2.4), burnt, 150, high=110)
+    # Bark on the two long sides.
+    for side in (0, 1):
+        edge = [p for p in k["board"]["rings"][0] if (p[0] > 160) == bool(side) and 4 < p[1] < 370.2 and (p[0] < 20 or p[0] > 164)]
+        s.lay(k["line"](sorted(edge, key=lambda p: p[1]), 5.5), k["tone"](k["picture"]("walnut"), 0.55, (1.0, 0.86, 0.72)), 230, high=150)
+    # The land, seen from straight above: one peak, a ridge, a river and a lake.
+    h, w = 1168, 416
+    ys, xs = np.mgrid[0:h, 0:w] / w
+    rough = clouds(k, (h, w), ((3, 0.45), (7, 0.32), (16, 0.17), (40, 0.06)), 31)
+    turn = np.arctan2(ys - 0.92, xs - 0.52)
+    far = np.hypot((xs - 0.52) * 1.05, (ys - 0.92) * 0.8)
+    land = 1.04 - far * (1.1 + 0.16 * np.cos(turn * 3 + 0.9)) + (rough - 0.5) * 0.4 * far.clip(0.15, 1)
+    second = 0.62 - np.hypot((xs - 0.12) * 1.1, ys - 0.12) * 0.9 + (rough - 0.5) * 0.4
+    third = 0.55 - np.hypot(xs - 0.98, (ys - 2.72) * 0.9) * 0.8 + (rough - 0.5) * 0.4
+    land = np.maximum(np.maximum(land, second), third)
+    lake = np.hypot((xs - 0.42) / 0.44, (ys - 2.2) / 0.36) + (rough - 0.5) * 1.1
+    river = np.abs(xs - (0.42 + 0.16 * np.sin(ys * 5.2)) - (rough - 0.5) * 0.25) / 0.035
+    wet = (lake < 1) | ((river < 1) & (ys > 2.4))
+    steps = 10
+    level = np.ceil(land.clip(0.02, 0.999) * steps)
+    level[wet] = 0
+    ramp = np.array([(38, 104, 140), (36, 74, 58), (48, 92, 68), (70, 112, 76), (112, 132, 86), (156, 142, 98), (150, 118, 84), (124, 96, 78), (150, 146, 144), (214, 220, 222), (248, 250, 250)], float)
+    wood = np.asarray(k["tone"](k["picture"]("oak", (w, h)), 1.0), float) / 255
+    skin = ramp[level.astype(int)] * (0.72 + wood.mean(-1, keepdims=True) * 0.55)
+    # A dark burned edge where each layer was cut.
+    cut = np.zeros((h, w), bool)
+    cut[1:] |= level[1:] != level[:-1]
+    cut[:, 1:] |= level[:, 1:] != level[:, :-1]
+    skin[cut] *= 0.55
+    where = carve(k, 0.04 + level / steps * 0.8, skin, np.zeros((h, w)))
+    return s, {"thick": 16, "relief": where, "deep": 10}
+
+
+def guitar(k):
+    """A guitar painted for a fiesta: red lacquer, a flowered sound hole, and a sugar skull in marigolds."""
+    np, Image = k["np"], k["Image"]
+    s = k["Sheet"](k["tone"](k["picture"]("walnut"), 1.5, (1.35, 0.52, 0.36)), 60)
+    gold, cream, pink, teal, plum = (246, 178, 62), (250, 236, 206), (226, 62, 128), (34, 170, 160), (44, 16, 54)
+    circle = lambda cx, cy, r: [(cx + r * math.cos(math.radians(q)), cy + r * math.sin(math.radians(q))) for q in range(0, 366, 3)]
+    # The neck and head are dark, as on a real one.
+    s.lay(k["poly"]([(60, 0), (124, 0), (116, 46), (114.5, 160), (69.5, 160), (68, 46)]), k["tone"](k["picture"]("walnut"), 0.85, (1.0, 0.72, 0.62)), 80)
+    rim = k["board"]["rings"][0]
+    s.lay(k["line"](rim + rim[:2], 5.2), cream, 80, high=134)
+    s.lay(k["line"](rim + rim[:2], 3.4), plum, 80, high=130)
+    wide = k["street"]
+    s.lay(k["line"](k["track"], wide + 3.6), gold, 75, 140, 138)
+    s.lay(k["line"](k["track"], wide + 2.2), (112, 48, 128), 75, high=126)
+    s.lay(rings_of(k), gold, 90, 60)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), cream, 90, high=138)
+    # The sound hole, with a ring of petals and dots.
+    cx, cy = 92, 206
+    s.lay(k["poly"](circle(cx, cy, 31)), plum, 80, high=130)
+    for n in range(20):
+        q = n / 20 * math.tau
+        x, y = cx + 25 * math.cos(q), cy + 25 * math.sin(q)
+        petal = [(x + 5 * math.cos(v) * math.cos(q) - 3.1 * math.sin(v) * math.sin(q), y + 5 * math.cos(v) * math.sin(q) + 3.1 * math.sin(v) * math.cos(q)) for v in (i / 24 * math.tau for i in range(24))]
+        s.lay(k["poly"](petal), (gold, pink, teal, cream)[n % 4], 85, high=138)
+    for r, w, colour in ((31, 1.3, gold), (18.2, 1.8, gold)):
+        s.lay(k["line"](circle(cx, cy, r), w), colour, 75, 140, 140)
+    s.lay(k["poly"](circle(cx, cy, 17.4)), (12, 5, 4), 230, high=40)
+    # The skull and its marigolds, from the ace of this theme.
+    ace = Image.open(ROOT / "art" / "salsa-dancing" / "face-A.jpg").convert("RGB")
+    a = np.asarray(ace, float)
+    paper = np.median(a[:60].reshape(-1, 3), 0)
+    drawn = np.abs(a - paper).sum(-1) > 90
+    cols, rows = np.where(drawn.mean(0) > 0.03)[0], np.where(drawn.mean(1) > 0.03)[0]
+    mx, my, half = (cols[0] + cols[-1]) // 2, (rows[0] + rows[-1]) // 2, max(cols[-1] - cols[0], rows[-1] - rows[0]) // 2 + 4
+    side = round(92 * S)
+    art = ace.crop((mx - half, my - half, mx + half, my + half)).resize((side, side), Image.LANCZOS)
+    # Paper colour outside the flowers is not part of the picture; inside, the skull is.
+    seen = Image.fromarray(((np.abs(np.asarray(art, float) - paper).sum(-1) > 90) * 255).astype("uint8"))
+    flood = seen.filter(k["ImageFilter"].MaxFilter(9)).copy()
+    for corner in ((0, 0), (side - 1, 0), (0, side - 1), (side - 1, side - 1)):
+        if flood.getpixel(corner) == 0:
+            k["ImageDraw"].floodfill(flood, corner, 128)
+    shape = flood.point(lambda v: 0 if v == 128 else 255).filter(k["ImageFilter"].MinFilter(9))
+    sheet, m = Image.new("RGB", k["size"]), Image.new("L", k["size"], 0)
+    spot = (round(92 * S - side / 2), round(302 * S - side / 2))
+    sheet.paste(art, spot)
+    m.paste(shape, spot)
+    s.lay(m, sheet, 85, high=136)
+    # Small flowers and dots where there is room.
+    for x, y, colour in ((92, 246, teal), (80, 249, pink), (104, 249, pink), (69, 255, gold), (115, 255, gold), (61, 230, pink), (123, 230, pink)):
+        s.lay(k["poly"](circle(x, y, 2.2)), colour, 85, high=136)
+        s.lay(k["poly"](circle(x, y, 0.8)), cream, 85, high=138)
+    # Mother-of-pearl dots up the neck.
+    for y in (40, 64, 88, 112, 136):
+        s.lay(k["poly"](circle(92, y, 2)), cream, 60, high=134)
+    k["scorch"](s, k["edge_dark"](k["whole"], 5, 0.25), (20, 4, 8))
+    last_ring(k, s, gold, 200)
+    return s, {"thick": 14, "coat": 0.4}
+
+
+def film(k):
+    """A strip of old film with four frames from films that never were."""
+    np, Image = k["np"], k["Image"]
+    s = k["Sheet"](Image.new("RGB", k["size"], (30, 27, 32)), 70)
+    grain = (clouds(k, (k["size"][1], k["size"][0]), ((60, 0.5), (200, 0.5)), 4)[..., None] - 0.5) * 12
+    s.colour = Image.fromarray((np.asarray(s.colour, float) + grain).clip(0, 255).astype("uint8"))
+    gold, silver = (230, 190, 106), (196, 194, 190)
+    wide = k["street"]
+    s.lay(k["line"](k["track"], wide + 3.8), gold, 70, 220, 138)
+    s.lay(k["line"](k["track"], wide + 2.4), (132, 30, 44), 90, 0, 124)
+    s.lay(rings_of(k), gold, 80, 120)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), gold, 75, 220, 138)
+    grid = np.asarray(Image.open(k["art"] / "film-frames.jpg").convert("L"), float)
+    n = grid.shape[0]
+    cell, gap = 70, 7
+    top = 187 - (cell * 4 + gap * 3) / 2
+    for i in range(4):
+        cx, cy = (0.03 + 0.5 * (i % 2)) * n, (0.03 + 0.5 * (i // 2)) * n
+        part = Image.fromarray(grid[round(cy):round(cy + 0.44 * n), round(cx):round(cx + 0.44 * n)].clip(0, 255).astype("uint8"))
+        side = cell * S
+        part = k["tone"](part.resize((side, side), Image.LANCZOS).convert("RGB"), 1.25, (1.0, 0.97, 0.9), 0.85)
+        x, y = 92 - cell / 2, top + i * (cell + gap)
+        frame = lambda g, r=3: [(px + r * math.cos(math.radians(q)), py + r * math.sin(math.radians(q))) for px, py, q0 in ((x - g + cell + 2 * g - r, y - g + r, -90), (x + cell + g - r, y + cell + g - r, 0), (x - g + r, y + cell + g - r, 90), (x - g + r, y - g + r, 180)) for q in range(q0, q0 + 91, 15)]
+        s.lay(k["poly"](frame(1.0)), silver, 70, 160, 134)
+        sheet = Image.new("RGB", k["size"])
+        sheet.paste(part, (round(x * S), round(y * S)))
+        s.lay(k["poly"](frame(0)), sheet, 55, 0, 126)
+    # A thin gold line round each side's holes in the film.
+    for i in range(20):
+        y = 11 + i * 18
+        for x in (16, 158):
+            s.lay(k["line"]([(x, y), (x + 10, y), (x + 10, y + 8), (x, y + 8), (x, y), (x + 10, y)], 1.4), (84, 78, 86), 70, 60, 136)
+    last_ring(k, s, gold, 200)
+    return s, {"thick": 9, "coat": 0.5}
+
+
+def temple(k):
+    """A white marble temple with gold lines, and the goddess's owl on her column between the pillars."""
+    np, Image = k["np"], k["Image"]
+    W, H = k["size"]
+    n = clouds(k, (H, W), ((5, 0.45), (12, 0.3), (30, 0.17), (80, 0.08)), 21)
+    ys, xs = np.mgrid[0:H, 0:W] / S
+    vein = lambda f, slant, seed_shift, thin: (1 - np.abs(np.sin((xs * slant + ys) * f + n * 13 + seed_shift))) ** thin
+    marble = 232 - vein(0.035, 0.8, 0, 14) * 62 - vein(0.06, -0.6, 2, 24) * 34 + (n - 0.5) * 26
+    s = k["Sheet"](Image.fromarray((marble[..., None] * np.array([1.0, 0.985, 0.955])).clip(0, 255).astype("uint8")), 75)
+    gold, blue, clay = (226, 170, 62), (24, 66, 104), (190, 88, 48)
+    wide = k["street"]
+    s.lay(k["line"](k["track"], wide + 4.2), gold, 75, 225, 138)
+    s.lay(k["line"](k["track"], wide + 2.8), (28, 74, 118), 80, 0, 124)
+    s.lay(rings_of(k), gold, 80, 160)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), gold, 75, 225, 138)
+    ring = k["board"]["rings"][1]
+    s.lay(k["line"](ring + ring[:2], 2.6), gold, 75, 225, 138)
+    # The gable: blue behind, gold round it, a sun rising in the middle.
+    gable = [(92, 11.5), (156, 48), (28, 48)]
+    s.lay(k["poly"](gable), blue, 100, 0, 118)
+    for i in range(-4, 5):
+        q = math.radians(i * 20)
+        long = 25 - abs(i) * 1.6
+        s.lay(k["line"]([(92 + 11 * math.sin(q), 47 - 11 * math.cos(q)), (92 + long * math.sin(q), 47 - long * math.cos(q))], 2.0 - abs(i) * 0.12), gold, 75, 225, 140)
+    s.lay(k["poly"]([(92 + 8.5 * math.cos(math.radians(q)), 47 + 8.5 * math.sin(math.radians(q))) for q in range(180, 361, 6)]), gold, 75, 225, 144)
+    s.lay(k["line"](gable + gable[:2], 1.8), gold, 75, 225, 140)
+    # A Greek key under the gable.
+    x = 9.0
+    while x < 172:
+        s.lay(k["line"]([(x, 61.5), (x, 55.5), (x + 6, 55.5), (x + 6, 60), (x + 2.6, 60), (x + 2.6, 57.8)], 0.95, False), clay, 90, high=112)
+        s.lay(k["line"]([(x, 61.5), (x + 8.3, 61.5)], 0.95, False), clay, 90, high=112)
+        x += 8.3
+    # The owl.
+    a = np.maximum(np.asarray(Image.open(k["art"] / "owl-relief.jpg").convert("L"), float) / 255, 0.1)
+    size = (a.shape[1], a.shape[0])
+    lift = ((a - 0.2) / 0.12).clip(0, 1)[..., None]
+    skin = np.array([20, 58, 94.]) * (1 - lift) + np.array([238, 232, 220.]) * lift * (0.72 + 0.36 * a[..., None])
+    grid = np.mgrid[0:size[1], 0:size[0]]
+    metal = np.zeros(a.shape)
+    return s, {"thick": 16, "coat": 0.25, **owl(k, a, skin, metal, lift[..., 0], grid)}
+
+
+def owl(k, a, skin, metal, lift, grid):
+    """Colours the owl's carving: gold sun, wreath, leaves and eyes, on a white bird."""
+    np = k["np"]
+    ys, xs = grid
+    h, w = a.shape
+    gold = np.array([232, 178, 74.])
+    # Traced on the carving, as parts of its width and height.
+    u, v = xs / w, ys / h
+    bird = mask_of(k, (w, h), [[(p * w, q * h) for p, q in ((0.31, 0.27), (0.42, 0.295), (0.5, 0.31), (0.58, 0.295), (0.70, 0.27), (0.70, 0.37), (0.67, 0.405), (0.76, 0.44), (0.76, 0.60), (0.70, 0.61), (0.64, 0.66), (0.36, 0.66), (0.30, 0.61), (0.25, 0.60), (0.25, 0.44), (0.34, 0.405), (0.31, 0.37))]])[..., 0]
+    column = ((v > 0.62) & (np.abs(u - 0.5) < np.where((v < 0.675) | (v > 0.825), 0.2, 0.148))).astype(float)
+    shiny = lift * (1 - bird) * (1 - column)
+    skin = skin * (1 - shiny[..., None]) + gold * (0.75 + 0.35 * a[..., None]) * shiny[..., None]
+    for x in (0.419, 0.581):
+        r = np.hypot((u - x) * w, (v - 0.338) * h) / w
+        eye, pupil = ((0.052 - r) / 0.006).clip(0, 1)[..., None], ((0.026 - r) / 0.006).clip(0, 1)[..., None]
+        skin = skin * (1 - eye) + gold * eye
+        skin = skin * (1 - pupil) + np.array([20, 24, 30.]) * pupil
+    return {"relief": carve(k, a, skin, shiny * 230), "deep": 9}
+
+
+def orrery(k):
+    """A brass model of the planets on black: one great planet, and its moons on their orbits."""
+    np, Image = k["np"], k["Image"]
+    W, H = k["size"]
+    s = k["Sheet"](Image.new("RGB", k["size"], (13, 16, 24)), 90)
+    brass = (228, 176, 88)
+    rng = np.random.default_rng(9)
+    m, d = k["blank"]()
+    for _ in range(420):
+        x, y, r = rng.uniform(0, W), rng.uniform(0, H), 0.12 + rng.random() ** 4 * 0.55
+        d.ellipse((x - r * S, y - r * S, x + r * S, y + r * S), fill=int(rng.uniform(90, 255)))
+    s.lay(m, (222, 232, 250), 80)
+    wide = k["street"]
+    s.lay(k["line"](k["track"], wide + 4.0), brass, 70, 235, 140)
+    s.lay(k["line"](k["track"], wide + 2.6), (46, 62, 100), 90, 0, 124)
+    s.lay(rings_of(k), brass, 80, 160)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), brass, 75, 235, 138)
+    c = k["board"]["w"] / 2
+    circle = lambda r: [(c + r * math.cos(math.radians(q)), c + r * math.sin(math.radians(q))) for q in range(0, 364, 2)]
+    for r, w in ((46, 0.8), (55, 0.8)):
+        s.lay(k["line"](circle(r), w), brass, 70, 235, 140)
+    for q in range(0, 360, 10):
+        x, y = math.cos(math.radians(q)), math.sin(math.radians(q))
+        s.lay(k["line"]([(c + 55 * x, c + 55 * y), (c + (57 if q % 30 else 58.5) * x, c + (57 if q % 30 else 58.5) * y)], 0.7, False), brass, 70, 235, 140)
+    rim = k["board"]["rings"][0]
+    s.lay(k["line"](rim + rim[:2], 4.6), brass, 75, 235, 142)
+    # The planet's picture, cut to its disc.
+    pic = Image.open(k["art"] / "gas-giant.jpg").convert("RGB")
+    a = np.asarray(pic, float).max(-1) > 24
+    cols, rows = np.where(a.mean(0) > 0.05)[0], np.where(a.mean(1) > 0.05)[0]
+    pic.crop((int(cols[0]) + 6, int(rows[0]) + 6, int(cols[-1]) - 6, int(rows[-1]) - 6)).resize((700, 700), Image.LANCZOS).save(k["folder"] / "planet.png")
+    at = lambda r, q: [c + r * math.cos(math.radians(q)), c + r * math.sin(math.radians(q))]
+    moons = [[*at(46, 205), 4.2, [0.62, 0.62, 0.64]], [*at(46, 330), 2.6, [0.6, 0.26, 0.12]], [*at(55, 62), 5.0, [0.28, 0.5, 0.72]], [*at(55, 150), 3.0, [0.78, 0.68, 0.46]]]
+    last_ring(k, s, brass, 200)
+    return s, {"thick": 14, "planet": [c, c, 36], "moons": moons, "coat": 0.3}
+
+
+LOOKS = {"racetrack": walnut, "stave": oak, "cat-stone": stone, "spiral": resin, "oval-dog": bulldog, "ship": deck, "tartan": tartan,
+         "summit": summit, "guitar": guitar, "film": film, "temple": temple, "orrery": orrery}
 
 
 # ---------------------------------------------------------------- the workshop, inside Blender
@@ -563,7 +846,7 @@ def build(folder, quick):
     holes = [(x, y, board["hole"]) for row in board["holes"] for x, y in row] + [(*board["finish"], board["hole"] * 1.45)]
     glossy = board["id"] == "spiral"
     face = material("face", (0, 0, W, H), dict(colour="colour", rough="rough", metal="metal", high="high", **({"glow": "glow"} if glossy else {})),
-                    bump=2.2, coat=0.55 if glossy else 0.18, dark=True)
+                    bump=2.2, coat=0.55 if glossy else look.get("coat", 0.18), dark=True)
     drill(slab("board", board["rings"], look["thick"], 0.8, face), holes, look["thick"] - 1.5)
     if "relief" in look:
         import numpy as np
@@ -579,7 +862,17 @@ def build(folder, quick):
             grid = (p[1:-1, 1:-1] * 4 + p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 8
         deep = look["deep"]
         verts = [tuple(at(x0 - 0.5 + (x1 - x0 + 1) * i / (nx - 1), y1 + 0.5 - (y1 - y0 + 1) * j / (ny - 1), -deep + 1.0 + grid[j, i] * (deep + 1.5))) for j in range(ny) for i in range(nx)]
-        faces = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1)]
+        # Only what shows in the window, or it would be seen through the holes beside it.
+        ring = np.array(board["rings"][1])
+        px, py = np.meshgrid(x0 - 0.5 + (x1 - x0 + 1) * np.arange(nx) / (nx - 1), y0 - 0.5 + (y1 - y0 + 1) * np.arange(ny) / (ny - 1))
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        px, py = cx + (px - cx) * 0.97, cy + (py - cy) * 0.985
+        seen = np.zeros(px.shape, bool)
+        for (ax, ay), (bx, by) in zip(ring, np.roll(ring, 1, axis=0)):
+            if ay != by:
+                seen ^= ((ay > py) != (by > py)) & (px < (bx - ax) * (py - ay) / (by - ay) + ax)
+        seen = seen[::-1]
+        faces = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1) if seen[j, i]]
         mesh = bpy.data.meshes.new("relief")
         mesh.from_pydata(verts, [], faces)
         mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
@@ -599,6 +892,18 @@ def build(folder, quick):
     for x, y, r in look.get("masts", []):
         for wide, top, mat in ((r + 2, 1.6, plain("iron", (0.5, 0.36, 0.14), 0.35, 1.0)), (r, 6, plain("mast", (0.2, 0.1, 0.045), 0.5))):
             slab("mast", [[(x + wide * math.cos(i / 40 * math.tau), y + wide * math.sin(i / 40 * math.tau)) for i in range(40)]], top + 2, 0.8, mat, top=top)
+
+    def ball(x, y, r, mat):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=r * U, location=at(x, y, 0.5))
+        bpy.context.object.scale.z = 0.7
+        bpy.ops.object.shade_smooth()
+        bpy.context.object.data.materials.append(mat)
+
+    if "planet" in look:
+        x, y, r = look["planet"]
+        ball(x, y, r, material("planet", (x - r, y - r, x + r, y + r), dict(colour="planet", rough=0.55)))
+    for x, y, r, colour in look.get("moons", []):
+        ball(x, y, r, plain("moon", colour, 0.5))
 
     if "bands" in look:
         iron, rivet = plain("iron", (0.16, 0.145, 0.135), 0.38, 1.0, worn=True), plain("rivet", (0.36, 0.32, 0.28), 0.32, 1.0)

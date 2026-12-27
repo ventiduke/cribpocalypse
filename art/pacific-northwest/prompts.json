@@ -1,0 +1,49 @@
+{
+  "style": "STYLE: a modern ink illustration: confident dark blue-black brush-pen lines, flat washes of only four muted colours, thin contour lines like a hiking map, lots of quiet empty paper. Colours: ink #1d2b33, evergreen #2f5a4c, fog blue #a9bcc2, salmon red #c0533a, paper #f0ece1. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as a huge, gentle, shaggy brown sasquatch, with a kind face, a small crown woven from fir twigs, a red-and-black checked scarf, holding a tin camping mug in one hand, the other arm hanging at his side.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as a lighthouse keeper: a calm woman with silver-streaked dark hair in a loose bun, a yellow-ochre raincoat with a high collar, a thin crown of small fir cones, holding up one glowing lantern, the other hand in her coat pocket.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a young hiker: a cheerful young person with a salmon-red knitted hat, round glasses, an evergreen jacket and the straps of a big backpack, holding a walking stick in one hand, the other hand on a strap.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: one snow-topped mountain with three fir trees in front, its reflection in a still lake below.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "Only a bare material: thick pale watercolour paper seen flat from directly above, washed very lightly with fog blue-grey, #d3dcde to #e2e8e8, crossed by a few very faint, thin contour lines like a hiking map, only slightly darker than the paper. No mountains, trees, writing, objects, border or vignette. Light, quiet and even everywhere, nothing darker than #c0cccf. Dark text is laid over all of it.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: a foggy north-west coast at dawn in ink and pale wash. The whole middle column and centre are very pale, calm, empty fog, #e3e9ea. Only towards the edges is there interest: lower left, dark fir trees on a rocky shore; lower right, a small lighthouse on a sea stack; faint layered mountain ridges left and right fading into the fog. No people or animals. High key, mostly pale.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a round fir-tree cross-section with bold growth rings in the centre in paper and salmon red, on evergreen, with thin paper-coloured contour lines flowing out to the four corners and one simple fir tree above and one upside down below. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}
