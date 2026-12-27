@@ -25,6 +25,8 @@ export interface BoardShape {
   hole: number;
   /** How far from the middle of the track the numbers are written. Without it there are none. */
   numbers?: number;
+  /** The numbers stand on the side of the track nearer the middle of the board, for a track that is one loop. */
+  numbersInside?: boolean;
   /** The colour of the numbers, where the theme's own would not show up on this board: a plain hex colour. */
   ink?: string;
 }

@@ -123,6 +123,11 @@ button { font: inherit; color: inherit; }
   background: var(--card-back);
   box-shadow: 0 0 0 calc(var(--cw) * 0.045) var(--card) inset, 0 2px 5px rgb(var(--shade-rgb) / 0.45);
 }
+/* The theme's line round every card, over its picture. */
+.card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 calc(var(--cw) * 0.03) var(--card-edge) inset;
+}
 button.card { cursor: default; }
 .card.tappable { cursor: pointer; }
 .card.tappable:active { transform: translateY(-4%) scale(0.98); }
@@ -298,7 +303,7 @@ button.card:disabled { opacity: 1; }
 .deck { grid-area: deck; }
 .crib { grid-area: crib; }
 .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); white-space: nowrap; }
-.deck-top { width: var(--cw); height: calc(var(--cw) * 1.4); box-shadow: 0 0 0 calc(var(--cw) * 0.045) var(--card) inset, 2px 2px 0 var(--deck-edge), 4px 4px 0 var(--deck-edge-deep), 0 6px 10px rgb(var(--shade-rgb) / 0.5); }
+.deck-top { width: var(--cw); height: calc(var(--cw) * 1.4); box-shadow: 0 0 0 calc(var(--cw) * 0.03) var(--card-edge) inset, 0 0 0 calc(var(--cw) * 0.045) var(--card) inset, 2px 2px 0 var(--deck-edge), 4px 4px 0 var(--deck-edge-deep), 0 6px 10px rgb(var(--shade-rgb) / 0.5); }
 .crib-cards {
   position: relative;
   width: calc(var(--cw) * 1.27); height: calc(var(--cw) * 1.5);

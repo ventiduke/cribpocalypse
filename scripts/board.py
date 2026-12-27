@@ -665,46 +665,55 @@ def owl(k, a, skin, metal, lift, grid):
     return {"relief": carve(k, a, skin, shiny * 230), "deep": 9}
 
 
-def orrery(k):
-    """A brass model of the planets on black: one great planet, and its moons on their orbits."""
+def solar(k):
+    """One loop of pale moon rock in dark metal with a silver edge, and planets in the window."""
     np, Image = k["np"], k["Image"]
     W, H = k["size"]
-    s = k["Sheet"](Image.new("RGB", k["size"], (13, 16, 24)), 90)
-    brass = (228, 176, 88)
-    rng = np.random.default_rng(9)
-    m, d = k["blank"]()
-    for _ in range(420):
-        x, y, r = rng.uniform(0, W), rng.uniform(0, H), 0.12 + rng.random() ** 4 * 0.55
-        d.ellipse((x - r * S, y - r * S, x + r * S, y + r * S), fill=int(rng.uniform(90, 255)))
-    s.lay(m, (222, 232, 250), 80)
-    wide = k["street"]
-    s.lay(k["line"](k["track"], wide + 4.0), brass, 70, 235, 140)
-    s.lay(k["line"](k["track"], wide + 2.6), (46, 62, 100), 90, 0, 124)
-    s.lay(rings_of(k), brass, 80, 160)
-    for a, b in k["board"]["lines"][:3]:
-        s.lay(k["line"]([a, b], 1.0, False), brass, 75, 235, 138)
-    c = k["board"]["w"] / 2
-    circle = lambda r: [(c + r * math.cos(math.radians(q)), c + r * math.sin(math.radians(q))) for q in range(0, 364, 2)]
-    for r, w in ((46, 0.8), (55, 0.8)):
-        s.lay(k["line"](circle(r), w), brass, 70, 235, 140)
-    for q in range(0, 360, 10):
-        x, y = math.cos(math.radians(q)), math.sin(math.radians(q))
-        s.lay(k["line"]([(c + 55 * x, c + 55 * y), (c + (57 if q % 30 else 58.5) * x, c + (57 if q % 30 else 58.5) * y)], 0.7, False), brass, 70, 235, 140)
-    rim = k["board"]["rings"][0]
-    s.lay(k["line"](rim + rim[:2], 4.6), brass, 75, 235, 142)
-    # The planet's picture, cut to its disc.
-    pic = Image.open(k["art"] / "gas-giant.jpg").convert("RGB")
-    a = np.asarray(pic, float).max(-1) > 24
-    cols, rows = np.where(a.mean(0) > 0.05)[0], np.where(a.mean(1) > 0.05)[0]
-    pic.crop((int(cols[0]) + 6, int(rows[0]) + 6, int(cols[-1]) - 6, int(rows[-1]) - 6)).resize((700, 700), Image.LANCZOS).save(k["folder"] / "planet.png")
-    at = lambda r, q: [c + r * math.cos(math.radians(q)), c + r * math.sin(math.radians(q))]
-    moons = [[*at(46, 205), 4.2, [0.62, 0.62, 0.64]], [*at(46, 330), 2.6, [0.6, 0.26, 0.12]], [*at(55, 62), 5.0, [0.28, 0.5, 0.72]], [*at(55, 150), 3.0, [0.78, 0.68, 0.46]]]
-    last_ring(k, s, brass, 200)
-    return s, {"thick": 14, "planet": [c, c, 36], "moons": moons, "coat": 0.3}
+    n = clouds(k, (H, W), ((8, 0.4), (24, 0.3), (70, 0.2), (180, 0.1)), 12)
+    s = k["Sheet"](Image.fromarray((np.array((27, 34, 54.)) * (0.85 + n[..., None] * 0.3)).clip(0, 255).astype("uint8")), 85)
+    silver, wide = (236, 241, 248), k["street"]
+    rock = np.array((96, 106, 126.)) * (0.86 + n[..., None] * 0.28)
+    s.lay(k["line"](k["track"], wide + 3.6), silver, 70, 220, 138)
+    s.lay(k["line"](k["track"], wide + 2.2), Image.fromarray(rock.clip(0, 255).astype("uint8")), 150, 0, 120)
+    s.lay(rings_of(k), (236, 241, 250), 80, 60)
+    for a, b in k["board"]["lines"]:
+        s.lay(k["line"]([a, b], 1.2, False), (236, 241, 250), 75, 60, 138)
+    for ring in k["board"]["rings"]:
+        s.lay(k["line"](ring + ring[:2], 3.4), silver, 70, 225, 142)
+    # The window: planets on black, from the same pictures as the cards.
+    w, h = 720, 2256
+    rng = np.random.default_rng(4)
+    sky = Image.new("RGB", (w, h), (5, 7, 13))
+    d = k["ImageDraw"].Draw(sky)
+    for _ in range(520):
+        x, y, r = rng.uniform(0, w), rng.uniform(0, h), 0.8 + rng.random() ** 5 * 3
+        v = int(rng.uniform(70, 235))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(v, v, min(255, v + 14)))
+    def planet(path, x, y, r):
+        pic = Image.open(path).convert("RGB")
+        lit = np.asarray(pic, float).max(-1) > 24
+        cols, rows = np.where(lit.mean(0) > 0.05)[0], np.where(lit.mean(1) > 0.05)[0]
+        pic = pic.crop((int(cols[0]) + 4, int(rows[0]) + 4, int(cols[-1]) - 4, int(rows[-1]) - 4)).resize((2 * r, 2 * r), Image.LANCZOS)
+        m = Image.new("L", (8 * r, 8 * r), 0)
+        k["ImageDraw"].Draw(m).ellipse((8, 8, 8 * r - 8, 8 * r - 8), fill=255)
+        sky.paste(pic, (x - r, y - r), m.resize((2 * r, 2 * r), Image.LANCZOS))
+    cards = k["art"].parent / "planets-and-universe"
+    planet(cards / "face-AC.jpg", 470, 300, 110)
+    planet(k["art"] / "gas-giant.jpg", 360, 880, 300)
+    planet(cards / "face-KH.jpg", 230, 1480, 165)
+    # The top of the sun, along the bottom.
+    sun = Image.open(cards / "face-JH.jpg").convert("RGB")
+    sun = sun.resize((1000, round(sun.height * 1000 / sun.width)), Image.LANCZOS)
+    part = Image.new("RGB", (w, h))
+    part.paste(sun, (-170, h - 760))
+    sky = k["ImageChops"].lighter(sky, part)
+    where = carve(k, np.full((h, w), 0.2), 255 * (np.asarray(sky, float) / 255 * 1.75).clip(0, 1) ** 0.95, np.zeros((h, w)))
+    last_ring(k, s, silver, 200)
+    return s, {"thick": 14, "relief": where, "deep": 6, "coat": 0.25}
 
 
 LOOKS = {"racetrack": walnut, "stave": oak, "cat-stone": stone, "spiral": resin, "oval-dog": bulldog, "ship": deck, "tartan": tartan,
-         "summit": summit, "guitar": guitar, "film": film, "temple": temple, "orrery": orrery}
+         "summit": summit, "guitar": guitar, "film": film, "temple": temple, "solar": solar}
 
 
 # ---------------------------------------------------------------- the workshop, inside Blender
@@ -892,18 +901,6 @@ def build(folder, quick):
     for x, y, r in look.get("masts", []):
         for wide, top, mat in ((r + 2, 1.6, plain("iron", (0.5, 0.36, 0.14), 0.35, 1.0)), (r, 6, plain("mast", (0.2, 0.1, 0.045), 0.5))):
             slab("mast", [[(x + wide * math.cos(i / 40 * math.tau), y + wide * math.sin(i / 40 * math.tau)) for i in range(40)]], top + 2, 0.8, mat, top=top)
-
-    def ball(x, y, r, mat):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=r * U, location=at(x, y, 0.5))
-        bpy.context.object.scale.z = 0.7
-        bpy.ops.object.shade_smooth()
-        bpy.context.object.data.materials.append(mat)
-
-    if "planet" in look:
-        x, y, r = look["planet"]
-        ball(x, y, r, material("planet", (x - r, y - r, x + r, y + r), dict(colour="planet", rough=0.55)))
-    for x, y, r, colour in look.get("moons", []):
-        ball(x, y, r, plain("moon", colour, 0.5))
 
     if "bands" in look:
         iron, rivet = plain("iron", (0.16, 0.145, 0.135), 0.38, 1.0, worn=True), plain("rivet", (0.36, 0.32, 0.28), 0.32, 1.0)
