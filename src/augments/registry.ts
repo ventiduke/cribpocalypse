@@ -38,6 +38,7 @@ export function validateDef(raw: unknown): AugmentDef {
   if (d.duration !== 'instant' && d.duration !== 'thisRound') throw new Error(`${where}: bad duration`);
   if (!d.effect || typeof d.effect.handler !== 'string') throw new Error(`${where}: missing effect handler`);
   if (!['common', 'uncommon', 'rare'].includes(d.rarity as string)) throw new Error(`${where}: bad rarity`);
+  if (typeof d.worth !== 'number' || !Number.isFinite(d.worth)) throw new Error(`${where}: worth must be a number`);
   if (!Array.isArray(d.tags)) throw new Error(`${where}: tags must be a list`);
   return d as AugmentDef;
 }

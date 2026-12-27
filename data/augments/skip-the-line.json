@@ -9,6 +9,7 @@
     "handler": "playAgain"
   },
   "rarity": "uncommon",
+  "worth": 2.5,
   "tags": [
     "pegging",
     "turns"

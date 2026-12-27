@@ -12,6 +12,7 @@
     "handler": "takeCrib"
   },
   "rarity": "rare",
+  "worth": 8,
   "tags": [
     "crib"
   ]

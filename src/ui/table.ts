@@ -3,9 +3,9 @@
 // pure: reading and writing the moves lives in components/TableGame.tsx.
 
 import { chooseAction } from '../ai';
-import { chooseGive } from '../ai/augments';
+import { chooseDrop, chooseGive } from '../ai/augments';
 import type { RoomMove } from '../cloud';
-import { MatchAction, nextMatchAuto, pendingInMatch, windowBlockers } from '../augments';
+import { MatchAction, dropNeed, nextMatchAuto, pendingInMatch, windowBlockers } from '../augments';
 import { cutterOf } from '../engine/game';
 import { seedRng } from '../engine/rng';
 import { TableAction, allowedFrom, decodeAction, ranOut } from '../online';
@@ -93,12 +93,13 @@ export function owing(session: Session): number[] {
 /**
  * What the game plays for a player who has run out of time. It depends only
  * on the state of the game, so both phones work out the same move. It never
- * spends an augment: it passes, and otherwise plays as a careful player would.
+ * plays an augment: it drops the least of them if it must, passes, and otherwise plays as a careful player would.
  */
 export function defaultMove(session: Session, seat: number): MatchAction | null {
   if (!owing(session).includes(seat)) return null;
   const match = matchOf(session);
   if (match.aug.pending) return { type: 'give', player: seat, card: chooseGive(match, seat) };
+  if (dropNeed(match, seat) > 0) return { type: 'drop', player: seat, uids: chooseDrop(match, seat) };
   if (windowBlockers(match).includes(seat)) return { type: 'pass', player: seat };
   if (session.game.phase === 'cut') return { type: 'cut', index: Math.floor(session.game.deck.length / 2) };
   return chooseAction(session.game, seat, 'medium', seedRng(1))[0];

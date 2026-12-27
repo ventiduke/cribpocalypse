@@ -1,6 +1,6 @@
 import { WheelEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  HeldAugment, MatchAction, augmentDef, blockingWindow, nextMatchAuto, pendingInMatch, playableAugments,
+  HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, nextMatchAuto, pendingInMatch, playableAugments,
   windowBlockers,
 } from '../../augments';
 import { cardText, sortCards } from '../../engine/cards';
@@ -18,7 +18,7 @@ import { CountRing } from './CountRing';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import {
-  AugmentArt, AugmentDock, AugmentMark, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
+  AugmentArt, AugmentDock, AugmentMark, AugmentPick, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
   StarterCut, TableOver, distinctAugments, windowsShort,
 } from './panels';
 
@@ -177,7 +177,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
       next = { type: 'engine', action: auto };
     } else if (!session.remote && pendingInMatch(match).includes(them)) {
       next = { type: 'ai', player: them, level: settings.level };
-      delay = game.phase === 'discard' ? 1500 : 1000;
+      delay = dropNeed(match, them) > 0 ? 600 : game.phase === 'discard' ? 1500 : 1000;
     }
     if (!next) return;
     delay = (delay + beat) * speed;
@@ -238,7 +238,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
     return ids;
   }, [settings.hints, myTurn, game.hands, legal, sequence]);
   const need = discardNeed(game, me);
-  const discarding = phase === 'discard' && need > 0;
+  /** Augments held beyond the limit. They go before anything else. */
+  const over = dropNeed(match, me);
+  const discarding = phase === 'discard' && need > 0 && over === 0;
   /** An augment has left the player owing the opponent a card. */
   const owed = session.aug.pending?.player === me ? session.aug.pending : null;
   const giving = owed !== null && !counting;
@@ -285,6 +287,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
     if (myWindow) sfx.window();
   }, [myWindow, game.round]);
 
+  /** The newest augments, as many as are over the limit: marked as new when there is one to drop. */
+  const fresh = new Set(held.map((h) => h.uid).sort((a, b) => b - a).slice(0, over));
+
   const playAugment = (h: HeldAugment) => {
     setOpenAugment(null);
     engine({ type: 'augment', player: me, uid: h.uid });
@@ -309,7 +314,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   // ---- The prompt under the hand.
   let prompt = '';
   let button: { label: string; onClick: () => void; disabled?: boolean } | null = null;
-  if (giving) {
+  if (over > 0) {
+    prompt = `Drop ${over === 1 ? 'an augment' : `${over} augments`} first`;
+  } else if (giving) {
     prompt = `You took the ${cardText(owed!.taken)}. Choose a card to give back`;
     button = {
       label: 'Give it back',
@@ -588,6 +595,12 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           again={!net ? 'Play again' : waiting?.action?.type === 'newGame' ? 'Join the rematch' : net.busy ? 'Asking…' : 'Rematch'}
           onAgain={() => (waiting?.action?.type === 'newGame' ? advance?.() : onNewGame())}
           onFeedback={() => setShowFeedback(true)} />
+      )}
+      {over > 0 && !cutShort && !showMenu && !showFeedback && !showLog && !opened && (
+        <AugmentPick key={game.round} title={`You can hold ${session.aug.config.handLimit}`}
+          hint={over === 1 ? 'Tap the one to drop.' : `Tap the ${over} to drop.`}
+          held={held} pick={over} fresh={fresh} label={over === 1 ? 'Drop it' : `Drop ${over}`}
+          onPick={(uids) => engine({ type: 'drop', player: me, uids })} />
       )}
       {opened && (
         <AugmentSheet held={opened} playable={playable.has(opened.uid)}

@@ -39,8 +39,6 @@ const sharedDeck: DeliveryModule = {
 
   draw(match, player, reason, out) {
     const aug = match.aug;
-    const limit = aug.config.handLimit;
-    if (limit !== null && aug.hands[player].length >= limit) return;
     if (aug.deck.length === 0) {
       // Reshuffle the played cards into a new pile.
       [aug.deck, aug.rng] = shuffle(aug.discard, aug.rng);

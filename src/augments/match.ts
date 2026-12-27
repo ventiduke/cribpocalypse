@@ -24,7 +24,7 @@ export const DEFAULT_AUGMENT_CONFIG: AugmentConfig = {
   pool: ALL_AUGMENT_IDS,
   copies: 4,
   drawPerRound: 1,
-  handLimit: null,
+  handLimit: 3,
   bonusOnZeroHand: true,
 };
 
@@ -76,6 +76,19 @@ export function hooksFor(aug: AugmentState): Hooks | undefined {
   };
 }
 
+// ---------------------------------------------------------------- the hand limit
+
+/**
+ * How many augments this player must drop before doing anything else. They are
+ * settled between the deal and the throw, so a card won while hands are being
+ * counted waits for the next deal.
+ */
+export function dropNeed(match: Match, player: number): number {
+  const { config, hands } = match.aug;
+  if (!config.enabled || config.handLimit === null || match.game.phase !== 'discard') return 0;
+  return Math.max(0, hands[player].length - config.handLimit);
+}
+
 // ---------------------------------------------------------------- windows
 
 /**
@@ -102,6 +115,7 @@ export function openWindows(game: GameState, player: number): WindowId[] {
 /** The window this augment would be played in right now, or null if it cannot be played. */
 export function playWindow(match: Match, player: number, held: HeldAugment): WindowId | null {
   if (!match.aug.config.enabled || match.game.phase === 'gameOver' || match.aug.pending) return null;
+  if (dropNeed(match, player) > 0) return null;
   const def = augmentDef(held.id);
   const canPlay = handlerFor(def).canPlay;
   if (canPlay && !canPlay(match.game, player, def, match.aug.active)) return null;
@@ -167,6 +181,20 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
     return { match: { game: result.state, aug }, events: result.events };
   }
   if (aug.pending) fail(`waiting for player ${aug.pending.player} to give a card`);
+
+  if (action.type === 'drop') {
+    const need = dropNeed(match, action.player);
+    if (need === 0) fail(`player ${action.player} has nothing to drop`);
+    if (action.uids.length !== need || new Set(action.uids).size !== need) fail(`drop exactly ${need}`);
+    for (const uid of action.uids) {
+      const held = aug.hands[action.player].find((h) => h.uid === uid) ?? fail('that augment is not in hand');
+      aug.hands[action.player] = aug.hands[action.player].filter((h) => h.uid !== uid);
+      aug.discard.push(held.id);
+      events.push({ type: 'augmentDropped', player: action.player, uid, id: held.id });
+    }
+    return { match: { game: match.game, aug }, events };
+  }
+  if ('player' in action && dropNeed(match, action.player) > 0) fail(`player ${action.player} must drop an augment first`);
 
   if (action.type === 'augment') {
     const held = aug.hands[action.player]?.find((h) => h.uid === action.uid) ?? fail('that augment is not in hand');
