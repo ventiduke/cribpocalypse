@@ -2,13 +2,16 @@
 // with no connection. It keeps a copy of every file of one build, and hands
 // them back when the page asks.
 //
-// The two lines below are filled in when the game is built (scripts/publish.mjs):
-// the build's name, and the list of its files. A new build is a new copy of
+// The three lines below are filled in when the game is built (scripts/publish.mjs):
+// the build's name, and the lists of its files. A new build is a new copy of
 // this file, which is how the browser knows there is an update. The new
 // worker fetches its files and then waits: the page decides when to change
 // over (src/ui/update.ts), so a game in play never has its files swapped under it.
-const BUILD = "BjvBnLxL";
-const FILES = ["apple-touch-icon.png","assets/index-BjvBnLxL.js","assets/index-CWcoCqM-.css","assets/index.esm-Cr6fKm18.js","assets/index.esm-DOVSp38Q.js","assets/index.esm-DlaO74i-.js","assets/index.esm-Wu_toKel.js","assets/index.esm-rD6pt168.js","assets/tslib.es6-CcvhQHsE.js","favicon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","index.html","manifest.webmanifest","themes/deco-stone-cats/board-art.webp","themes/deco-stone-cats/card-back.webp","themes/deco-stone-cats/face-A.webp","themes/deco-stone-cats/face-J.webp","themes/deco-stone-cats/face-K.webp","themes/deco-stone-cats/face-Q.webp","themes/deco-stone-cats/home.webp","themes/deco-stone-cats/suit-C.png","themes/deco-stone-cats/suit-D.png","themes/deco-stone-cats/suit-H.png","themes/deco-stone-cats/suit-S.png","themes/deco-stone-cats/table.webp","themes/quantum-resonance/augment-captain.webp","themes/quantum-resonance/augment-double-down.webp","themes/quantum-resonance/augment-double-tap.webp","themes/quantum-resonance/augment-double-trouble.webp","themes/quantum-resonance/augment-finders-keepers.webp","themes/quantum-resonance/augment-flush-with-points.webp","themes/quantum-resonance/augment-mitosis.webp","themes/quantum-resonance/augment-photo-finish.webp","themes/quantum-resonance/augment-recut.webp","themes/quantum-resonance/augment-shoot-the-moon.webp","themes/quantum-resonance/augment-skip-the-line.webp","themes/quantum-resonance/augment-sticky-fingers.webp","themes/quantum-resonance/augment-suit-up.webp","themes/quantum-resonance/augment-twinsies.webp","themes/quantum-resonance/board-art.webp","themes/quantum-resonance/card-back.webp","themes/quantum-resonance/face-A.webp","themes/quantum-resonance/face-J.webp","themes/quantum-resonance/face-K.webp","themes/quantum-resonance/face-Q.webp","themes/quantum-resonance/home.webp","themes/quantum-resonance/table.webp"];
+const BUILD = "DGQ0PH8J";
+const FILES = ["apple-touch-icon.png","assets/index-CWcoCqM-.css","assets/index-DGQ0PH8J.js","assets/index.esm-Cr6fKm18.js","assets/index.esm-DOVSp38Q.js","assets/index.esm-DlaO74i-.js","assets/index.esm-Wu_toKel.js","assets/index.esm-rD6pt168.js","assets/tslib.es6-CcvhQHsE.js","favicon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","index.html","manifest.webmanifest"];
+// Themes' pictures and sounds. There are many, and a player looks at one theme: each file is
+// kept the first time it is used, not fetched with the rest.
+const THEMES = ["themes/cigars-and-whiskey/board-art.webp","themes/cigars-and-whiskey/card-back.webp","themes/cigars-and-whiskey/face-A.webp","themes/cigars-and-whiskey/face-J.webp","themes/cigars-and-whiskey/face-K.webp","themes/cigars-and-whiskey/face-Q.webp","themes/cigars-and-whiskey/home.webp","themes/cigars-and-whiskey/table.webp","themes/deco-stone-cats/board-art.webp","themes/deco-stone-cats/card-back.webp","themes/deco-stone-cats/face-A.webp","themes/deco-stone-cats/face-J.webp","themes/deco-stone-cats/face-K.webp","themes/deco-stone-cats/face-Q.webp","themes/deco-stone-cats/home.webp","themes/deco-stone-cats/suit-C.png","themes/deco-stone-cats/suit-D.png","themes/deco-stone-cats/suit-H.png","themes/deco-stone-cats/suit-S.png","themes/deco-stone-cats/table.webp","themes/quantum-resonance/augment-captain.webp","themes/quantum-resonance/augment-double-down.webp","themes/quantum-resonance/augment-double-tap.webp","themes/quantum-resonance/augment-double-trouble.webp","themes/quantum-resonance/augment-finders-keepers.webp","themes/quantum-resonance/augment-flush-with-points.webp","themes/quantum-resonance/augment-mitosis.webp","themes/quantum-resonance/augment-photo-finish.webp","themes/quantum-resonance/augment-recut.webp","themes/quantum-resonance/augment-shoot-the-moon.webp","themes/quantum-resonance/augment-skip-the-line.webp","themes/quantum-resonance/augment-sticky-fingers.webp","themes/quantum-resonance/augment-suit-up.webp","themes/quantum-resonance/augment-twinsies.webp","themes/quantum-resonance/board-art.webp","themes/quantum-resonance/card-back.webp","themes/quantum-resonance/face-A.webp","themes/quantum-resonance/face-J.webp","themes/quantum-resonance/face-K.webp","themes/quantum-resonance/face-Q.webp","themes/quantum-resonance/home.webp","themes/quantum-resonance/table.webp"];
 
 const PREFIX = 'cribpocalypse-';
 const CACHE = PREFIX + BUILD;
@@ -19,8 +22,38 @@ const LOOSE = { ignoreSearch: true, ignoreVary: true };
 
 self.addEventListener('install', (event) => {
   // "reload" goes past the browser's own cache, so a file is never an older one of the same name.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })));
+    // The theme in use before this build comes along, so the game still looks right with no connection.
+    await Promise.all((await themesInUse()).map((file) => (
+      cache.add(new Request(file, { cache: 'reload' })).catch(() => undefined))));
+  })());
 });
+
+const themeFile = (href) => THEMES.find((file) => new URL(file, HERE).pathname === new URL(href).pathname);
+
+/** The theme files kept for an earlier build that this one still has. */
+async function themesInUse() {
+  const found = new Set();
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(PREFIX) || name === CACHE) continue;
+    for (const kept of await (await caches.open(name)).keys()) found.add(themeFile(kept.url));
+  }
+  found.delete(undefined);
+  return [...found];
+}
+
+/** From the network, and kept for next time if it is a theme's. */
+async function fetched(request) {
+  const response = await fetch(request);
+  if (response.status === 200 && themeFile(request.url)) {
+    const cache = await caches.open(CACHE);
+    // A full disk is no reason to go without the picture.
+    await cache.put(request, response.clone()).catch(() => undefined);
+  }
+  return response;
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -55,5 +88,5 @@ self.addEventListener('fetch', (event) => {
   // Only the game's own files. Everything else (the playtest database) goes straight to the network.
   if (request.method !== 'GET' || url.origin !== HERE.origin || !url.pathname.startsWith(HERE.pathname)) return;
   if (request.mode === 'navigate') { event.respondWith(page()); return; }
-  event.respondWith(caches.match(request, LOOSE).then((kept) => kept || fetch(request)));
+  event.respondWith(caches.match(request, LOOSE).then((kept) => kept || fetched(request)));
 });

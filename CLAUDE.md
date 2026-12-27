@@ -10,6 +10,7 @@ site plus a Firebase project.
 - `npm test`: tests only.
 - `npm run sim -- --games 2000 --augments`: AI against AI, for balance. `--pool a,b` picks augments.
 - `npm run theme:art -- <id> <folder>`: gets a theme's pictures ready.
+- `python scripts/gemini.py run <id>`: makes a theme's pictures from `art/<id>/prompts.json`. Costs money, stops at the agreed limits.
 
 ## Where things are
 
