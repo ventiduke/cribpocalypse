@@ -54,8 +54,9 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
   const [timer, setTimer] = useState(0);
   const last = openTableOf(loadTables(), Date.now());
   const alive = useRef(true);
-  useEffect(() => () => {
-    alive.current = false;
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
   }, []);
 
   // Tables this device sat at that have since closed are cleared out of the database, quietly.
@@ -105,7 +106,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
         if (alive.current) {
           setHosting({
             code: fresh, host: service.uid, guest: '', hostName: room.hostName, guestName: '', seed: room.seed,
-            augments: room.augments, createdAt: Date.now(), timer, hostSeen: 0, guestSeen: 0,
+            augments: room.augments, build: room.build, createdAt: Date.now(), timer, hostSeen: 0, guestSeen: 0,
           });
         }
         return;
@@ -138,6 +139,10 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
       return;
     }
     if (room.guest !== service.uid) {
+      if (!room.guest && room.build !== BUILD) {
+        if (alive.current) setError('Your two phones have different versions of the game. Reload it on both, then open a new table.');
+        return;
+      }
       if (room.guest || await service.join(wanted, cleanName(name)) === 'full') {
         if (alive.current) setError('That table already has two players.');
         return;

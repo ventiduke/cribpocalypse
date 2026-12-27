@@ -19,7 +19,7 @@ THEME BRIEF
   four suits | 12 pictures: one for every jack, queen and king]
 - Aces: [no pictures | 1 picture used for all four | 4 pictures]
 - Suit symbols: [the standard ones | 4 shapes of your own]
-- Power-up pictures: [none | all 14]
+- Power-up pictures: [none | all 19]
 
 HOW THE GAME USES A THEME
 The layout is fixed. A theme supplies colours, fills, fonts and pictures.
@@ -269,16 +269,21 @@ THE PICTURES
    for pop-up surfaces that ordinary text stays readable on. If you make it,
    use it in panel-fill in the JSON; otherwise make panel-fill a gradient.
 
-9. Power-up pictures, only if the brief asks for them: 14 pictures, one for
+9. Power-up pictures, only if the brief asks for them: 19 pictures, one for
    each power-up, named as below. Each is square (1:1), at least 512x512.
    - One bold emblem or object, centred, filling about 70% of the image, on
      a plain dark background in the tones of aug-card-fill from the JSON.
    - It is shown as small as 30 pixels wide, and never larger than 132: a
      strong silhouette and two or three colours, no fine detail, no scene.
-   - The 14 must be told apart at a glance: a different silhouette for each.
+   - The 19 must be told apart at a glance: a different silhouette for each.
    - The subjects below are suggestions. Keep the idea, and draw it in the
      theme's world.
+   augment-aces-high-or-low.png (aces count as 1 or 11): a seesaw with a small
+     ball at one end and a large one at the other.
+   augment-all-reds.png (a hand of red cards pays): a red rose in full bloom.
    augment-captain.png (the crib changes hands): a captain's hat.
+   augment-courtesy-flush.png (three cards of a suit in a row pay): a hand
+     raising a top hat.
    augment-double-down.png (your pegging points are doubled): two pegs
      side by side, one behind the other.
    augment-double-tap.png (the next card scores double): one blank card
@@ -289,9 +294,11 @@ THE PICTURES
      holding something shiny.
    augment-flush-with-points.png (flushes pay more): a fan of five blank
      cards, all one colour.
+   augment-her-ears.png (a queen that matches the starter pays): a pair of
+     large drop earrings.
    augment-mitosis.png (a second starter card is cut): a cell dividing
      into two.
-   augment-photo-finish.png (the round is counted out before anyone wins):
+   augment-photo-finish.png (rounds are counted out before anyone wins):
      a chequered flag caught in a camera flash.
    augment-recut.png (a new starter card is cut): a pack of cards cut in
      two, the top half lifted.
@@ -302,6 +309,8 @@ THE PICTURES
    augment-sticky-fingers.png (take a card from the opponent): a hand
      pinching one card out of a fan.
    augment-suit-up.png (one card of each suit pays): a jacket and tie.
+   augment-the-turn.png (swap the hidden card of the crib): one card caught
+     half way through turning over.
    augment-twinsies.png (cards that match the starter pay): two identical
      cherries on one stem.
 

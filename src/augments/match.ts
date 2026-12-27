@@ -8,14 +8,14 @@
 
 import {
   Action, GameConfig, GameState, Hooks, applyAction, createGame, discardNeed, moveCard, nextAutoAction,
-  pendingPlayers,
+  pendingPlayers, setRules,
 } from '../engine/game';
 import { seedRng } from '../engine/rng';
 import { DELIVERY } from './delivery';
-import { handlerFor } from './effects';
-import { ALL_AUGMENT_IDS, augmentDef, windowsOf } from './registry';
+import { handlerFor, rulesFor } from './effects';
+import { ALL_AUGMENT_IDS, augmentDef, isHouseRule, windowsOf } from './registry';
 import {
-  ActiveEffect, AugmentConfig, AugmentState, HeldAugment, Match, MatchAction, MatchEvent, MatchStep, WindowId,
+  ActiveEffect, AugmentConfig, AugmentDef, AugmentState, HeldAugment, Match, MatchAction, MatchEvent, MatchStep, WindowId,
 } from './types';
 
 export const DEFAULT_AUGMENT_CONFIG: AugmentConfig = {
@@ -23,6 +23,9 @@ export const DEFAULT_AUGMENT_CONFIG: AugmentConfig = {
   delivery: 'sharedDeck',
   pool: ALL_AUGMENT_IDS,
   copies: 4,
+  ruleCopies: 2,
+  ruleLimit: 3,
+  startRules: [],
   drawPerRound: 1,
   handLimit: 3,
   bonusOnZeroHand: true,
@@ -41,12 +44,18 @@ export function createMatch(config: Partial<GameConfig> = {}, augments: Partial<
     discard: [],
     hands: Array.from({ length: game.config.players }, () => []),
     active: [],
+    rules: [],
     passed: { key: '', players: [] },
     pending: null,
     nextUid: 1,
   };
-  if (augConfig.enabled) DELIVERY[augConfig.delivery].setup(aug, game.config.players);
-  return { game, aug };
+  if (!augConfig.enabled) return { game, aug };
+  DELIVERY[augConfig.delivery].setup(aug, game.config.players);
+  for (const id of augConfig.startRules) {
+    aug.rules.push({ uid: aug.nextUid++, id, player: -1 });
+    aug.deck = aug.deck.filter((other) => other !== id);
+  }
+  return { game: setRules(game, rulesFor(aug.rules.map((rule) => augmentDef(rule.id)))).state, aug };
 }
 
 function cloneAug(aug: AugmentState): AugmentState {
@@ -56,6 +65,7 @@ function cloneAug(aug: AugmentState): AugmentState {
     discard: [...aug.discard],
     hands: aug.hands.map((h) => [...h]),
     active: [...aug.active],
+    rules: [...aug.rules],
     passed: { key: aug.passed.key, players: [...aug.passed.players] },
   };
 }
@@ -112,13 +122,24 @@ export function openWindows(game: GameState, player: number): WindowId[] {
   return open;
 }
 
+/** True unless something about the game stops this augment: its own terms, or being in force already. */
+function allowed(match: Match, player: number, def: AugmentDef): boolean {
+  if (isHouseRule(def)) return !match.aug.rules.some((rule) => rule.id === def.id);
+  const canPlay = handlerFor(def).canPlay;
+  return !canPlay || canPlay(match.game, player, def, match.aug.active);
+}
+
+/** True if a House Rule played now would have to take the place of another. */
+export function rulesFull(aug: AugmentState): boolean {
+  return aug.rules.length >= aug.config.ruleLimit;
+}
+
 /** The window this augment would be played in right now, or null if it cannot be played. */
 export function playWindow(match: Match, player: number, held: HeldAugment): WindowId | null {
   if (!match.aug.config.enabled || match.game.phase === 'gameOver' || match.aug.pending) return null;
   if (dropNeed(match, player) > 0) return null;
   const def = augmentDef(held.id);
-  const canPlay = handlerFor(def).canPlay;
-  if (canPlay && !canPlay(match.game, player, def, match.aug.active)) return null;
+  if (!allowed(match, player, def)) return null;
   const open = openWindows(match.game, player);
   return windowsOf(def).find((w) => open.includes(w)) ?? null;
 }
@@ -142,8 +163,7 @@ export function windowBlockers(match: Match): number[] {
     if (passed.includes(player)) continue;
     const canPlayHere = match.aug.hands[player].some((held) => {
       const def = augmentDef(held.id);
-      const canPlay = handlerFor(def).canPlay;
-      return windowsOf(def).includes(window) && (!canPlay || canPlay(match.game, player, def, match.aug.active));
+      return windowsOf(def).includes(window) && allowed(match, player, def);
     });
     if (canPlayHere) out.push(player);
   }
@@ -201,7 +221,7 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
     const window = playWindow(match, action.player, held) ?? fail(`${held.id} cannot be played now`);
     const def = augmentDef(held.id);
     aug.hands[action.player] = aug.hands[action.player].filter((h) => h.uid !== held.uid);
-    aug.discard.push(held.id);
+    if (!isHouseRule(def)) aug.discard.push(held.id);
     events.push({ type: 'augmentPlayed', player: action.player, uid: held.uid, id: held.id, window });
     if (def.duration === 'thisRound') {
       const effect: ActiveEffect = { uid: held.uid, id: held.id, player: action.player };
@@ -209,6 +229,21 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
       aug.active.push(effect);
     }
     let game = match.game;
+    if (isHouseRule(def)) {
+      if (rulesFull(aug)) {
+        const out = aug.rules.find((rule) => rule.uid === action.replace) ?? fail('choose a House Rule to replace');
+        aug.rules = aug.rules.filter((rule) => rule !== out);
+        aug.discard.push(out.id);
+        events.push({ type: 'ruleEnded', id: out.id });
+      }
+      aug.rules.push({ uid: held.uid, id: held.id, player: action.player });
+      // While it is in force another copy is no use to anyone, so none are drawn.
+      aug.deck = aug.deck.filter((id) => id !== held.id);
+      aug.discard = aug.discard.filter((id) => id !== held.id);
+      const changed = setRules(game, rulesFor(aug.rules.map((rule) => augmentDef(rule.id))));
+      game = changed.state;
+      events.push(...changed.events);
+    }
     const onPlay = handlerFor(def).onPlay;
     if (onPlay) {
       const result = onPlay({ game, player: action.player, def, window, hooks: hooksFor(aug) ?? {} });

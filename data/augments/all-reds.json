@@ -1,0 +1,21 @@
+{
+  "id": "all-reds",
+  "name": "All Reds",
+  "text": "For the rest of the game, a hand of four red cards is a flush: 4 points, or 5 with a red starter. A crib needs all five red.",
+  "summary": "A hand of all red cards is a flush.",
+  "window": "discard",
+  "duration": "wholeGame",
+  "effect": {
+    "handler": "tableRule",
+    "bonus": 2,
+    "rules": {
+      "redFlush": true
+    }
+  },
+  "rarity": "rare",
+  "worth": 2,
+  "tags": [
+    "house-rule",
+    "scoring"
+  ]
+}

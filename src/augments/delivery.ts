@@ -3,6 +3,7 @@
 
 import { GameEvent, seatsFromDealer } from '../engine/game';
 import { shuffle } from '../engine/rng';
+import { augmentDef, isHouseRule } from './registry';
 import { AugmentState, DeliveryModel, Match, MatchEvent } from './types';
 
 export interface DeliveryModule {
@@ -20,7 +21,8 @@ export interface DeliveryModule {
  */
 const sharedDeck: DeliveryModule = {
   setup(aug) {
-    const cards = aug.config.pool.flatMap((id) => new Array<string>(aug.config.copies).fill(id));
+    const copies = (id: string) => (isHouseRule(augmentDef(id)) ? aug.config.ruleCopies : aug.config.copies);
+    const cards = aug.config.pool.flatMap((id) => new Array<string>(copies(id)).fill(id));
     [aug.deck, aug.rng] = shuffle(cards, aug.rng);
     aug.discard = [];
   },

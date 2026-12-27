@@ -1,5 +1,7 @@
 import { DEFAULT_THEME, Look, cleanLook, lookOf } from '../theme';
 import { AiLevel } from '../ai';
+import { DEFAULT_AUGMENT_CONFIG } from '../augments';
+import { STANDARD_RULES } from '../engine/rules';
 import { tableClosed } from '../online';
 import { Session } from './session';
 
@@ -38,7 +40,9 @@ export interface AppState {
 
 const KEY = 'cribpocalypse:v2';
 /** Bumped when a saved game from an older build can no longer be resumed. Settings carry over. */
-const VERSION = 4;
+const VERSION = 5;
+/** Older saves whose games can be brought up to date and carried on. */
+const READABLE = [4, VERSION];
 
 export function loadApp(): AppState {
   try {
@@ -48,7 +52,7 @@ export function loadApp(): AppState {
       const settings = { ...DEFAULT_SETTINGS, ...saved.settings };
       // A look saved by an older build, or naming a theme since removed, still loads: see resolveLook.
       settings.look = cleanLook(saved.settings?.look, DEFAULT_THEME);
-      const session = saved.v === VERSION && saved.session?.game?.config && saved.session.aug ? saved.session : null;
+      const session = READABLE.includes(saved.v ?? 0) && saved.session?.game?.config && saved.session.aug ? saved.session : null;
       if (session) {
         session.callouts = [null, null];
         session.announcement = null;
@@ -58,6 +62,11 @@ export function loadApp(): AppState {
         session.startedAt ??= 0;
         session.me ??= 0;
         session.remote ??= false;
+        // A game saved before House Rules is played on without any, to the limits it began with.
+        session.game.rules ??= STANDARD_RULES;
+        session.game.hiddenCrib ??= null;
+        session.aug.rules ??= [];
+        session.aug.config = { ...DEFAULT_AUGMENT_CONFIG, ...session.aug.config };
       }
       return { settings, session };
     }

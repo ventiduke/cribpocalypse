@@ -2,10 +2,12 @@
 // they cannot peek at the deck, the crib or another hand.
 
 import { Card } from './cards';
+import { TableRules } from './rules';
 import { GameConfig, GameState, PegState, Phase, cribOwnerOf, discardNeed, startersFor } from './game';
 
 export interface PlayerView {
   config: GameConfig;
+  rules: TableRules;
   player: number;
   phase: Phase;
   round: number;
@@ -23,6 +25,10 @@ export interface PlayerView {
   noStarter: boolean;
   /** A second starter, when one has been cut. */
   extraStarter: Card | null;
+  /** The cards of the crib that have been turned up while one stays hidden, or null. */
+  cribShown: Card[] | null;
+  /** The starters the crib counts with. */
+  cribStarters: Card[];
   /** Cards the player still has to throw to the crib. */
   discardNeed: number;
   /** Who the crib will be counted for. */
@@ -38,6 +44,7 @@ export interface PlayerView {
 export function viewFor(state: GameState, player: number): PlayerView {
   return {
     config: state.config,
+    rules: state.rules,
     player,
     phase: state.phase,
     round: state.round,
@@ -49,6 +56,8 @@ export function viewFor(state: GameState, player: number): PlayerView {
     starters: startersFor(state, player),
     noStarter: state.noStarter[player],
     extraStarter: state.extraStarter,
+    cribShown: state.hiddenCrib?.shown ?? null,
+    cribStarters: startersFor(state, player, true),
     discardNeed: discardNeed(state, player),
     cribOwner: cribOwnerOf(state),
     playOut: state.playOut,

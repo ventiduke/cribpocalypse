@@ -18,6 +18,8 @@ export interface RoomInfo {
   guestName: string;
   seed: number;
   augments: boolean;
+  /** Which build of the game opened it. Two builds may deal different cards from one seed. */
+  build: string;
   /** When the server stored it, in milliseconds, or 0 if not known yet. */
   createdAt: number;
   /** The turn timer, in seconds, or 0 for none. */
@@ -76,7 +78,7 @@ const millis = (v: unknown) => {
 function roomInfo(code: string, data: Record<string, unknown>): RoomInfo {
   return {
     code, host: text(data.host), guest: text(data.guest), hostName: text(data.hostName),
-    guestName: text(data.guestName), seed: num(data.seed), augments: data.augments === true,
+    guestName: text(data.guestName), seed: num(data.seed), augments: data.augments === true, build: text(data.build),
     createdAt: millis(data.createdAt), timer: num(data.timer),
     hostSeen: millis(data.hostSeen), guestSeen: millis(data.guestSeen),
   };

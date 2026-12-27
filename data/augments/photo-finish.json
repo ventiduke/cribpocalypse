@@ -1,21 +1,22 @@
 {
   "id": "photo-finish",
   "name": "Photo Finish",
-  "text": "Play any time before the hands are counted. This round nobody wins by reaching 121 first: the round is played and counted to the end, crib included, and the higher total wins. If the totals are level, whoever got there first wins.",
-  "summary": "Nobody wins on reaching 121 this round. Everything is counted, then the higher total wins.",
-  "window": [
-    "discard",
-    "beforeCut",
-    "afterCut",
-    "pegging"
-  ],
-  "duration": "thisRound",
+  "text": "For the rest of the game, nobody wins by reaching 121 first: that round is counted to the end, and the higher total wins. Making exactly 31 pays 4.",
+  "summary": "Rounds are counted out before anyone wins. Making 31 pays 4.",
+  "window": "discard",
+  "duration": "wholeGame",
   "effect": {
-    "handler": "playOut"
+    "handler": "tableRule",
+    "bonus": 2,
+    "rules": {
+      "playOut": true,
+      "thirtyOne": 4
+    }
   },
   "rarity": "rare",
-  "worth": 1,
+  "worth": 2,
   "tags": [
-    "rules"
+    "house-rule",
+    "pegging"
   ]
 }

@@ -1,10 +1,10 @@
 import { WheelEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, nextMatchAuto, pendingInMatch, playableAugments,
-  windowBlockers,
+  HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, isHouseRule, nextMatchAuto, pendingInMatch,
+  playableAugments, rulesFull, windowBlockers,
 } from '../../augments';
 import { cardText, sortCards } from '../../engine/cards';
-import { cribOwnerOf, currentSequence, cutForDealPack, cutterOf, discardNeed, legalPlays, startersFor } from '../../engine/game';
+import { canGoHigh, cribOwnerOf, currentSequence, cutForDealPack, cutterOf, discardNeed, legalPlays, startersFor } from '../../engine/game';
 import { scorePegPlay } from '../../engine/pegging';
 import { scoreCards } from '../../engine/scoring';
 import { useFlip } from '../flip';
@@ -19,13 +19,14 @@ import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import {
   AugmentArt, AugmentDock, AugmentMark, AugmentPick, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
-  StarterCut, TableOver, distinctAugments, windowsShort,
+  RuleSheet, RuleStrip, StarterCut, TableOver, TurnPanel, distinctAugments, windowsShort,
 } from './panels';
 
 /** Lets a mouse wheel move a row that scrolls sideways. */
 function wheelSideways(e: WheelEvent<HTMLDivElement>) {
   if (e.deltaY !== 0 && e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY;
 }
+const NONE: ReadonlySet<number> = new Set();
 /** Each seat's colour, from the theme. */
 const PEG_COLORS = ['var(--you)', 'var(--opp)'];
 
@@ -84,7 +85,7 @@ function TurnClock({ endsAt, mine }: { endsAt: number; mine: boolean }) {
 
 /** How long a move from the other phone waits after the last change on screen, so nothing flashes past. */
 const SHOW_GAP: Partial<Record<TableAction['type'], number>> = {
-  nextSequence: 1400, count: 350, deal: 350, nextRound: 0, newGame: 0,
+  nextSequence: 1400, count: 350, showCrib: 350, deal: 350, nextRound: 0, newGame: 0,
 };
 
 interface Props {
@@ -106,6 +107,11 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   const [showMenu, setShowMenu] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [openAugment, setOpenAugment] = useState<number | null>(null);
+  const [showRules, setShowRules] = useState(false);
+  /** An ace waiting to be told what it counts as. */
+  const [ace, setAce] = useState<string | null>(null);
+  /** A House Rule waiting to be told which other one makes way for it. */
+  const [incoming, setIncoming] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const match = useMemo(() => matchOf(session), [session.game, session.aug]);
   /** Play at a shared table has stopped: someone ended it, or it ran out of time. */
@@ -121,6 +127,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
     if (send) send(action);
     else dispatch({ type: 'engine', action });
   }, [dispatch, send]);
+
+  // A question half asked does not outlive the moment it was asked in.
+  useEffect(() => { setAce(null); setIncoming(null); }, [session.step]);
 
   // Clear the discard selection whenever the phase moves on.
   useEffect(() => setSelected([]), [game.phase, game.round]);
@@ -139,7 +148,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   useEffect(() => {
     if (counting || paused) return;
     // Leave a beat after an augment so everyone can see what it did.
-    const beat = session.lastEvents.some((e) => e.type === 'augmentPlayed') ? 1300 : 0;
+    const beat = session.lastEvents.some((e) => e.type === 'augmentPlayed') ? 1300
+      : session.lastEvents.some((e) => e.type === 'hiddenCard') ? 1500 : 0;
     const since = Date.now() - changedAt.current;
 
     if (waiting && advance) {
@@ -173,11 +183,12 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           break;
         case 'nextSequence': delay = 1400; break;
         case 'count': delay = game.countIndex === 0 ? 900 : 350; break;
+        case 'showCrib': delay = 350; break;
       }
       next = { type: 'engine', action: auto };
     } else if (!session.remote && pendingInMatch(match).includes(them)) {
       next = { type: 'ai', player: them, level: settings.level };
-      delay = dropNeed(match, them) > 0 ? 600 : game.phase === 'discard' ? 1500 : 1000;
+      delay = dropNeed(match, them) > 0 ? 600 : game.phase === 'discard' ? 1500 : game.phase === 'count' ? 2200 : 1000;
     }
     if (!next) return;
     delay = (delay + beat) * speed;
@@ -231,12 +242,14 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
     if (!settings.hints || !myTurn) return ids;
     for (const card of game.hands[me]) {
       if (!legal.has(card.id)) continue;
-      for (const item of scorePegPlay(sequence, card)) {
-        for (const c of item.cards) if (c.id !== card.id) ids.add(c.id);
+      for (const high of canGoHigh(game, card) ? [false, true] : [false]) {
+        for (const item of scorePegPlay(sequence, card, { before: game.peg.count, high, rules: game.rules })) {
+          for (const c of item.cards) if (c.id !== card.id) ids.add(c.id);
+        }
       }
     }
     return ids;
-  }, [settings.hints, myTurn, game.hands, legal, sequence]);
+  }, [settings.hints, myTurn, game, legal, sequence]);
   const need = discardNeed(game, me);
   /** Augments held beyond the limit. They go before anything else. */
   const over = dropNeed(match, me);
@@ -292,7 +305,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
 
   const playAugment = (h: HeldAugment) => {
     setOpenAugment(null);
-    engine({ type: 'augment', player: me, uid: h.uid });
+    if (isHouseRule(augmentDef(h.id)) && rulesFull(session.aug)) setIncoming(h.uid);
+    else engine({ type: 'augment', player: me, uid: h.uid });
   };
   const pass = () => engine({ type: 'pass', player: me });
   const activeFor = (player: number) => session.aug.active.filter((e) => e.player === player);
@@ -308,7 +322,15 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
 
   const tapCard = (id: string) => {
     if (discarding || giving) toggle(id);
-    else if (myTurn && legal.has(id)) engine({ type: 'play', player: me, card: id });
+    else if (myTurn && legal.has(id)) {
+      const card = game.hands[me].find((c) => c.id === id);
+      // An ace that could be either is asked about; any other card just goes down.
+      if (card && canGoHigh(game, card)) setAce((cur) => (cur === id ? null : id));
+      else engine({ type: 'play', player: me, card: id });
+    }
+  };
+  const playAce = (high: boolean) => {
+    if (ace) engine({ type: 'play', player: me, card: ace, ...(high ? { high } : {}) });
   };
 
   // ---- The prompt under the hand.
@@ -343,6 +365,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   } else if (phase === 'pegging') {
     if (game.peg.awaitingReset) {
       prompt = game.peg.count === 31 ? 'Thirty-one. The count starts again.' : `Nobody can play. The count stops at ${game.peg.count}.`;
+    } else if (myTurn && ace) {
+      prompt = `Your ace: 1 or ${game.rules.aceHigh}?`;
     } else if (myTurn) {
       prompt = game.peg.again === me ? 'Your turn. You play again after this card.'
         : canPlay.length > 0 ? 'Your turn. Play a card, or play an augment first:'
@@ -378,7 +402,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   } as const;
   const dock = myWindow && myWindow in DOCK ? DOCK[myWindow as keyof typeof DOCK] : null;
   const cribUp = cribOpen ? sortCards(game.crib) : [];
-  const cribScore = cribOpen && starter ? scoreCards(game.crib, startersFor(game, cribOwnerOf(game), true), true).total : 0;
+  const cribScore = cribOpen && starter ? scoreCards(game.crib, startersFor(game, cribOwnerOf(game), true), true, game.rules).total : 0;
 
   // The latest thing said at the table: a score, a go, an augment drawn.
   const said = session.callouts
@@ -431,7 +455,10 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   return (
     <div className={`game phase-${phase} ${cribOpen ? 'crib-open' : ''}`} ref={root}>
       <header className="topbar">
-        <button type="button" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>
+        <div className="top-left">
+          <button type="button" className="icon-btn" onClick={() => setShowMenu(true)} aria-label="Menu">☰</button>
+          <RuleStrip rules={session.aug.rules} onOpen={() => setShowRules(true)} />
+        </div>
         <div className="title">
           {game.round > 0 ? <>Round {game.round} <span>· {cribIsMine ? 'your' : "opponent's"} crib</span></> : 'Cribpocalypse'}
         </div>
@@ -536,7 +563,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
             const playable = myTurn && legal.has(card.id);
             return (
               <CardView key={card.id} card={card}
-                selected={selected.includes(card.id)}
+                selected={selected.includes(card.id) || ace === card.id}
                 highlight={giving && card.id === owed!.taken.id}
                 dimmed={!giving && phase === 'pegging' && myTurn && !playable}
                 onClick={() => tapCard(card.id)}
@@ -562,7 +589,12 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
                 {button.label}
               </button>
             )}
-            {(myTurn || discarding) && !giving && distinctAugments(canPlay).map(({ held: h, copies }) => (
+            {myTurn && ace && [false, true].map((high) => (
+              <button key={String(high)} type="button" className="btn primary ace-btn" onClick={() => playAce(high)}>
+                Play as {high ? game.rules.aceHigh : 1}
+              </button>
+            ))}
+            {(myTurn || discarding) && !giving && !ace && distinctAugments(canPlay).map(({ held: h, copies }) => (
               <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>
                 ✦ {augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}
               </button>
@@ -585,6 +617,12 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           recut={counting.event.what === 'crib' && game.cribStarter !== null}
           onRevealed={onRevealed} onContinue={() => dispatch({ type: 'ackCount' })} />
       )}
+      {game.hiddenCrib && phase === 'count' && !counting && !cutShort && !showMenu && !showFeedback && !showLog && (
+        <TurnPanel me={me} owner={cribOwnerOf(game)} crib={game.hiddenCrib} thrown={game.thrown[me]}
+          starters={startersFor(game, cribOwnerOf(game), true)}
+          result={game.hiddenCrib.done ? session.lastEvents.find((e) => e.type === 'hiddenCard') ?? { swap: false } : null}
+          onChoose={(swap) => engine({ type: 'hiddenCard', player: me, swap })} />
+      )}
       {phase === 'roundEnd' && !counting && !cutShort && (
         <RoundSummary me={me} game={game} round={session.roundStats}
           onNext={() => (waiting?.action?.type === 'nextRound' ? advance?.() : engine({ type: 'nextRound' }))} />
@@ -601,6 +639,14 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           hint={over === 1 ? 'Tap the one to drop.' : `Tap the ${over} to drop.`}
           held={held} pick={over} fresh={fresh} label={over === 1 ? 'Drop it' : `Drop ${over}`}
           onPick={(uids) => engine({ type: 'drop', player: me, uids })} />
+      )}
+      {incoming !== null && !counting && (
+        <AugmentPick title={`${session.aug.rules.length} House Rules at once`} hint="Tap the one that makes way."
+          held={session.aug.rules} pick={1} fresh={NONE} label="Replace it" onCancel={() => setIncoming(null)}
+          onPick={([replace]) => engine({ type: 'augment', player: me, uid: incoming, replace })} />
+      )}
+      {showRules && (
+        <RuleSheet me={me} rules={session.aug.rules} limit={session.aug.config.ruleLimit} onClose={() => setShowRules(false)} />
       )}
       {opened && (
         <AugmentSheet held={opened} playable={playable.has(opened.uid)}

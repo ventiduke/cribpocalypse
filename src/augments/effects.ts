@@ -4,9 +4,10 @@
 import { Card, SUITS, cardValue, rankLabel } from '../engine/cards';
 import {
   Award, GameEvent, GameState, Hooks, cribOwnerOf, discardNeed, drawExtraStarter, grantPlayAgain,
-  keepExtraCards, moveCard, playOutRound, redrawStarter, takeCrib, teamOf,
+  keepExtraCards, moveCard, pegBonus, redrawStarter, takeCrib, teamOf,
 } from '../engine/game';
 import { nextInt } from '../engine/rng';
+import { STANDARD_RULES, TableRules } from '../engine/rules';
 import { ScoreItem, totalOf } from '../engine/scoring';
 import { ActiveEffect, AugmentDef, PendingChoice, WindowId } from './types';
 
@@ -51,6 +52,11 @@ export function longestSuit(cards: readonly Card[]): Card[] {
     if (same.length > best.length) best = same;
   }
   return best;
+}
+
+/** The rules of the table with these House Rules in force, oldest first. */
+export function rulesFor(defs: readonly AugmentDef[]): TableRules {
+  return Object.assign({ ...STANDARD_RULES }, ...defs.map((def) => def.effect.rules ?? {}));
 }
 
 /** What a flush of `size` cards pays under a flushBonus effect. */
@@ -192,7 +198,9 @@ export const HANDLERS: Record<string, EffectHandler> = {
       if (!award.cards) return award.items;
       const suited = longestSuit([...award.cards, ...(award.starters ?? [])]);
       const points = flushBonusPoints(def, suited.length);
-      if (points === 0) return award.items;
+      const flushes = award.items.filter((item) => item.kind === 'flush');
+      // It takes the place of any other flush, unless that one pays more: four red cards of mixed suits may.
+      if (points <= totalOf(flushes)) return award.items;
       return [
         ...award.items.filter((item) => item.kind !== 'flush'),
         augmentItem(def, points, `${def.name}: flush of ${suited.length}`, suited),
@@ -201,13 +209,16 @@ export const HANDLERS: Record<string, EffectHandler> = {
   },
 
   /**
-   * Nobody wins by reaching the target this round: it is played and counted
-   * to the end and the highest total wins. The engine does the work.
+   * A House Rule: changes the rules of the table for the rest of the game. The
+   * match works out the rules from every House Rule in force (see `rulesFor`),
+   * so all this does is pay the player who brought it in.
+   * Params: rules, the ones it changes; bonus, points for playing it.
    */
-  playOut: {
-    canPlay: (game) => !game.playOut,
+  tableRule: {
     onPlay(ctx) {
-      const result = playOutRound(ctx.game);
+      const bonus = Number(ctx.def.effect.bonus ?? 0);
+      if (bonus <= 0) return { game: ctx.game, events: [] };
+      const result = pegBonus(ctx.game, ctx.player, [augmentItem(ctx.def, bonus, 'New House Rule')]);
       return { game: result.state, events: result.events };
     },
   },

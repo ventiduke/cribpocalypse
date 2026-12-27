@@ -2,10 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { chooseAugmentAction, chooseMatchAction, estimateGain } from '../src/ai';
 import {
   ALL_AUGMENT_IDS, AUGMENTS, Match, MatchAction, MatchEvent, applyMatchAction, blockingWindow, createMatch,
-  dropNeed, nextMatchAuto, pendingInMatch, playableAugments, validateDef, windowBlockers,
+  dropNeed, nextMatchAuto, pendingInMatch, playableAugments, rulesFor, validateDef, windowBlockers,
 } from '../src/augments';
 import { parseCard, parseCards } from '../src/engine/cards';
-import { GameEvent, cribOwnerOf, discardNeed } from '../src/engine/game';
+import { GameEvent, cribOwnerOf, discardNeed, setRules } from '../src/engine/game';
 import { seedRng } from '../src/engine/rng';
 import { itemText } from '../src/engine/scoring';
 import { simulate } from '../sim/simulate';
@@ -18,6 +18,14 @@ function matchWith(game: Match['game'], hands: string[][]): Match {
   return {
     game,
     aug: { ...match.aug, hands: hands.map((ids) => ids.map((id) => ({ uid: uid++, id }))) },
+  };
+}
+
+/** The match with these House Rules in force, brought in by `player`. */
+function inForce(match: Match, ids: string[], player = 0): Match {
+  return {
+    game: setRules(match.game, rulesFor(ids.map((id) => AUGMENTS[id]))).state,
+    aug: { ...match.aug, rules: ids.map((id, i) => ({ uid: 500 + i, id, player })) },
   };
 }
 
@@ -41,9 +49,9 @@ const uidOf = (match: Match, player: number, id: string) => match.aug.hands[play
 describe('definitions', () => {
   test('every augment is registered', () => {
     expect([...ALL_AUGMENT_IDS].sort()).toEqual([
-      'captain', 'double-down', 'double-tap', 'double-trouble', 'finders-keepers', 'flush-with-points',
-      'mitosis', 'photo-finish', 'recut', 'shoot-the-moon', 'skip-the-line', 'sticky-fingers', 'suit-up',
-      'twinsies',
+      'aces-high-or-low', 'all-reds', 'captain', 'courtesy-flush', 'double-down', 'double-tap', 'double-trouble',
+      'finders-keepers', 'flush-with-points', 'her-ears', 'mitosis', 'photo-finish', 'recut', 'shoot-the-moon',
+      'skip-the-line', 'sticky-fingers', 'suit-up', 'the-turn', 'twinsies',
     ]);
     for (const def of Object.values(AUGMENTS)) expect(def.text.length).toBeGreaterThan(10);
   });
@@ -565,8 +573,7 @@ describe('Photo Finish', () => {
   const atCount = (start: number[], holder: number | null) => {
     const game = peggingState(['5S 5H 10D JC', '4C 5C 6C 5D'], { dealer: 1, starter: 'KD', scores: start });
     game.crib = parseCards('7H 8H 8D 9S');
-    let m = matchWith(game, holder === null ? [[], []] : holder === 0 ? [['photo-finish'], []] : [[], ['photo-finish']]);
-    if (holder !== null) m = apply(m, [{ type: 'augment', player: holder, uid: uidOf(m, holder, 'photo-finish') }]).match;
+    const m = holder === null ? matchWith(game, [[], []]) : inForce(matchWith(game, [[], []]), ['photo-finish'], holder);
     m.game.phase = 'count';
     m.game.hands = [[], []];
     return m;
@@ -612,10 +619,7 @@ describe('Photo Finish', () => {
 
   test('pegging carries on past 121', () => {
     const game = peggingState(['7S 8S', '8H 9C'], { dealer: 1, scores: [120, 100] });
-    let m = matchWith(game, [[], ['photo-finish', 'photo-finish']]);
-    m = apply(m, [{ type: 'augment', player: 1, uid: uidOf(m, 1, 'photo-finish') }]).match;
-    // A second copy has nothing to add.
-    expect(playableAugments(m, 1)).toEqual([]);
+    const m = inForce(matchWith(game, [[], []]), ['photo-finish'], 1);
     const r = apply(m, [
       { type: 'play', player: 0, card: '7S' }, { type: 'play', player: 1, card: '8H' },
       { type: 'play', player: 0, card: '8S' },
@@ -626,13 +630,12 @@ describe('Photo Finish', () => {
     expect(r.events).toContainEqual({ type: 'targetReached', team: 0, total: 123 });
   });
 
-  test('if nobody gets there the round just ends, and the rule ends with it', () => {
+  test('if nobody gets there the round just ends, and the next is played out too', () => {
     let m = countAll(atCount([50, 50], 0)).match;
     expect(m.game.phase).toBe('roundEnd');
     expect(m.game.playOut).toBe(true);
     m = apply(m, [{ type: 'nextRound' }, { type: 'deal' }]).match;
-    expect(m.game.playOut).toBe(false);
-    expect(m.aug.active).toEqual([]);
+    expect(m.game.playOut).toBe(true);
   });
 });
 
@@ -883,19 +886,6 @@ describe('AI augment play', () => {
     expect(chooseAugmentAction(cut('9S 5H 2D KC'), 0)).toMatchObject({ type: 'augment' });
     expect(chooseAugmentAction(cut('8S 5H 2D KC'), 0)).toEqual({ type: 'pass', player: 0 });
   });
-
-  test('asks for a Photo Finish when it would lose the race but win the count', () => {
-    const setup = (scores: number[], holder: number) => {
-      const game = peggingState(['2C 3C 4C 6C', '5S 5H 10D JC'], { dealer: 1, starter: 'KD', scores });
-      return matchWith(game, holder === 0 ? [['photo-finish'], []] : [[], ['photo-finish']]);
-    };
-    // The dealer has 14 in hand and a crib to come; the other player needs 7 and counts first.
-    expect(chooseAugmentAction(setup([114, 108], 1), 1)).toMatchObject({ type: 'augment' });
-    // Nobody is near the end.
-    expect(chooseAugmentAction(setup([80, 90], 1), 1)).toEqual({ type: 'pass', player: 1 });
-    // Counting first and about to go out: leave well alone.
-    expect(chooseAugmentAction(setup([118, 110], 0), 0)).toEqual({ type: 'pass', player: 0 });
-  });
 });
 
 describe('simulation with augments', () => {
@@ -905,7 +895,7 @@ describe('simulation with augments', () => {
     const b = simulate(options);
     expect(b.results).toEqual(a.results);
     expect(a.results.every((r) => Math.max(...r.scores) >= 121)).toBe(true);
-    expect(a.summary.augments['double-down'].playedPerGame).toBeGreaterThan(1);
+    expect(a.summary.augments['double-down'].playedPerGame).toBeGreaterThan(0.6);
     expect(a.summary.augments['double-down'].pointsPerPlay).toBeGreaterThan(1);
     expect(Object.keys(a.summary.augments).sort()).toEqual([...ALL_AUGMENT_IDS].sort());
   }, 60000);

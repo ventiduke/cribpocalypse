@@ -154,6 +154,19 @@ button.card:disabled { opacity: 1; }
 .topbar { grid-area: top; display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
 .topbar .title { font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
 .top-right { display: flex; align-items: center; }
+/* The menu button and the House Rules in force. On a narrow screen the rules are only counted. */
+.top-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.rule-strip { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 34px; padding: 0 4px; border: 0; background: none; font: inherit; cursor: pointer; }
+.rule-chip { display: none; }
+.rule-strip em {
+  min-width: 26px; padding: 2px 8px; border-radius: 999px; font-style: normal; font-size: 0.78rem; font-weight: 800;
+  background: var(--aug); color: var(--on-aug);
+}
+.rule-strip em::before { content: '§ '; }
+/* The badge is small; what a thumb can hit is not. */
+.rule-strip { position: relative; min-width: 44px; justify-content: center; }
+.rule-strip::after { content: ''; position: absolute; inset: -5px 0; }
+.rule-strip:focus-visible { outline: 2px solid var(--bright); border-radius: 10px; }
 .fullscreen-btn { display: grid; place-items: center; color: var(--accent); }
 .home-fullscreen { position: fixed; z-index: 5; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
 .topbar .title span { color: var(--muted); font-weight: 400; font-family: var(--font-body); font-size: 0.85rem; }
@@ -575,6 +588,23 @@ button.card:disabled { opacity: 1; }
 .pick-card.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.5); transform: translateY(-3px); }
 .pick-card:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
 
+.rule-sheet ul { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
+.rule-sheet li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-radius: 12px;
+  background: var(--aug-card-fill); border: 1px solid rgb(var(--aug-rgb) / 0.55); color: var(--aug-card-text);
+}
+.rule-sheet li:has(.aug-art) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.rule-sheet .aug-art { grid-row: 1 / span 2; width: 38px; }
+.rule-sheet li small { color: var(--aug); font-size: 0.72rem; }
+.rule-sheet li span:not(.aug-art) { font-size: 0.82rem; line-height: 1.3; }
+
+/* The Turn: the crib with one card still face down. */
+.turn-panel { --cw: clamp(40px, min(13dvh, 14vw), 84px); max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.turn-panel > * { margin: 0; }
+.turn-panel .count-row { padding-top: 0; }
+.turn-panel .btn { min-height: 44px; white-space: nowrap; }
+.turn-panel h2 span { color: var(--muted); font-weight: 400; font-family: var(--font-body); font-size: 0.85rem; }
+
 /* Whoever plays an augment has their own row turn into the announcement for a
    few seconds. It covers that row whole, so nothing shows through or around it. */
 .seat, .you-top { position: relative; }
@@ -905,7 +935,19 @@ button.card:disabled { opacity: 1; }
       'you you you you you you you you prompt prompt prompt prompt';
     gap: 2px 10px;
   }
-  .topbar { min-height: 30px; }
+  .topbar { min-height: 30px; position: relative; }
+  .topbar .title { position: absolute; left: 50%; transform: translateX(-50%); }
+  .top-left { max-width: calc(50% - 78px); }
+  .rule-strip { gap: 3px; padding: 0 2px; }
+  .rule-chip {
+    display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 7px 2px 3px; border-radius: 999px;
+    background: var(--aug-chip-fill); border: 1px solid rgb(var(--aug-rgb) / 0.6); color: var(--aug-text);
+    animation: var(--fx-arrive) 0.6s ease backwards;
+  }
+  .rule-chip .aug-art { width: 20px; border-radius: 999px; }
+  .rule-chip:not(:has(.aug-art)) { padding-left: 7px; }
+  .rule-chip b { font-size: 0.66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rule-strip em { display: none; }
   .icon-btn { height: 30px; }
   .board { max-height: 25dvh; }
   .seat-you { flex-direction: row; align-items: flex-end; gap: 12px; }
@@ -934,6 +976,7 @@ button.card:disabled { opacity: 1; }
   /* Beside the hand there is height but little width: the buttons wrap, and scroll only as a last resort. */
   .prompt-actions { flex-wrap: wrap; justify-content: flex-end; max-height: calc(var(--base) * 1.5); overflow: hidden auto; }
   .prompt .btn { min-height: 36px; padding: 0 12px; font-size: 0.88rem; }
+  .prompt .ace-btn { min-height: 44px; }
   .sheet { padding: 14px; gap: 8px; }
   .sheet.menu { max-width: 640px; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
   .sheet.menu h2, .sheet.menu .row { grid-column: 1 / -1; }

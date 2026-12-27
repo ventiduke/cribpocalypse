@@ -3,15 +3,16 @@
 // if that beats a threshold.
 
 import {
-  HeldAugment, Match, MatchAction, augmentDef, flushBonusPoints, hasAllSuits, longestSuit, playWindow,
-  dropNeed, playableAugments, twinPoints, twinsOf, windowBlockers,
+  AugmentDef, HeldAugment, Match, MatchAction, augmentDef, dropNeed, flushBonusPoints, hasAllSuits, isHouseRule,
+  longestSuit, playWindow, playableAugments, rulesFor, rulesFull, twinPoints, twinsOf, windowBlockers,
 } from '../augments';
 import { Card, fullDeck } from '../engine/cards';
 import { GameState, cribOwnerOf, seatsFromDealer, startersFor, teamOf } from '../engine/game';
 import { scoreCards, scoreCardsTotal, subsets } from '../engine/scoring';
+import { TableRules } from '../engine/rules';
 import { viewFor } from '../engine/view';
 import { cribValue, rankDiscards } from './discard';
-import { bestDoublePlay, immediatePoints, legalCards } from './pegging';
+import { bestDoublePlay, immediatePoints, legalOptions } from './pegging';
 
 /** Minimum expected gain, in points, before the AI spends an augment. */
 export const PLAY_THRESHOLD = 1.5;
@@ -49,14 +50,14 @@ function ownsCrib(g: GameState, player: number): boolean {
 
 /** The player's hand score if `main` were the starter, respecting a second starter or none. */
 function handWith(g: GameState, player: number, main: Card | null): number {
-  if (g.noStarter[player]) return scoreCardsTotal(g.kept[player], [], false);
+  if (g.noStarter[player]) return scoreCardsTotal(g.kept[player], [], false, g.rules);
   const starters = [main, g.extraStarter].filter((c): c is Card => c !== null);
-  return scoreCardsTotal(g.kept[player], starters, false);
+  return scoreCardsTotal(g.kept[player], starters, false, g.rules);
 }
 
 function cribWith(g: GameState, main: Card): number {
   const starters = [main, g.extraStarter].filter((c): c is Card => c !== null);
-  return scoreCardsTotal(g.crib, starters, true);
+  return scoreCardsTotal(g.crib, starters, true, g.rules);
 }
 
 /**
@@ -78,13 +79,62 @@ function average(cards: readonly Card[], value: (card: Card) => number): number 
 }
 
 /** The best score the player can keep from `cards`, holding `size` of them, with their starters. */
-function bestKeep(cards: readonly Card[], size: number, starters: readonly Card[]): { keep: Card[]; score: number } {
+function bestKeep(cards: readonly Card[], size: number, starters: readonly Card[], rules: TableRules): { keep: Card[]; score: number } {
   let best = { keep: cards.slice(0, size), score: -1 };
   for (const keep of subsets(cards, size)) {
-    const score = scoreCardsTotal(keep, starters, false);
+    const score = scoreCardsTotal(keep, starters, false, rules);
     if (score > best.score) best = { keep, score };
   }
   return best;
+}
+
+/** What each rule adds to an average hand: a hand has to do better than this to gain by it. */
+const AVERAGE_FROM_RULE = { redFlush: 0.5, queenNobs: 0.15 };
+
+/**
+ * What a House Rule is worth to the player who brings it in now. It binds both
+ * sides alike, so over a game it evens out: the edge is this round's cards,
+ * which only the player knows, and the points for playing it.
+ */
+function houseRuleGain(match: Match, player: number, def: AugmentDef): number {
+  const g = match.game;
+  const changes = (def.effect.rules ?? {}) as Partial<TableRules>;
+  const view = viewFor(g, player);
+  let gain = Number(def.effect.bonus ?? 0);
+  if (changes.redFlush || changes.queenNobs) {
+    const after = rulesFor([...match.aug.rules.map((rule) => augmentDef(rule.id)), def]);
+    const best = (rules: TableRules) => rankDiscards({ ...view, rules })[0].value;
+    gain += best(after) - best(g.rules) - (changes.redFlush ? AVERAGE_FROM_RULE.redFlush : AVERAGE_FROM_RULE.queenNobs);
+  }
+  if (changes.hiddenCrib) gain += ownsCrib(g, player) ? 0.5 : -0.5;
+  if (changes.pegFlush) gain += longestSuit(view.hand).length >= 4 ? 0.5 : -0.2;
+  if (changes.aceHigh) gain += view.hand.filter((c) => c.rank === 1).length > 0 ? 0.5 : -0.2;
+  if (changes.playOut) gain += Math.max(0, playOutGain(g, player));
+  return gain;
+}
+
+/**
+ * How far this player expects to out-count a rival who would get to the
+ * target first this round. -Infinity when there is no such rival.
+ */
+function playOutGain(g: GameState, player: number): number {
+  const team = teamOf(g.config, player);
+  const rival = g.hands.map((_h, seat) => seat)
+    .filter((seat) => teamOf(g.config, seat) !== team)
+    .sort((a, b) => g.scores[teamOf(g.config, b)] - g.scores[teamOf(g.config, a)])[0];
+  const mine = restOfRound(g, player, player);
+  const theirs = restOfRound(g, rival, player);
+  const myNeed = g.config.target - g.scores[team];
+  const theirNeed = g.config.target - g.scores[teamOf(g.config, rival)];
+  const myTotal = mine.peg + mine.hand + mine.crib - myNeed;
+  const theirTotal = theirs.peg + theirs.hand + theirs.crib - theirNeed;
+  if (theirTotal < 0) return -Infinity; // they are not getting there this round
+  // The non-dealer counts first. They beat us to it by counting before us, or by pegging out.
+  const theyCountFirst = seatsFromDealer(g).indexOf(rival) < seatsFromDealer(g).indexOf(player);
+  const threat = theyCountFirst
+    ? theirNeed <= theirs.peg + theirs.hand
+    : theirNeed <= theirs.peg + 1 || myNeed > mine.peg + mine.hand;
+  return threat && myTotal - theirTotal > PLAY_OUT_MARGIN ? myTotal - theirTotal : -Infinity;
 }
 
 /** Expected points gained by playing this augment now. Negative means it would hurt. */
@@ -99,7 +149,7 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
     case 'multiplyPegging': {
       const factor = Number(def.effect.factor ?? 2);
       const view = viewFor(g, player);
-      const now = Math.max(0, ...legalCards(view).map((c) => immediatePoints(view, c)));
+      const now = Math.max(0, ...legalOptions(view).map((o) => immediatePoints(view, o.card, o.high)));
       if (def.effect.plays !== undefined) return now * (factor - 1);
       const mine = g.hands[player].length;
       if (!def.effect.everyone) return mine * PEG_PER_CARD * (factor - 1);
@@ -137,7 +187,7 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
     case 'extraStarter': {
       // Everyone gains. Worth it when this hand gains more than the others, or the crib is ours.
       const mine = g.noStarter[player] ? 0 : average(unseenBy(match, player), (c) =>
-        scoreCardsTotal(hand, [g.starter!, c], false)) - handWith(g, player, g.starter);
+        scoreCardsTotal(hand, [g.starter!, c], false, g.rules)) - handWith(g, player, g.starter);
       const opponents = g.hands.filter((_h, seat) => teamOf(g.config, seat) !== teamOf(g.config, player)).length;
       const crib = ownsCrib(g, player) ? SECOND_STARTER_CRIB : -SECOND_STARTER_CRIB;
       return mine - opponents * SECOND_STARTER_HAND + crib;
@@ -150,13 +200,13 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
     case 'stealCard': {
       // Any unseen card may come: take the best hand from the five. Their loss is a bonus.
       const starters = startersFor(g, player);
-      const now = scoreCardsTotal(hand, starters, false);
-      const better = average(unseenBy(match, player), (c) => bestKeep([...hand, c], hand.length, starters).score);
+      const now = scoreCardsTotal(hand, starters, false, g.rules);
+      const better = average(unseenBy(match, player), (c) => bestKeep([...hand, c], hand.length, starters, g.rules).score);
       return better - now + 1;
     }
     case 'flushBonus': {
       const starters = startersFor(g, player);
-      const natural = scoreCards(hand, starters, false).items.filter((i) => i.kind === 'flush');
+      const natural = scoreCards(hand, starters, false, g.rules).items.filter((i) => i.kind === 'flush');
       const paid = flushBonusPoints(def, longestSuit([...hand, ...starters]).length);
       const gain = paid - natural.reduce((sum, i) => sum + i.points, 0);
       // A little more when the crib is ours: it may hold a short flush too.
@@ -175,29 +225,11 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
       const view = viewFor(g, player);
       const double = bestDoublePlay(view);
       if (!double) return -Infinity;
-      const single = Math.max(0, ...legalCards(view).map((c) => immediatePoints(view, c)));
+      const single = Math.max(0, ...legalOptions(view).map((o) => immediatePoints(view, o.card, o.high)));
       return double.points - single;
     }
-    case 'playOut': {
-      // Worth it when they would get to the target first and we would still out-count them.
-      const team = teamOf(g.config, player);
-      const rival = g.hands.map((_h, seat) => seat)
-        .filter((seat) => teamOf(g.config, seat) !== team)
-        .sort((a, b) => g.scores[teamOf(g.config, b)] - g.scores[teamOf(g.config, a)])[0];
-      const mine = restOfRound(g, player, player);
-      const theirs = restOfRound(g, rival, player);
-      const myNeed = g.config.target - g.scores[team];
-      const theirNeed = g.config.target - g.scores[teamOf(g.config, rival)];
-      const myTotal = mine.peg + mine.hand + mine.crib - myNeed;
-      const theirTotal = theirs.peg + theirs.hand + theirs.crib - theirNeed;
-      if (theirTotal < 0) return -Infinity; // they are not getting there this round
-      // The non-dealer counts first. They beat us to it by counting before us, or by pegging out.
-      const theyCountFirst = seatsFromDealer(g).indexOf(rival) < seatsFromDealer(g).indexOf(player);
-      const threat = theyCountFirst
-        ? theirNeed <= theirs.peg + theirs.hand
-        : theirNeed <= theirs.peg + 1 || myNeed > mine.peg + mine.hand;
-      return threat && myTotal - theirTotal > PLAY_OUT_MARGIN ? myTotal - theirTotal : -Infinity;
-    }
+    case 'tableRule':
+      return houseRuleGain(match, player, def);
     case 'starterTwins': {
       // Known once the starter is up. A single point is held back for a better match.
       const points = twinsOf(hand, startersFor(g, player)).reduce((sum, card) => sum + twinPoints(card), 0);
@@ -241,7 +273,7 @@ export function chooseGive(match: Match, player: number): string {
   let best = pool[0];
   let bestScore = -1;
   for (const card of pool) {
-    const score = scoreCardsTotal(all.filter((c) => c !== card), startersFor(g, player), false);
+    const score = scoreCardsTotal(all.filter((c) => c !== card), startersFor(g, player), false, g.rules);
     if (score > bestScore) {
       best = card;
       bestScore = score;
@@ -289,6 +321,10 @@ export function chooseAugmentAction(match: Match, player: number, greedy = false
       bestGain = gain;
     }
   }
-  if (best) return { type: 'augment', player, uid: best.uid };
+  if (best) {
+    const full = isHouseRule(augmentDef(best.id)) && rulesFull(match.aug);
+    // With the table full, the oldest House Rule makes way.
+    return { type: 'augment', player, uid: best.uid, ...(full ? { replace: match.aug.rules[0].uid } : {}) };
+  }
   return windowBlockers(match).includes(player) ? { type: 'pass', player } : null;
 }

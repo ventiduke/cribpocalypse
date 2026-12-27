@@ -1,6 +1,7 @@
 // Scoring for a single play during pegging.
 
 import { Card, cardValue } from './cards';
+import { STANDARD_RULES, TableRules, playValue } from './rules';
 import { ScoreItem, pairLabel } from './scoring';
 
 export const PEG_LIMIT = 31;
@@ -13,18 +14,44 @@ export function canPlay(count: number, card: Card): boolean {
   return count + cardValue(card) <= PEG_LIMIT;
 }
 
+/** How a card is played, where that is not the ordinary way. */
+export interface PegPlay {
+  /** The count before the card. Left out, it is worked out from the cards, aces low. */
+  before?: number;
+  /** An ace played for its other value. */
+  high?: boolean;
+  rules?: TableRules;
+}
+
 /**
  * Points for playing `card` onto `sequence` (the cards already played in the
  * current count, oldest first). Covers fifteen, thirty-one, pairs and runs.
  * Go and last card depend on what the other players hold, so game.ts adds them.
  */
-export function scorePegPlay(sequence: readonly Card[], card: Card): ScoreItem[] {
+export function scorePegPlay(sequence: readonly Card[], card: Card, how: PegPlay = {}): ScoreItem[] {
+  const { high = false, rules = STANDARD_RULES } = how;
   const items: ScoreItem[] = [];
   const cards = [...sequence, card];
-  const count = pegCount(cards);
+  const count = (how.before ?? pegCount(sequence)) + playValue(card, high, rules);
 
   if (count === 15) items.push({ kind: 'fifteen', points: 2, cards, label: 'Fifteen' });
-  if (count === PEG_LIMIT) items.push({ kind: 'thirtyOne', points: 2, cards, label: 'Thirty-one' });
+  if (count === PEG_LIMIT) {
+    const extra = rules.thirtyOne - STANDARD_RULES.thirtyOne;
+    items.push({
+      kind: 'thirtyOne', points: rules.thirtyOne, cards, label: 'Thirty-one',
+      ...(extra !== 0 ? { byRule: { rule: 'thirtyOne' as const, points: extra } } : {}),
+    });
+  }
+
+  // A flush in pegging, where the table has one: the cards at the end that share a suit.
+  let suited = 1;
+  while (suited < cards.length && cards[cards.length - 1 - suited].suit === card.suit) suited++;
+  if (rules.pegFlush > 0 && suited >= rules.pegFlush) {
+    items.push({
+      kind: 'flush', points: suited, cards: cards.slice(-suited), label: `Flush of ${suited}`,
+      byRule: { rule: 'pegFlush', points: suited },
+    });
+  }
 
   // Pairs: how many cards at the end of the sequence share this rank.
   let same = 1;

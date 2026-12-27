@@ -1,0 +1,21 @@
+{
+  "id": "courtesy-flush",
+  "name": "Courtesy Flush",
+  "text": "For the rest of the game, three or more cards of one suit in a row in pegging pay 1 point each.",
+  "summary": "In pegging, 3 or more of a suit in a row pay 1 each.",
+  "window": "discard",
+  "duration": "wholeGame",
+  "effect": {
+    "handler": "tableRule",
+    "bonus": 2,
+    "rules": {
+      "pegFlush": 3
+    }
+  },
+  "rarity": "rare",
+  "worth": 2,
+  "tags": [
+    "house-rule",
+    "pegging"
+  ]
+}
