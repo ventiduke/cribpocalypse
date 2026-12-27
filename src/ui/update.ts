@@ -12,6 +12,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { BUILD } from './build';
+import { inApp } from './native';
 
 interface InstallEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 
@@ -60,6 +61,8 @@ async function consider(worker: ServiceWorker) {
 
 /** Call once, when the game starts. Does nothing in development, or in a browser without service workers. */
 export function startUpdates() {
+  // An app has its files inside it, and the store brings the updates.
+  if (inApp()) return;
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     offer = event as InstallEvent;

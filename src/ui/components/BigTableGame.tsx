@@ -177,7 +177,7 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
             </p>
           )}
           {slow && <p className="lobby-error" role="status">Trouble reaching the table. Still trying…</p>}
-          <p className="home-links"><button type="button" className="link" onClick={onHome}>‹ Title screen</button></p>
+          <p className="home-links"><button type="button" data-back="" className="link" onClick={onHome}>‹ Title screen</button></p>
         </div>
       </div>
     </main>

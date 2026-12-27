@@ -427,7 +427,7 @@ export function Stats({ best, share, onExit }: { best: PracticeBest; share: bool
   return (
     <main className="stats">
       <header className="drill-top">
-        <button type="button" className="icon-btn text" onClick={onExit}>‹ Back</button>
+        <button type="button" data-back="" className="icon-btn text" onClick={onExit}>‹ Back</button>
         <span className="title">Stats</span>
         <button type="button" className="icon-btn text" onClick={load} disabled={loaded.status === 'loading'}>Refresh</button>
       </header>

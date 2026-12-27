@@ -1,6 +1,7 @@
 // Sound effects. A sound is a few plain tones or a recording, and which is up
 // to the chosen theme's sound set (src/theme).
 
+import { buzz } from './native';
 import { ResolvedLook, SoundEvent, tonesOf } from '../theme';
 
 /** A theme's recordings, by address: fetched when the theme is chosen, decoded when sound first plays. */
@@ -91,12 +92,12 @@ export const sfx = {
   deal: () => play('deal'),
   go: () => play('go'),
   /** A decision is waiting on you. */
-  window: () => play('window'),
+  window: () => { buzz('tick'); play('window'); },
   augment: () => play('augment'),
   /** More points, more notes. */
-  score: (points: number) => play('score', points),
-  win: () => play('win'),
+  score: (points: number) => { buzz('points'); play('score', points); },
+  win: () => { buzz('win'); play('win'); },
   right: () => play('right'),
   wrong: () => play('wrong'),
-  lose: () => play('lose'),
+  lose: () => { buzz('lose'); play('lose'); },
 };

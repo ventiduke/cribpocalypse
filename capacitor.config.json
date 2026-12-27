@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.ventiduke.cribpocalypse",
+  "appName": "Cribpocalypse",
+  "webDir": ".site",
+  "backgroundColor": "#0b2a21",
+  "plugins": {
+    "SystemBars": { "hidden": true }
+  }
+}

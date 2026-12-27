@@ -106,7 +106,7 @@ export function Notes({ onExit }: { onExit: () => void }) {
   return (
     <main className="stats notes">
       <header className="drill-top">
-        <button type="button" className="icon-btn text" onClick={onExit}>‹ Back</button>
+        <button type="button" data-back="" className="icon-btn text" onClick={onExit}>‹ Back</button>
         <span className="title">Playtest notes</span>
         <button type="button" className="icon-btn text" onClick={load} disabled={loaded.status === 'loading'}>Refresh</button>
       </header>

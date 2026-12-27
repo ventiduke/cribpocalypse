@@ -96,7 +96,7 @@ function Frame({ drill, index, score, bonus, running, elapsed, onExit, children 
   return (
     <main className={`practice drill-${drill}`}>
       <header className="drill-top">
-        <button type="button" className="icon-btn text" onClick={onExit}>‹ Exit</button>
+        <button type="button" data-back="" className="icon-btn text" onClick={onExit}>‹ Exit</button>
         <div className="title">{DRILL_NAMES[drill]} <span>· hand {index + 1} of {DRILL_LENGTH}</span></div>
         <b className="drill-score" key={score} aria-label={`Score ${score}`}>{score}</b>
       </header>
@@ -149,7 +149,7 @@ function Results({ drill, results, best, max, onAgain, onExit }: {
           </tbody>
         </table>
         <div className="row">
-          <button type="button" className="btn" onClick={onExit}>Title screen</button>
+          <button type="button" data-back="" className="btn" onClick={onExit}>Title screen</button>
           <button type="button" className="btn primary" onClick={onAgain}>Go again</button>
         </div>
       </div>

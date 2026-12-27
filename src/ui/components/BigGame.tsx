@@ -308,7 +308,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
       {settings.motion && <Drift at={stir.at} stir={stir.points} />}
       <header className="topbar">
         <div className="top-left">
-          <button type="button" className="icon-btn" onClick={() => setOpen('menu')} aria-label="Menu">☰</button>
+          <button type="button" data-back="" className="icon-btn" onClick={() => setOpen('menu')} aria-label="Menu">☰</button>
           <RuleStrip rules={aug.rules} onOpen={() => setOpen('rules')} />
         </div>
         <div className="title">Round {state.round} <span>· {n} players</span></div>
@@ -581,7 +581,7 @@ function BigOver({ state, me, name, color, earned, again, onNewGame, onHome, onF
       {earned && <EarnedLine earned={earned} />}
       <ScoreTable state={state} me={me} name={name} color={color} />
       <div className="row">
-        <button type="button" className="btn" onClick={onHome}>Title screen</button>
+        <button type="button" data-back="" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
         <button type="button" className="btn primary" onClick={onNewGame}>{again}</button>
       </div>

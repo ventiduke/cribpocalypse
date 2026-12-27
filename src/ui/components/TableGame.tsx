@@ -295,7 +295,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
               : !state.live ? 'Finding your seat…' : `Waiting for ${setupOwed(state) === table.me ? 'your' : `${table.opponent || 'your opponent'}'s`} deck…`}
           </p>
           <div className="home-actions">
-            <button type="button" className="btn" onClick={onHome}>Title screen</button>
+            <button type="button" data-back="" className="btn" onClick={onHome}>Title screen</button>
           </div>
         </div>
       </main>

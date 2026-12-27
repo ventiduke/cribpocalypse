@@ -11,11 +11,12 @@ import {
 } from '../storage';
 import { Table } from '../table';
 import { FullscreenButton } from './Fullscreen';
+import { webAddress } from '../native';
 import { Segmented } from './panels';
 
 /** The link that brings someone straight to joining this table. */
 export function tableLink(code: string): string {
-  return `${location.origin}${location.pathname}?join=${code}`;
+  return `${webAddress()}?join=${code}`;
 }
 
 /** A turn timer in words: "30 seconds", "2 minutes". */
@@ -324,7 +325,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
             {!busy && error && <span className="lobby-error">{error}</span>}
           </p>
           <p className="home-links">
-            <button type="button" className="link" onClick={onExit}>‹ Title screen</button>
+            <button type="button" data-back="" className="link" onClick={onExit}>‹ Title screen</button>
           </p>
         </div>
       </div>
