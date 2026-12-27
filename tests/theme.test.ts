@@ -100,7 +100,7 @@ describe('pictures', () => {
   });
 
   test('the classic look has no pictures, and nothing asks it for any', () => {
-    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, augments: {} });
+    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, shape: 'plank', augments: {} });
   });
 
   test('a rank\'s picture serves all four suits unless a card has its own', () => {

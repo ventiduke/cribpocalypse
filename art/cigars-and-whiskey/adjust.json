@@ -22,6 +22,11 @@
       1,
       0.65
     ],
-    "brightness": 1.05
+    "brightness": 1.7,
+    "saturation": 1.25
+  },
+  "table": {
+    "brightness": 1.8,
+    "saturation": 1.5
   }
 }

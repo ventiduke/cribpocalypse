@@ -35,8 +35,9 @@ Screens are dark with light text; keep "scheme" as "dark".
   is shown as a small coloured chip with its name, and as a larger card when
   it is opened. A power-up with a picture shows it as a small square beside
   the name and a larger square on the card.
-- Scoring board. A wide strip at the top of the table. You supply a picture
-  of its surface; the game draws the peg holes, lines and pegs on top.
+- Scoring board. It stands upright on the right of the table, and can be cut
+  to an unusual shape. You supply a picture of its surface; the game cuts it
+  to the shape and draws the peg holes, lines and pegs on top.
 
 =====================================================================
 STEP 1. Reply with exactly these three things, in this order, as text.
@@ -57,7 +58,7 @@ other keys.
   "extends": "classic",
   "table": { ...all 45 table keys... },
   "cards": { ...all 8 cards keys... },
-  "board": { ...all 10 board keys... },
+  "board": { ...all 11 board keys... },
   "effects": {},
   "sounds": {}
 }
@@ -142,7 +143,9 @@ deck-edge (color): edge of the pack, nearest card
 deck-edge-deep (color): edge of the pack, further down
 font-card (font): ranks and suits
 
-BOARD KEYS (10)
+BOARD KEYS (11)
+board-shape (name): the shape the board is cut to. Write "plank"; the game's
+  makers draw special shapes themselves
 board-wood-1, board-wood-2, board-wood-3 (color): the board's surface while
   its picture loads: three colours taken from board-art.png, lightest first
 board-trim-1, board-trim-2 (color): the board's rim, top and bottom

@@ -90,6 +90,18 @@ button { font: inherit; color: inherit; }
   display: grid; place-items: center;
   font-size: 1.75em; line-height: 1;
 }
+/* A number card has its symbols laid out as on a real one. Where the card is tiny, one stands for them all. */
+.card { container-type: inline-size; }
+.card.number .idx { left: 6%; font-size: 0.92em; }
+.card.number .idx b { letter-spacing: -0.06em; }
+.card .spot { position: absolute; font-size: 0.72em; line-height: 1; transform: translate(-50%, -50%); }
+.card .spot.down { transform: translate(-50%, -50%) rotate(180deg); }
+.card .spot i { font-style: normal; display: block; }
+.card .pip.lone { display: none; }
+@container (max-width: 47px) {
+  .card .spot { display: none; }
+  .card .pip.lone { display: grid; }
+}
 /* A theme's own pictures. The face picture covers the card; the rank and suit stay on a plate over it. */
 .card .face-art { position: absolute; inset: 0; background: center / cover no-repeat; }
 .card.has-art .idx {
@@ -172,14 +184,16 @@ button.card:disabled { opacity: 1; }
 .topbar .title span { color: var(--muted); font-weight: 400; font-family: var(--font-body); font-size: 0.85rem; }
 
 .board-wrap { grid-area: board; display: grid; place-items: center; min-width: 0; }
-.board { display: block; width: 100%; height: auto; max-height: 19dvh; filter: drop-shadow(0 4px 8px rgb(var(--shade-rgb) / 0.45)); }
+.board { display: block; width: 100%; height: auto; max-height: 20dvh; filter: drop-shadow(0 4px 8px rgb(var(--shade-rgb) / 0.45)); }
 .board-wood-1 { stop-color: var(--board-wood-1); }
 .board-wood-2 { stop-color: var(--board-wood-2); }
 .board-wood-3 { stop-color: var(--board-wood-3); }
 .board-trim-1 { stop-color: var(--board-trim-1); }
 .board-trim-2 { stop-color: var(--board-trim-2); }
-.board-street { fill: rgb(var(--board-street-rgb) / 0.22); }
+.board-street { fill: none; stroke: rgb(var(--board-street-rgb) / 0.3); stroke-linecap: round; stroke-linejoin: round; }
 .board-hole { fill: var(--board-hole); stroke: rgb(var(--board-hole-line-rgb) / 0.25); stroke-width: 0.4; }
+.board-hole.fifth { stroke: var(--board-hole-line); stroke-width: 0.9; }
+.board-number { fill: var(--board-line); font-family: var(--font-body); font-size: 9.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .board-hole.finish { stroke: var(--board-line); stroke-width: 0.9; }
 .board-line { stroke: var(--board-line); stroke-width: 0.8; opacity: 0.7; }
 .peg { transition: transform 0.75s cubic-bezier(0.3, 1.25, 0.5, 1); }
@@ -476,6 +490,7 @@ button.card:disabled { opacity: 1; }
 .aug-tray::-webkit-scrollbar, .prompt-actions::-webkit-scrollbar { display: none; }
 .aug-tray { align-items: center; }
 .aug-tray .chip { flex: none; }
+.aug-effects { display: contents; }
 .aug-chip {
   flex: none; min-height: 38px; padding: 3px 10px;
   display: grid; align-content: center; justify-items: start; line-height: 1.15;
@@ -973,60 +988,101 @@ button.card:disabled { opacity: 1; }
 /* Also any wide window, such as a desktop browser: the board goes beside the
    opponent and the hand beside the prompt, which uses the width far better. */
 @media (orientation: landscape) and (max-height: 560px), (min-aspect-ratio: 13/10) and (min-width: 760px) {
+  /* Your augments stand in a list on the left, the board on the right, and the
+     cards have the middle. The header and the seats give up their own boxes, so
+     that each thing in them takes its place in this one grid. */
   .game {
-    --base: clamp(34px, min(15.5dvh, 7.2vw), 108px);
+    --w: min(1400px, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    --base: clamp(40px, min(27.5dvh, var(--w) * 0.13), 176px);
+    --tall: min(100dvh - 12px, var(--w) * 0.45);
+    --side: clamp(136px, var(--w) * 0.195, 270px);
     max-width: 1400px;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: 44px calc(var(--side) - 52px) minmax(0, 1fr) auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'top top top top top top top top top top top top'
-      'opp opp opp opp opp board board board board board board board'
-      'play play play play play play play play play play play play'
-      'you you you you you you you you prompt prompt prompt prompt';
-    gap: 2px 10px;
+      'menu opp opp rules tools board'
+      'tray tray play play play board'
+      'you you hand hand hand board'
+      'prompt prompt hand hand hand board';
+    gap: 4px 8px;
   }
-  .topbar { min-height: 30px; position: relative; }
-  .topbar .title { position: absolute; left: 50%; transform: translateX(-50%); }
-  .top-left { max-width: calc(50% - 78px); }
-  .rule-strip { gap: 3px; padding: 0 2px; }
+  .topbar, .top-left, .seat-you, .you-top { display: contents; }
+  .topbar .title { display: none; }
+  .top-left > .icon-btn { grid-area: menu; align-self: start; }
+  .top-right { grid-area: tools; align-self: start; }
+  .rule-strip { grid-area: rules; align-self: start; min-height: 44px; max-width: calc(var(--w) * 0.24); gap: 3px; padding: 0 2px; }
   .rule-chip {
-    display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 7px 2px 3px; border-radius: 999px;
-    background: var(--aug-chip-fill); border: 1px solid rgb(var(--aug-rgb) / 0.6); color: var(--aug-text);
+    display: flex; align-items: center; gap: 4px; min-width: 0; padding: 5px 9px 5px 4px; border-radius: 8px;
+    background: rgb(var(--shade-rgb) / 0.45); border: 1.5px solid var(--accent); color: var(--accent);
     animation: var(--fx-arrive) 0.6s ease backwards;
   }
-  .rule-chip .aug-art { width: 20px; border-radius: 999px; }
-  .rule-chip:not(:has(.aug-art)) { padding-left: 7px; }
-  .rule-chip b { font-size: 0.66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rule-chip .aug-art { width: 20px; border-radius: 6px; }
+  .rule-chip:not(:has(.aug-art)) { padding-left: 9px; }
+  .rule-chip b { font-size: 0.72rem; line-height: 1.1; white-space: nowrap; }
+  /* Three names side by side are each written on two lines. */
+  .rule-chip:nth-last-child(n + 4), .rule-chip:nth-last-child(n + 4) ~ .rule-chip { padding: 4px 6px; }
+  .rule-chip:nth-last-child(n + 4) b, .rule-chip:nth-last-child(n + 4) ~ .rule-chip b { white-space: normal; width: min-content; font-size: 0.66rem; }
   .rule-strip em { display: none; }
-  .icon-btn { height: 30px; }
-  .board { max-height: 25dvh; }
-  .seat-you { flex-direction: row; align-items: flex-end; gap: 12px; }
-  .you-top { flex: none; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; align-self: stretch; justify-content: center; gap: 4px; width: clamp(170px, 28vw, 340px); }
-  .aug-tray { flex: none; align-self: stretch; max-width: 100%; }
-  .hand .card-slot + .card-slot { margin-left: calc(var(--cw) * -0.2); }
-  .played.p0 { align-items: center; }
-  .dock { padding: 6px 8px; gap: 4px; }
-  .dock-hint, .dock-card span { display: none; }
-  .dock-card { flex-basis: 100px; padding: 5px 8px; }
-  .pile.crib-open { flex-direction: column-reverse; }
-  .dock-skip { min-height: 40px; padding: 0 12px; }
-  .your-hand { flex: 1; }
+  .icon-btn { height: 44px; }
+
+  .board-wrap { align-self: center; }
+  .board { width: auto; height: var(--tall); max-height: none; aspect-ratio: 184 / 374; }
+
+  .seat-opp { --cw: calc(var(--base) * 0.46); align-items: flex-start; }
+  .seat-opp .badge { margin-top: 5px; }
+  /* Their cards are held just past the edge of the table, unless one is showing. */
+  .opp-hand { min-height: 0; min-width: calc(var(--cw) * 1.7); justify-content: center; margin-top: calc(var(--cw) * -0.3); }
+  .opp-hand .card-slot { flex: 0 1 calc(var(--cw) * 0.7); min-width: calc(var(--cw) * 0.12); }
+  .opp-hand:empty { min-width: 0; }
+  .opp-hand:has(.card:not(.back)) { margin-top: 0; }
+
+  .seat-you .badge { grid-area: you; align-self: end; justify-self: start; --cw: var(--base); }
+  .aug-tray { grid-area: tray; flex-direction: column; align-items: stretch; overflow: hidden auto; padding: 3px 4px 3px 1px; gap: 4px; }
+  .aug-chip small { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .aug-effects { display: flex; flex-wrap: wrap; gap: 4px; }
+  .aug-tray .chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .aug-chip { min-height: 44px; padding: 4px 12px; }
+  .aug-chip b { font-size: 0.86rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .played.p0 { grid-area: 3 / 1 / 5 / 3; align-items: center; min-height: 0; top: 0; }
+
+  .your-hand { grid-area: hand; --cw: var(--base); align-self: end; min-height: 0; padding-top: calc(var(--cw) * 0.24); margin-bottom: calc(var(--cw) * -0.1); }
+  /* Six cards squeeze together; three have room. The last is always whole. */
+  .your-hand .card-slot { flex: 0 1 calc(var(--cw) * 0.9); min-width: calc(var(--cw) * 0.3); }
+  .hand .card-slot:last-child, .pile .card-slot:last-child { flex: none; width: var(--cw); }
+  .hand .card-slot + .card-slot, .pile .card-slot + .card-slot { margin-left: 0; }
+
+  .seat-you .badge { max-width: calc(var(--side) + 14px); padding: 3px 9px 3px 8px; gap: 1px 5px; }
+  /* The board stays in the clear while hands are counted, so the pegs can be seen to move. */
+  .count-overlay { right: calc(var(--tall) * 0.5 + max(12px, env(safe-area-inset-right)) + max(0px, 50vw - 700px)); }
+
   .play {
+    --cw: calc(var(--base) * 0.6);
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: 'deck ring say crib' 'deck ring pile crib';
-    gap: 0 14px; padding: 0 6px;
+    gap: 0 10px; padding: 0 2px;
   }
-  .ring { width: auto; height: min(100%, 30dvh); align-self: center; }
-  .ticker { min-height: 24px; }
-  .pile { --cw: calc(var(--base) * 0.85); min-height: 0; }
-  .your-hand { padding-top: calc(var(--cw) * 0.2); }
-  .prompt { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; justify-content: center; text-align: right; gap: 6px; min-height: 0; }
+  .ring { width: calc(var(--base) * 0.72); align-self: center; }
+  .ticker { min-height: 26px; }
+  .pile { --cw: calc(var(--base) * 0.74); min-height: 0; min-width: 0; }
+  .pile .card-slot { flex: 0 1 calc(var(--cw) * 0.7); min-width: calc(var(--cw) * 0.24); }
+  .pile .card-slot.old { flex-basis: calc(var(--cw) * 0.4); flex-shrink: 5; min-width: calc(var(--cw) * 0.1); }
+  .crib .label { white-space: normal; max-width: calc(var(--cw) * 1.35); text-align: center; line-height: 1.1; }
+  .pile .card-slot.mine { top: calc(var(--cw) * 0.1); }
+  .pile .card-slot.theirs { top: calc(var(--cw) * -0.1); }
+  .pile.crib-open { flex-direction: column-reverse; }
+
+  /* What to do sits under your score. An augment that can be played is lit in the list above, so it is not offered here again. */
+  .prompt { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-end; text-align: left; gap: 6px; min-height: 64px; padding: 0 0 4px; font-size: 0.9rem; line-height: 1.25; }
   .prompt-text { flex: none; }
-  /* Beside the hand there is height but little width: the buttons wrap, and scroll only as a last resort. */
-  .prompt-actions { flex-wrap: wrap; justify-content: flex-end; max-height: calc(var(--base) * 1.5); overflow: hidden auto; }
-  .prompt .btn { min-height: 36px; padding: 0 12px; font-size: 0.88rem; }
-  .prompt .ace-btn { min-height: 44px; }
+  .prompt-actions { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
+  .prompt-actions .btn { flex: 1 1 auto; min-height: 44px; padding: 0 10px; font-size: 0.95rem; }
+  .prompt-actions .aug-btn, .dock-row .dock-card { display: none; }
+  .dock { padding: 7px 9px; gap: 5px; }
+  .dock-head { flex-wrap: wrap; gap: 0 8px; }
+  .dock-title { white-space: normal; font-size: 0.9rem; line-height: 1.15; flex: 1; }
+  .dock-hint { display: none; }
+  .dock-skip { flex: 1; min-height: 44px; padding: 0 10px; margin: 0; }
   .sheet { padding: 14px; gap: 8px; }
   .sheet.menu { max-width: 640px; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
   .sheet.menu h2, .sheet.menu .row { grid-column: 1 / -1; }
@@ -1103,4 +1159,11 @@ button.card:disabled { opacity: 1; }
   .peg, .ring-fill, .ring-marker { transition: none; }
   .dock-card, .aug-chip.playable, .btn.aug-btn { animation: none; }
   .cut-pick { transition: none; }
+}
+
+/* The smallest phones, held sideways: the House Rules are counted, not named. */
+@media (orientation: landscape) and (max-width: 759px) and (max-height: 560px) {
+  .rule-chip { display: none; }
+  .rule-strip em { display: block; }
+  .seat-opp .badge { padding-right: 8px; }
 }

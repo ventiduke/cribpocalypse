@@ -59,6 +59,7 @@
     "font-card": "Georgia, 'Times New Roman', serif"
   },
   "board": {
+    "board-shape": "plank",
     "board-wood-1": "#5f3c1f",
     "board-wood-2": "#54331a",
     "board-wood-3": "#3d2411",

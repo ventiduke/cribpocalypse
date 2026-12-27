@@ -1,38 +1,26 @@
-// The cribbage board: three streets of 40 holes, one track per team, and a
-// finish hole. Each team has two pegs that leapfrog, and a coloured trail from
-// the start to its front peg so the standing reads at a glance.
+// The cribbage board: a track of 120 holes for each player, and a finish hole.
+// Each player has two pegs that leapfrog, and a coloured trail from the start
+// to the front peg so the standing reads at a glance.
 //
-// A theme may supply a picture for the board's surface. It is laid over the
-// wood and cut to the board's shape; everything that shows the score is still
-// drawn here, on top of it, so the holes are where the game says they are.
+// What shape the board is comes from the theme (data/boards). It stands upright
+// beside the table, and lies on its side above it when the phone is upright. A
+// theme may also supply a picture for its surface, which is cut to the shape;
+// everything that shows the score is drawn here, on top of it.
 
+import { useMemo, useSyncExternalStore } from 'react';
+import { BOARDS, BOARD_BOX, DEFAULT_BOARD, holeOf, trackSpots } from '../../theme';
 import { useArt } from '../look';
 
-const HOLE = 10;
-const GROUP_GAP = 5;
-const TRACK_GAP = 13;
-const STREET_GAP = 38;
-const LEFT = 34;
-const TOP = 15;
+const { w: W, h: H } = BOARD_BOX;
+/** When the board stands beside the table. The stylesheet asks the same question. */
+const BESIDE = '(orientation: landscape) and (max-height: 560px), (min-aspect-ratio: 13/10) and (min-width: 760px)';
 
-const along = (i: number) => i * HOLE + Math.floor(i / 5) * GROUP_GAP;
-const STREET_LENGTH = along(39);
-const WIDTH = LEFT + STREET_LENGTH + 30;
-
-interface Point { x: number; y: number }
-
-function holeAt(team: number, teams: number, score: number, height: number): Point {
-  if (score >= 121) return { x: LEFT + STREET_LENGTH + 16, y: height - TOP - ((teams - 1) * TRACK_GAP) / 2 };
-  if (score <= 0) return { x: LEFT - 12 + score * 10, y: TOP + team * TRACK_GAP };
-  const street = Math.floor((score - 1) / 40);
-  const i = (score - 1) % 40;
-  const forward = street % 2 === 0;
-  // The track order flips on the middle street so each lane runs unbroken round the bends.
-  const lane = forward ? team : teams - 1 - team;
-  return {
-    x: forward ? LEFT + along(i) : LEFT + STREET_LENGTH - along(i),
-    y: TOP + street * STREET_GAP + lane * TRACK_GAP,
-  };
+function useBeside(): boolean {
+  return useSyncExternalStore((tell) => {
+    const query = matchMedia(BESIDE);
+    query.addEventListener('change', tell);
+    return () => query.removeEventListener('change', tell);
+  }, () => matchMedia(BESIDE).matches);
 }
 
 interface Props {
@@ -43,19 +31,48 @@ interface Props {
 }
 
 export function Board({ scores, backPegs, colors }: Props) {
-  const picture = useArt().board;
+  const { board: picture, shape: wanted } = useArt();
+  const beside = useBeside();
   const teams = scores.length;
-  const height = TOP * 2 + STREET_GAP * 2 + TRACK_GAP * (teams - 1);
-  const holes: Point[] = [];
-  for (let team = 0; team < teams; team++) {
-    for (let score = -1; score <= 120; score++) holes.push(holeAt(team, teams, score, height));
-  }
-  const finish = holeAt(0, teams, 121, height);
-  const skunk = holeAt(0, teams, 91, height);
-  const doubleSkunk = holeAt(teams - 1, teams, 61, height);
+  const shape = BOARDS.get(wanted) ?? BOARDS.get(DEFAULT_BOARD)!;
+  const spots = useMemo(() => trackSpots(shape), [shape]);
+  const holeAt = (team: number, score: number) => holeOf(shape, spots, team, teams, score);
+  const finish = holeAt(0, 121);
+
+  // What does not move is drawn once.
+  const fixed = useMemo(() => {
+    const across = (n: number, far: number) => {
+      const a = spots[n + 1];
+      const b = spots[n + 2];
+      const at = (side: number) => ({ x: (a.x + b.x) / 2 + a.nx * far * side, y: (a.y + b.y) / 2 + a.ny * far * side });
+      return { x1: at(-1).x, y1: at(-1).y, x2: at(1).x, y2: at(1).y };
+    };
+    return (
+      <>
+        <polyline className="board-street" style={{ strokeWidth: shape.lane * 2 + shape.hole * 4 }}
+          points={spots.map((p) => `${p.x},${p.y}`).join(' ')} />
+        {/* Skunk lines: 61 and 91. */}
+        {[60, 90].map((n) => <line key={n} {...across(n, shape.lane + shape.hole + 2.5)} className="board-line" />)}
+        {Array.from({ length: teams }, (_, team) => spots.slice(0, 122).map((_s, n) => {
+          const p = holeOf(shape, spots, team, teams, n - 1);
+          return <circle key={`${team}-${n}`} cx={p.x} cy={p.y} r={shape.hole} className={`board-hole ${n > 1 && (n - 1) % 5 === 0 ? 'fifth' : ''}`} />;
+        }))}
+        {shape.numbers && Array.from({ length: 12 }, (_, i) => (i === 11 ? 121 : (i + 1) * 10)).map((n) => {
+          const p = spots[n + 1];
+          // Beside the track, always on its right; in a bend, on the inside.
+          const bend = Math.abs(p.nx) < 0.6;
+          const side = bend ? (p.y < H / 2 ? 1 : -1) * Math.sign(p.ny || 1) : Math.sign(p.nx);
+          const far = shape.numbers! + (n > 99 && !bend ? 3 : 0);
+          const x = p.x + p.nx * side * far;
+          const y = p.y + p.ny * side * far;
+          return <text key={n} x={x} y={y} className="board-number" transform={beside ? undefined : `rotate(-90 ${x} ${y})`}>{n}</text>;
+        })}
+      </>
+    );
+  }, [shape, spots, teams, beside]);
 
   return (
-    <svg className="board" viewBox={`0 0 ${WIDTH} ${height}`} role="img"
+    <svg className="board" viewBox={beside ? `0 0 ${W} ${H}` : `0 0 ${H} ${W}`} role="img"
       aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
       <defs>
         <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
@@ -67,48 +84,42 @@ export function Board({ scores, backPegs, colors }: Props) {
           <stop offset="0" className="board-trim-1" />
           <stop offset="1" className="board-trim-2" />
         </linearGradient>
-        <clipPath id="board-shape"><rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" /></clipPath>
+        <clipPath id="board-shape"><path d={shape.outline} /></clipPath>
       </defs>
-      <rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" fill="url(#wood)" stroke="url(#brass)" strokeWidth="1.6" />
-      {picture && (
-        <>
-          <image href={picture} x="1" y="1" width={WIDTH - 2} height={height - 2}
-            preserveAspectRatio="xMidYMid slice" clipPath="url(#board-shape)" />
-          <rect x="1" y="1" width={WIDTH - 2} height={height - 2} rx="9" fill="none" stroke="url(#brass)" strokeWidth="1.6" />
-        </>
-      )}
-      {[0, 1, 2].map((street) => (
-        <rect key={street} x={LEFT - 5} y={TOP + street * STREET_GAP - 5}
-          width={STREET_LENGTH + 10} height={TRACK_GAP * (teams - 1) + 10} rx="5" className="board-street" />
-      ))}
-      {/* Skunk lines: 61 and 91. */}
-      <line x1={skunk.x - 5} x2={skunk.x - 5} y1={2 * STREET_GAP + TOP - 6} y2={2 * STREET_GAP + TOP + TRACK_GAP * (teams - 1) + 6} className="board-line" />
-      <line x1={doubleSkunk.x + 5} x2={doubleSkunk.x + 5} y1={STREET_GAP + TOP - 6} y2={STREET_GAP + TOP + TRACK_GAP * (teams - 1) + 6} className="board-line" />
-      {holes.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.5" className="board-hole" />)}
-      <circle cx={finish.x} cy={finish.y} r="3.8" className="board-hole finish" />
-      {scores.map((score, team) => {
-        // When a round is played out, more than one peg can be home: stand them side by side.
-        const crowded = scores.filter((s) => s >= 121).length > 1;
-        const home = (s: number) => (crowded && s >= 121 ? (team - (teams - 1) / 2) * 11 : 0);
-        const front = holeAt(team, teams, score, height);
-        // Before the first points both pegs sit in the two starting holes.
-        const back = holeAt(team, teams, score === backPegs[team] ? score - 1 : backPegs[team], height);
-        const reached = Math.min(score, 121);
-        const trail = Array.from({ length: reached + 1 }, (_, n) => holeAt(team, teams, n, height));
-        return (
-          <g key={team} style={{ fill: colors[team] }}>
-            <polyline className="board-trail" style={{ stroke: colors[team] }}
-              points={trail.map((p) => `${p.x},${p.y}`).join(' ')} />
-            <g className="peg back" style={{ transform: `translate(${back.x}px, ${back.y + home(backPegs[team])}px)` }}>
-              <circle r="3.6" />
-            </g>
-            <g className="peg front" style={{ transform: `translate(${front.x}px, ${front.y + home(score)}px)` }}>
-              <circle r="7.4" className="peg-glow" />
-              <circle r="4.9" />
-            </g>
+      <g transform={beside ? undefined : `translate(${H} 0) rotate(90)`}>
+        <path d={shape.outline} fill="url(#wood)" />
+        {picture && (
+          // The picture is wide and the board is tall, so it is laid along the board.
+          <g clipPath="url(#board-shape)">
+            <image href={picture} width={H} height={W} preserveAspectRatio="xMidYMid slice" transform={`translate(0 ${H}) rotate(-90)`} />
           </g>
-        );
-      })}
+        )}
+        <path d={shape.outline} fill="none" stroke="url(#brass)" strokeWidth="1.8" />
+        {fixed}
+        <circle cx={finish.x} cy={finish.y} r={shape.hole * 1.6} className="board-hole finish" />
+        {scores.map((score, team) => {
+          // When a round is played out, more than one peg can be home: stand them side by side.
+          const crowded = scores.filter((s) => s >= 121).length > 1;
+          const home = (s: number) => (crowded && s >= 121 ? (team - (teams - 1) / 2) * 11 : 0);
+          const front = holeAt(team, score);
+          // Before the first points both pegs sit in the two starting holes.
+          const back = holeAt(team, score === backPegs[team] ? score - 1 : backPegs[team]);
+          const trail = Array.from({ length: Math.min(score, 121) + 1 }, (_, n) => holeAt(team, n));
+          return (
+            <g key={team} style={{ fill: colors[team] }}>
+              <polyline className="board-trail" style={{ stroke: colors[team] }}
+                points={trail.map((p) => `${p.x},${p.y}`).join(' ')} />
+              <g className="peg back" style={{ transform: `translate(${back.x + home(backPegs[team])}px, ${back.y}px)` }}>
+                <circle r="3.8" />
+              </g>
+              <g className="peg front" style={{ transform: `translate(${front.x + home(score)}px, ${front.y}px)` }}>
+                <circle r="8" className="peg-glow" />
+                <circle r="5.2" />
+              </g>
+            </g>
+          );
+        })}
+      </g>
     </svg>
   );
 }

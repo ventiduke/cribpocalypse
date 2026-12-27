@@ -70,6 +70,7 @@ export function resolveLook(
     for (const [name, spec] of Object.entries(TOKENS[slot])) {
       const value = values[name];
       if (spec.kind === 'scheme') { scheme = value === 'light' ? 'light' : 'dark'; continue; }
+      if (spec.kind === 'shape') continue;
       vars[`--${name}`] = spec.kind === 'paint' ? value.replace(ASSET, (_all, path: string) => `url("${assetBase}${path}")`) : value;
       if (spec.kind === 'color') vars[`--${name}-rgb`] = rgbOf(value);
     }
@@ -81,7 +82,7 @@ export function resolveLook(
     const path = values[name];
     return path && path !== NO_ART ? `${assetBase}${path}` : null;
   };
-  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art'), augments: {} };
+  const art: LookArt = { faces: {}, suits: {}, board: picture(chosen.board, 'board-art'), shape: chosen.board['board-shape'], augments: {} };
   for (const name of Object.keys(chosen.cards)) {
     if (!name.startsWith(AUGMENT_ART)) continue;
     const drawn = picture(chosen.cards, name);

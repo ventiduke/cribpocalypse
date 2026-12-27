@@ -61,6 +61,8 @@ export interface LookArt {
   faces: Record<string, string>;
   suits: Partial<Record<CardSuit, string>>;
   board: string | null;
+  /** What shape the board is: a name in data/boards. */
+  shape: string;
   /** By augment id, such as `recut`. */
   augments: Record<string, string>;
 }

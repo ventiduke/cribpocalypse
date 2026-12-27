@@ -1,0 +1,92 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{width:844px;height:390px;overflow:hidden;position:relative;color:#f3e6cb;font-family:'Segoe UI';background:#140b07}
+.a{position:absolute}.d{font-family:Rockwell,Georgia,serif}
+#bg{inset:0}svg{position:absolute;left:0;top:0;overflow:visible}
+.card{position:absolute;border-radius:7%/5%;background:linear-gradient(160deg,#fbf0d8,#eedcb6);box-shadow:0 2px 3px #0007,0 8px 16px #0006;color:#1f130c;font-family:Rockwell,Georgia,serif;overflow:hidden}
+.card.r{color:#a3201c}.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card .i{position:absolute;left:6%;top:3%;line-height:.92;text-align:center;font-weight:700}
+.card .i.b{left:auto;top:auto;right:6%;bottom:3%;transform:rotate(180deg)}
+.card .p{position:absolute;transform:translate(-50%,-50%);font-family:'Segoe UI Symbol';line-height:1}
+.back{background:url(../../../public/themes/cigars-and-whiskey/card-back.webp) center/cover;border:1.5px solid #dcc89c}
+.sel{box-shadow:0 0 0 3px #e0ad4a,0 0 24px #e0ad4a99,0 12px 20px #0008}
+.tag{position:absolute;display:flex;align-items:center;gap:8px;height:36px;padding:0 13px 0 10px;border-radius:18px;background:#1a0e08d9;border:1px solid #d9a44155;font-size:14px;white-space:nowrap}
+.tag i{width:12px;height:12px;border-radius:50%}.tag b{font:700 23px Rockwell,Georgia}
+.tag em{font:700 10px 'Segoe UI';background:#e0ad4a;color:#1a0f06;border-radius:8px;padding:2px 7px;letter-spacing:.05em}
+.btn{position:absolute;display:grid;place-items:center;border-radius:26px;background:linear-gradient(135deg,#f0bd5c,#cf8a2c);color:#1a0f06;font-weight:700;font-size:17px;border:1px solid #f5d08a;box-shadow:0 4px 12px #0007}
+.aug{position:absolute;border-radius:9px;background:linear-gradient(160deg,#5a2039,#260d18);border:1.5px solid #e58fb966;color:#fdeaf2;padding:7px 6px;text-align:center;box-shadow:0 6px 12px #0007;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.aug s{text-decoration:none;font-size:20px;color:#e58fb9;line-height:1}.aug b{font-size:12px;line-height:1.1}.aug small{font-size:10px;color:#f3bfd6;font-weight:600}
+.aug.on{border-color:#ffd9ea;background:linear-gradient(160deg,#a3386c,#5a1a3c);box-shadow:0 0 0 2px #e58fb9,0 0 22px #e58fb999}.aug.on small{color:#fff}
+.aug.w{flex-direction:row;justify-content:flex-start;gap:9px;padding:0 11px;text-align:left}.aug.w b{font-size:13.5px}.aug.w small{display:block;font-size:11px}
+.rule{position:absolute;height:32px;display:flex;align-items:center;gap:7px;padding:0 12px;border-radius:7px;font-size:12px;background:linear-gradient(160deg,#4a3110,#2a1a08);border:1.5px solid #e0ad4a;color:#fbe0a4;white-space:nowrap}
+.lab{position:absolute;font-size:11px;font-weight:700;letter-spacing:.08em;color:#d9c39c;text-align:center;transform:translateX(-50%);white-space:nowrap;text-shadow:0 1px 3px #000}
+.count{position:absolute;text-align:center;transform:translate(-50%,-50%);text-shadow:0 2px 8px #000}.count b{display:block;font:700 54px/1 Rockwell,Georgia}.count span{font-size:12px;letter-spacing:.1em;color:#d9c39c;font-weight:700}
+.ico{position:absolute;width:44px;height:44px;display:grid;place-items:center;font-size:20px;color:#f3e6cb;background:#1a0e08aa;border-radius:50%}
+.pop{position:absolute;transform:translateX(-50%);font:700 13px 'Segoe UI';background:#1f6b45;border:1px solid #5cc98a;color:#fff;border-radius:12px;padding:2px 10px;white-space:nowrap;box-shadow:0 2px 6px #0008}
+</style><body><script>
+const q=new URLSearchParams(location.search),L=q.get('l')||'A',SIX=q.has('six'),B=document.body;
+const add=(h)=>B.insertAdjacentHTML('beforeend',h);
+const SU={S:'♠',H:'♥',D:'♦',C:'♣'};
+const l=.35,c=.5,r=.65,P={2:[[c,.21],[c,.79]],3:[[c,.21],[c,.5],[c,.79]],4:[[l,.21],[r,.21],[l,.79],[r,.79]],5:[[l,.21],[r,.21],[c,.5],[l,.79],[r,.79]],6:[[l,.21],[r,.21],[l,.5],[r,.5],[l,.79],[r,.79]],7:[[l,.21],[r,.21],[c,.35],[l,.5],[r,.5],[l,.79],[r,.79]],8:[[l,.21],[r,.21],[c,.35],[l,.5],[r,.5],[c,.65],[l,.79],[r,.79]]};
+function card(id,x,y,w,o={}){const k=id.slice(0,-1),s=id.slice(-1),h=w*1.4,red='HD'.includes(s);
+ const st=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${o.rot||0}deg);z-index:${o.z||1}`;
+ if(id==='back')return add(`<div class="card back" style="${st}"></div>`);
+ let m='';if('AJQK'.includes(k))m=`<img src="../../../public/themes/cigars-and-whiskey/face-${k}.webp">`;
+ else m=P[k].map(([a,b])=>`<span class="p" style="left:${a*100}%;top:${b*100}%;font-size:${w*.22}px;${b>.5?'transform:translate(-50%,-50%) rotate(180deg)':''}">${SU[s]}&#xFE0E;</span>`).join('');
+ const i=`<div class="i" style="font-size:${w*.21}px">${k}<br><span style="font:${w*.17}px 'Segoe UI Symbol'">${SU[s]}&#xFE0E;</span></div>`;
+ add(`<div class="card ${red?'r':''} ${o.sel?'sel':''}" style="${st}">${m}${i}${'AJQK'.includes(k)?'':i.replace('class="i"','class="i b"')}</div>`)}
+/* a track: 121 stops along a path, two lanes. pts(t) -> x,y,nx,ny */
+function pathOf(d){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);const n=p.getTotalLength();
+ return i=>{const t=n*(i+.0)/121,a=p.getPointAtLength(Math.max(0,t-.5)),b=p.getPointAtLength(Math.min(n,t+.5)),e=p.getPointAtLength(t),z=Math.hypot(b.x-a.x,b.y-a.y)||1;return[e.x,e.y,-(b.y-a.y)/z,(b.x-a.x)/z]}}
+function track(at0,gap,rad,num0,right,sh=0){const at=i=>{const[x,y,nx,ny]=at0(i);return[x+nx*sh,y+ny*sh,nx,ny]};let s='';for(let i=1;i<=121;i++){const[x,y,nx,ny]=at(i);
+  const five=i%5===0||i===121;for(const k of i===121?[0]:[-1,1])s+=`<circle cx="${x+nx*gap*k}" cy="${y+ny*gap*k}" r="${i===121?rad*1.8:rad}" fill="#080301" stroke="${five?'#ffd98a':'#b98a3a'}" stroke-width="${i===121?1.6:.9}"/>`;
+  if(num0&&i%10===0&&i<120){const flat=Math.abs(nx)<.6,side=!right?1:flat?(y<195?1:-1):Math.sign(nx),num=right&&i>99?num0+3:num0;s+=`<text x="${x+nx*num*side}" y="${y+ny*num*side+3.4}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffe0a0" font-family="Segoe UI">${i}</text>`}
+  if(i%5===0&&i<120){const[a,b]=at(i+.5);s+=`<line x1="${a+nx*gap*1.7}" y1="${b+ny*gap*1.7}" x2="${a-nx*gap*1.7}" y2="${b-ny*gap*1.7}" stroke="#e0ad4a66" stroke-width="1"/>`}
+ }
+ const peg=(i,k,c,f)=>{const[x,y,nx,ny]=at(i),X=x+nx*gap*k,Y=y+ny*gap*k;return`<g opacity="${f?1:.72}"><ellipse cx="${X+1.5}" cy="${Y+3}" rx="${rad*1.9}" ry="${rad*1.6}" fill="#0009"/><circle cx="${X}" cy="${Y}" r="${rad*(f?2.05:1.6)}" fill="${c}" stroke="#140a05" stroke-width="1.2"/><circle cx="${X-rad*.6}" cy="${Y-rad*.6}" r="${rad*.6}" fill="#fff" opacity=".8"/></g>`};
+ return s+peg(58,-1,'#a6ecc4')+peg(64,-1,'#a6ecc4',1)+peg(69,1,'#7f9ff2')+peg(71,1,'#7f9ff2',1)}
+const wood=`<defs><pattern id="w" patternUnits="userSpaceOnUse" width="844" height="390"><image href="../../../public/themes/cigars-and-whiskey/board-art.webp" x="-300" y="-5" width="1644" height="400" style="filter:brightness(1.8) saturate(.95)"/></pattern><filter id="sh"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-opacity=".7"/></filter></defs>`;
+const svg=s=>add(`<svg width="844" height="390">${wood}${s}</svg>`);
+const bg=(cx,cy,b)=>{add(`<div id="bg" class="a" style="background:url(../../../public/themes/cigars-and-whiskey/table.webp) center/cover;filter:brightness(${b}) saturate(.95)"></div><div class="a" style="inset:0;background:radial-gradient(ellipse 60% 75% at ${cx}% ${cy}%,#ffbe6a40,#0000 60%),radial-gradient(ellipse 85% 100% at ${cx}% ${cy}%,#0000 50%,#0a0402b0)"></div>`)};
+const HAND=SIX?['5H','6S','8D','JC','QD','KD']:['5H','6S','KD'];
+function hand(cx,y,w,step,fan=0){const n=HAND.length,x0=cx-(step*(n-1)+w)/2;HAND.forEach((k,i)=>{const m=i-(n-1)/2,up=SIX?i===1||i===2:i===0;card(k,x0+i*step,y+(up?-14:0)+fan*m*m*1.6,w,{rot:fan*m*2.4,sel:up,z:10+i})});return x0}
+const A3=[['Double Down',SIX?'Your turn':'Play now',SIX?0:1],['Suit Up','After the cut',0],['Crib Note','After the cut',0]];
+const pop=(x,y)=>SIX||add(`<div class="pop" style="left:${x}px;top:${y}px;z-index:30">Pair for 2</div>`);
+const act=(l,r,y,w,big)=>add(SIX?`<div class="btn" style="${l!=null?`left:${l}px`:`right:${r}px`};top:${y}px;width:${w}px;height:56px;font-size:16px;text-align:center;line-height:1.15">Send to<br>Pat's crib</div>`:`<div class="a" style="${l!=null?`left:${l}px`:`right:${r}px`};top:${y+2}px;width:${w}px;text-align:center;font-size:16px;line-height:1.25;text-shadow:0 1px 4px #000"><b style="color:#f0bd5c">Your turn</b><br>Tap a card to play it</div>`);
+const start=(x,y,w,ly)=>{if(SIX){card('back',x+4,y+3,w);card('back',x,y,w)}else card('QS',x,y,w);add(`<div class="lab" style="left:${x+w/2}px;top:${ly}px">${SIX?'DECK':'STARTER'}</div>`)};
+const crib=(x,y,w,ly)=>{if(SIX)add(`<div class="a" style="left:${x}px;top:${y}px;width:${w}px;height:${w*1.4}px;border:2px dashed #d9c39c88;border-radius:7px"></div>`);else{card('back',x-4,y+4,w);card('back',x,y,w)}add(`<div class="lab" style="left:${x+w/2}px;top:${ly}px">PAT'S CRIB</div>`)};
+const opp=(x,st,y,w)=>{const n=SIX?6:3,k=SIX?st*.72:st,x0=x+st+w/2-(k*(n-1)+w)/2;for(let i=0;i<n;i++)card('back',x0+i*k,y,w,{rot:(i-(n-1)/2)*(SIX?1.6:4)})};
+const mid=f=>SIX||f();
+if(L==='A'){bg(50,62,1.9);
+ const y1=71,y2=101;svg(`<rect x="14" y="46" width="816" height="80" rx="18" fill="url(#w)" stroke="#d9a441" stroke-width="1.6" filter="url(#sh)"/>`+track(pathOf(`M58 ${y1} H792 A15 15 0 0 1 792 ${y2} H50`),5.6,2.6,-15.5)+`<text x="21" y="74.5" font-size="9.5" font-weight="700" fill="#ffe0a0" font-family="Segoe UI">START</text><text x="22" y="104.5" font-size="10.5" font-weight="700" fill="#ffe0a0" font-family="Segoe UI">121</text>`);
+ add(`<div class="tag" style="left:64px;top:6px"><i style="background:#7f9ff2"></i>Pat <b>71</b><em>DEALER</em></div><div class="ico" style="left:10px;top:2px">☰</div><div class="rule" style="right:66px;top:8px">★ Her Ears</div><div class="ico" style="right:10px;top:2px">⛶</div>`);
+ opp(372,24,-22,46);
+ start(28,136,72,239);pop(336,226);act(null,8,312,170);
+ crib(748,136,68,234);
+ mid(()=>{card('JC',330,136,74,{rot:-3});card('5D',388,136,74,{rot:3,z:2});
+ add(`<div class="count" style="left:240px;top:186px"><b>15</b><span>OF 31</span></div><div class="pop" style="left:556px;top:176px;background:#22356e;border-color:#7f9ff2">Pat: fifteen for 2</div>`);});
+ hand(SIX?442:422,264,96,SIX?64:86);
+ A3.forEach((a,i)=>add(`<div class="aug ${a[2]?'on':''}" style="left:${12+i*74}px;top:${a[2]?272:282}px;width:70px;height:98px"><s>✦</s><b>${a[0]}</b><small>${a[1]}</small></div>`));
+ add(`<div class="tag" style="right:14px;top:268px"><i style="background:#a6ecc4"></i>You <b>64</b></div>`)}
+if(L==='B'){bg(36,50,2);
+ svg(`<rect x="652" y="8" width="184" height="374" rx="18" fill="url(#w)" stroke="#d9a441" stroke-width="1.8" filter="url(#sh)"/>`+track(pathOf('M672 362 V44 A22 22 0 0 1 716 44 V340 A23 23 0 0 0 762 340 V44 A22 22 0 0 1 806 44 V362'),6.6,3,16,1)+[[699,200,'30'],[744,200,'60'],[789,200,'90']].map(([x,y,t])=>'').join('')+`<text x="676" y="377" font-size="10" font-weight="700" text-anchor="middle" fill="#ffe0a0" font-family="Segoe UI">START</text><text x="784" y="366" font-size="10" font-weight="700" text-anchor="middle" fill="#ffe0a0" font-family="Segoe UI">121</text>`);
+ add(`<div class="ico" style="left:10px;top:6px">☰</div><div class="tag" style="left:62px;top:10px"><i style="background:#7f9ff2"></i>Pat <b>71</b><em>DEALER</em></div><div class="rule" style="left:514px;top:12px">★ Her Ears</div>`);
+ opp(330,30,-18,56);
+ A3.forEach((a,i)=>add(`<div class="aug w ${a[2]?'on':''}" style="left:12px;top:${72+i*54}px;width:158px;height:48px"><s>✦</s><div><b>${a[0]}</b><small>${a[1]}</small></div></div>`));
+ start(190,78,80,194);pop(310,203);act(12,0,308,SIX?150:166);
+ mid(()=>{card('JC',346,78,92,{rot:-3});card('5D',416,78,92,{rot:3,z:2});add(`<div class="count" style="left:308px;top:136px"><b style="font-size:46px">15</b><span>OF 31</span></div>`);});
+ crib(556,88,66,186);
+ hand(SIX?410:372,244,112,SIX?70:98);
+ add(`<div class="tag" style="left:12px;top:252px"><i style="background:#a6ecc4"></i>You <b>64</b></div>`)}
+if(L==='C'){bg(50,48,2.15);
+ const d='M31 376 V74 A44 44 0 0 1 75 30 H769 A44 44 0 0 1 813 74 V374';
+ svg(`<g filter="url(#sh)"><path d="M31 400 V74 A44 44 0 0 1 75 30 H769 A44 44 0 0 1 813 74 V400" fill="none" stroke="#d9a441" stroke-width="55"/><path d="M31 400 V74 A44 44 0 0 1 75 30 H769 A44 44 0 0 1 813 74 V400" fill="none" stroke="url(#w)" stroke-width="51.5"/></g>`+track(pathOf(d),6.4,3.1,19,0,-5)+`<text x="797" y="379" text-anchor="middle" font-size="10" font-weight="700" fill="#ffe0a0" font-family="Segoe UI">121</text>`);
+ add(`<div class="ico" style="left:60px;top:60px">☰</div><div class="tag" style="left:112px;top:64px"><i style="background:#7f9ff2"></i>Pat <b>71</b><em>DEALER</em></div><div class="rule" style="right:66px;top:66px">★ Her Ears</div>`);
+ opp(374,24,58,46);
+ start(78,128,78,240);pop(352,240);act(null,60,312,142);
+ crib(696,128,74,235);
+ mid(()=>{card('JC',354,134,80,{rot:-3});card('5D',414,134,80,{rot:3,z:2});
+ add(`<div class="count" style="left:262px;top:186px"><b>15</b><span>OF 31</span></div><div class="pop" style="left:584px;top:176px;background:#22356e;border-color:#7f9ff2">Pat: fifteen for 2</div>`);});
+ hand(SIX?452:422,272,SIX?94:102,SIX?55:88,SIX?.25:1);
+ A3.forEach((a,i)=>add(`<div class="aug ${a[2]?'on':''}" style="left:${62+i*66}px;top:${(a[2]?274:286)}px;width:${64}px;height:96px;z-index:${5-i}"><s>✦</s><b>${a[0]}</b><small>${a[1]}</small></div>`));
+ add(`<div class="tag" style="right:62px;top:266px"><i style="background:#a6ecc4"></i>You <b>64</b></div>`)}
+</script>

@@ -23,9 +23,10 @@ export const SLOT_NAMES: Record<SlotId, string> = {
  *  - color: a plain hex colour (#rgb or #rrggbb). The stylesheet can also use it at any opacity.
  *  - paint: any CSS fill: a colour, a gradient, an image, or layers of them. May refer to other tokens.
  *  - font: a CSS font-family list.
+ *  - shape: the name of a board shape, a file in data/boards.
  *  - scheme: `light` or `dark`, for the browser's own controls and scrollbars.
  */
-export type TokenKind = 'color' | 'paint' | 'font' | 'scheme';
+export type TokenKind = 'color' | 'paint' | 'font' | 'scheme' | 'shape';
 
 export interface TokenSpec {
   kind: TokenKind;
@@ -100,6 +101,7 @@ export const TOKENS: Record<StyleSlotId, Record<string, TokenSpec>> = {
     'font-card': font('Ranks and suits.'),
   },
   board: {
+    'board-shape': { kind: 'shape', what: 'What shape the board is cut to: a file in data/boards, such as `plank`.' },
     'board-wood-1': color('The board, top left.'),
     'board-wood-2': color('The board, middle.'),
     'board-wood-3': color('The board, bottom right.'),

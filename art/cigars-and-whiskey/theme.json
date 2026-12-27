@@ -6,7 +6,7 @@
     "scheme": "dark",
     "ground": "#140b07",
     "browser-bar": "#0e0704",
-    "backdrop": "linear-gradient(180deg, #140b0733, #140b0777), url(themes/cigars-and-whiskey/table.png) center / cover",
+    "backdrop": "radial-gradient(ellipse 60% 75% at 45% 50%, #ffbe6a45, #ffbe6a00 60%), radial-gradient(ellipse 85% 100% at 45% 50%, #0a040200 50%, #0a0402aa), url(themes/cigars-and-whiskey/table.png) center / cover",
     "backdrop-home": "linear-gradient(180deg, #140b0744, #140b0799), url(themes/cigars-and-whiskey/home.png) center / cover",
     "panel": "#1e120c",
     "panel-fill": "linear-gradient(160deg, #2a1810, #190e08)",
@@ -60,6 +60,7 @@
     "font-card": "'Rockwell', 'Roboto Slab', 'Georgia', serif"
   },
   "board": {
+    "board-shape": "bottle",
     "board-wood-1": "#523622",
     "board-wood-2": "#4a301e",
     "board-wood-3": "#3c2516",
