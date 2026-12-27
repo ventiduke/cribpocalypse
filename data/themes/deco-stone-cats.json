@@ -68,6 +68,7 @@
     "suit-S": "themes/deco-stone-cats/suit-S.png"
   },
   "board": {
+    "board-shape": "cat",
     "board-wood-1": "#2f383b",
     "board-wood-2": "#22292b",
     "board-wood-3": "#22292b",

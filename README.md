@@ -68,7 +68,7 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   board's wood; holes, lines and pegs are drawn over it.
 - **Board shapes.** `board-shape` names a file in `data/boards`: an outline, and one line the pegs
   follow. The game spaces the holes along that line, so a board can be any shape the line fits in.
-  There is `plank`, and `bottle` for Cigars and Whiskey. `tests/board-shapes.test.ts` checks that
+  There is one for each theme, and a `plank`. `scripts/board-outline.ts` can cut a board to follow its track. `tests/board-shapes.test.ts` checks that
   no holes touch and none are off the edge.
 - **Augment pictures.** An augment can have a picture too, named `augment-<its id>` (the ids
   are the file names in `data/augments`). It is shown on the augment's chip, in its pop-up, in

@@ -11,7 +11,7 @@ export const DEFAULT_BOARD = 'plank';
 export interface BoardShape {
   id: string;
   name: string;
-  /** A closed path. This and the track use only the commands M, L, C, A (round arcs) and Z, with full coordinates. */
+  /** A closed path, and any holes cut through the board as further closed paths. This and the track use only the commands M, L, C, A (round arcs) and Z, with full coordinates. */
   outline: string;
   /** An open path down the middle of the track. */
   track: string;
@@ -110,22 +110,23 @@ export function boardProblems(shape: BoardShape): string[] {
   if (!shape.name?.trim()) problems.push('it needs a name');
   if (!(shape.lane > 0) || !(shape.hole > 0)) problems.push('lane and hole must be sizes');
   if (problems.length > 0) return problems;
-  let edge: [number, number][];
+  let rings: [number, number][][];
   let spots: Spot[];
   try {
-    edge = walk(shape.outline);
+    rings = shape.outline.split(/(?=M)/).filter((ring) => ring.trim()).map(walk);
     spots = trackSpots(shape);
   } catch (error) {
     return [(error as Error).message];
   }
+  const edge = rings.flat();
   if (edge.some(([x, y]) => x < 1 || y < 1 || x > BOARD_BOX.w - 1 || y > BOARD_BOX.h - 1)) problems.push('the outline goes outside the space for a board');
   const holes = [0, 1].flatMap((team) => spots.slice(0, 122).map((_, n) => ({ name: `hole ${n - 1}`, ...holeOf(shape, spots, team, 2, n - 1) })));
   holes.push({ name: 'the last hole', ...holeOf(shape, spots, 0, 2, 121) });
   for (const [i, a] of holes.entries()) {
-    const inside = edge.reduce((is, [x, y], k) => {
-      const [px, py] = edge[(k || edge.length) - 1];
+    const inside = rings.reduce((within, ring) => ring.reduce((is, [x, y], k) => {
+      const [px, py] = ring[(k || ring.length) - 1];
       return (y > a.y) !== (py > a.y) && a.x < ((px - x) * (a.y - y)) / (py - y) + x ? !is : is;
-    }, false);
+    }, within), false);
     const near = Math.min(...edge.map(([x, y]) => Math.hypot(x - a.x, y - a.y)));
     if (!inside || near < shape.hole + 2) problems.push(`${a.name} is off the board or too near its edge`);
     for (const b of holes.slice(i + 1)) {

@@ -84,10 +84,10 @@ export function Board({ scores, backPegs, colors }: Props) {
           <stop offset="0" className="board-trim-1" />
           <stop offset="1" className="board-trim-2" />
         </linearGradient>
-        <clipPath id="board-shape"><path d={shape.outline} /></clipPath>
+        <clipPath id="board-shape"><path d={shape.outline} clipRule="evenodd" /></clipPath>
       </defs>
       <g transform={beside ? undefined : `translate(${H} 0) rotate(90)`}>
-        <path d={shape.outline} fill="url(#wood)" />
+        <path d={shape.outline} fill="url(#wood)" fillRule="evenodd" />
         {picture && (
           // The picture is wide and the board is tall, so it is laid along the board.
           <g clipPath="url(#board-shape)">
