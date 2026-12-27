@@ -1,0 +1,2 @@
+# The tests read these files as they are, so every computer gets the same line endings.
+* text=auto eol=lf
