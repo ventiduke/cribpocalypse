@@ -1,6 +1,6 @@
 # Cribpocalypse
 
-Cribbage for two to four players, where augment cards bend the rules. A web prototype.
+Cribbage for two to eight players, where augment cards bend the rules. A web prototype.
 
 **Play the current build:** https://ventiduke.github.io/cribpocalypse/
 
@@ -18,6 +18,9 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 - A headless simulator that runs the same rules, for balance numbers.
 - A feedback form (title screen, in-game menu, game-over sheet) that files playtest notes in a
   Firebase project.
+
+- **Big tables**, 3 to 8 players with one pack: pegging in pairs that change every round, and cribs made from everyone's
+  throws. You and up to seven computer players.
 
 ## Plans
 

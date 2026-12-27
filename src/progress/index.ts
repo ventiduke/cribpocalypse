@@ -40,6 +40,8 @@ export interface Facts {
   houseRules?: number;
   augments?: boolean;
   ownDeck?: boolean;
+  /** At a big table: how many players finished behind. Each is worth a little, so coming second pays too. */
+  beaten?: number;
   lessons?: number;
   speedCount?: number;
   discardTrainer?: number;
@@ -127,6 +129,7 @@ export function earn(before: Progress, doing: Doing): { progress: Progress; earn
     lines.push({ text: 'Game finished', points: data.points.finish });
     const win = (data.points.win as Record<string, number>)[facts.level ?? ''] ?? 0;
     if (facts.won && win > 0) lines.push({ text: 'You won', points: win });
+    if (facts.beaten) lines.push({ text: `Ahead of ${facts.beaten}`, points: facts.beaten * data.points.beaten });
   } else if (doing.type === 'lesson') {
     if (before.lessons.includes(doing.id)) return null;
     progress.lessons = [...before.lessons, doing.id];

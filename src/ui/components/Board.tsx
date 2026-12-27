@@ -28,15 +28,17 @@ interface Props {
   backPegs: number[];
   /** Each team's colour, as a CSS value: a theme token such as var(--you). */
   colors: string[];
+  /** At a big table: everyone else, each with a peg on the outside lane. The first is the leader, whose trail is drawn. */
+  crowd?: { score: number; color: string }[];
   /** Standing up, however the phone is held. */
   upright?: boolean;
 }
 
-export function Board({ scores, backPegs, colors, upright }: Props) {
+export function Board({ scores, backPegs, colors, crowd, upright }: Props) {
   const { board: picture, shape: wanted } = useArt();
   const beside = useBeside() || upright === true;
   const name = useId().replace(/\W/g, '');
-  const teams = scores.length;
+  const teams = crowd ? 2 : scores.length;
   const shape = BOARDS.get(wanted) ?? BOARDS.get(DEFAULT_BOARD)!;
   const spots = useMemo(() => trackSpots(shape), [shape]);
   const { w: W, h: H } = boxOf(shape);
@@ -103,6 +105,19 @@ export function Board({ scores, backPegs, colors, upright }: Props) {
         {!finished && <path d={shape.outline} fill="none" stroke={`url(#brass${name})`} strokeWidth="1.8" />}
         {fixed}
         {!finished && <circle cx={finish.x} cy={finish.y} r={shape.hole * 1.6} className="board-hole finish" />}
+        {crowd?.[0] && <polyline className="board-trail" style={{ stroke: crowd[0].color }}
+          points={Array.from({ length: Math.min(crowd[0].score, 121) + 1 }, (_, n) => holeAt(1, n)).map((p) => `${p.x},${p.y}`).join(' ')} />}
+        {crowd?.map(({ score, color }, i) => {
+          // Pegs in the same hole stand a little apart. The leader is drawn last, on top.
+          const p = holeAt(1, score);
+          const level = crowd.slice(0, i).filter((other) => other.score === score).length;
+          return (
+            <g key={color} className="peg front" style={{ fill: color, transform: `translate(${p.x + level * 3.5}px, ${p.y + level * 2}px)` }}>
+              <circle r="4.6" />
+              <circle r="1.5" cx="-1.4" cy="-1.4" className="peg-shine" />
+            </g>
+          );
+        }).reverse()}
         {scores.map((score, team) => {
           // When a round is played out, more than one peg can be home: stand them side by side.
           const crowded = scores.filter((s) => s >= 121).length > 1;

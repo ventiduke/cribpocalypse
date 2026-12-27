@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { DECK_SIZE } from '../../augments';
 import { parseCard } from '../../engine/cards';
+import { MAX_SEATS } from '../../big';
+import { BigGameSaved } from '../big';
 import { Session } from '../session';
 import { BUILD } from '../build';
 import { PracticeBest, Settings, deckPlays, loadDecks, loadLearned, loadNotesReader } from '../storage';
@@ -23,6 +25,9 @@ const DRILL_BLURB: Record<Drill, string> = {
 interface Props {
   settings: Settings;
   saved: Session | null;
+  /** A game at a big table that can be carried on. */
+  big: BigGameSaved | null;
+  onContinueBig: () => void;
   best: PracticeBest;
   onSettings: (patch: Partial<Settings>) => void;
   onNew: () => void;
@@ -40,11 +45,16 @@ interface Props {
   onRewards: () => void;
 }
 
+/** Two is the ordinary game; three or more is a big table. */
+const PLAYER_OPTIONS = Array.from({ length: MAX_SEATS - 1 }, (_, i) => [String(i + 2), String(i + 2)] as const);
+
 type Open = 'play' | 'learn' | 'settings' | 'feedback' | null;
 
 /** The title screen: the four places to go are a hand of cards, drawn in the theme in use. */
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection, onRewards }: Props) {
+export function Home({ settings, saved, big, onContinueBig, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection, onRewards }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver' ? saved : null;
+  const bigOn = big && big.state.phase !== 'over' ? big.state : null;
+  const table = settings.players > 2;
   const [open, setOpen] = useState<Open>(learning ? 'learn' : null);
   const [friend, setFriend] = useState(false);
   const { installable, byHand } = useUpdates();
@@ -70,9 +80,12 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
       </div>
       <header className="title-top">
         <h1>Cribpocalypse</h1>
-        {resumable
-          ? <button type="button" className="btn primary" onClick={onContinue}>Continue game&ensp;{resumable.game.scores[0]}–{resumable.game.scores[1]}</button>
-          : <p className="tagline">Cribbage, with cards that bend the rules.</p>}
+        {resumable || bigOn ? (
+          <div className="title-continue">
+            {resumable && <button type="button" className="btn primary" onClick={onContinue}>Continue game&ensp;{resumable.game.scores[0]}–{resumable.game.scores[1]}</button>}
+            {bigOn && <button type="button" className="btn primary" onClick={onContinueBig}>Continue table of {bigOn.scores.length}&ensp;{bigOn.scores[0]}</button>}
+          </div>
+        ) : <p className="tagline">Cribbage, with cards that bend the rules.</p>}
       </header>
       <nav className="menu-hand" aria-label="Main menu">
         {hand.map(({ card, name, say, go }) => (
@@ -85,9 +98,13 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
 
       {open === 'play' && (
         <Sheet label="Play" className="play-sheet" onClose={close}>
-          <SheetHead title="Play" onClose={close} />
+          <SheetHead title="Play" onClose={close} note={friend ? '' : table ? bigOn ? `This replaces your table of ${bigOn.scores.length}` : ''
+            : resumable ? `This replaces your game at ${resumable.game.scores[0]}–${resumable.game.scores[1]}` : ''} />
           <Segmented label="Who with" value={friend ? 'friend' : settings.level} options={[...LEVEL_OPTIONS, ['friend', 'A friend']] as const}
             onChange={(v) => { setFriend(v === 'friend'); if (v !== 'friend') onSettings({ level: v }); }} />
+          {!friend && (
+            <Segmented label="Players" value={String(settings.players)} options={PLAYER_OPTIONS} onChange={(v) => onSettings({ players: Number(v) })} />
+          )}
           <Segmented label="Augments" value={!settings.augments ? 'off' : settings.decks ? 'decks' : 'quick'} options={AUGMENT_OPTIONS}
             onChange={(v) => onSettings({ augments: v !== 'off', decks: v === 'decks' })} />
           <div className="play-foot">
@@ -97,10 +114,9 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
                 <span>{ready ? `${DECK_SIZE} cards` : deck.length < DECK_SIZE ? `${deck.length} of ${DECK_SIZE}: the First deck is used until it is full` : 'It has locked cards, so the First deck is used'}</span>
                 <em>Change ›</em>
               </button>
-            ) : <p className="muted small">{settings.augments ? 'Both players draw from one shared pile.' : 'Plain cribbage, no augments.'}</p>}
+            ) : <p className="muted small">{!settings.augments ? 'Plain cribbage, no augments.' : table && !friend ? 'Everyone gets a random deck.' : 'Both players draw from one shared pile.'}</p>}
             <button type="button" className="btn primary" onClick={friend ? onFriend : onNew}>{friend ? 'Find your friend' : 'Deal'}</button>
           </div>
-          {!friend && resumable && <p className="muted small">This replaces your game at {resumable.game.scores[0]}–{resumable.game.scores[1]}.</p>}
         </Sheet>
       )}
       {open === 'learn' && (
@@ -155,10 +171,11 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
   );
 }
 
-function SheetHead({ title, onClose }: { title: string; onClose: () => void }) {
+function SheetHead({ title, note, onClose }: { title: string; note?: string; onClose: () => void }) {
   return (
     <header className="sheet-head">
       <h2>{title}</h2>
+      {note && <p className="muted small">{note}</p>}
       <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
     </header>
   );

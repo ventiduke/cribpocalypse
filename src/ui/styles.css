@@ -1028,6 +1028,50 @@ button.card:disabled { opacity: 1; }
 .game.coached .topbar { min-height: 68px; align-items: start; }
 .game.coached .topbar .title { display: none; }
 
+/* ------------------------------------------------------------ the big table */
+
+/* Your own group has the table; everyone else is a line of name and score. */
+.game.big { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: 'top' 'board' 'race' 'opp' 'play' 'you' 'prompt'; }
+.race {
+  grid-area: race; min-height: 44px; min-width: 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 3px 6px; align-content: center;
+}
+.race:focus-visible { outline: 2px solid var(--bright); border-radius: 10px; }
+.race-tag {
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 9px 0 7px; border-radius: 8px;
+  background: rgb(var(--shade-rgb) / 0.4); border: 1px solid rgb(var(--light-rgb) / 0.1); font-size: 0.8rem; line-height: 1.5;
+}
+.race-tag span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-tag b { font-variant-numeric: tabular-nums; font-size: 0.95rem; color: var(--bright); animation: var(--fx-bump) 0.5s ease; }
+.race-tag.crib-seat { border-color: var(--accent); }
+.race .dot, .score-table .dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(var(--light-rgb) / 0.5); }
+.rival { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.rivals-2 .rival { flex: 1 1 50%; flex-wrap: wrap; gap: 2px 6px; }
+.game.big .play { grid-template-areas: 'deck ring .' 'say say say' 'pile pile pile'; }
+
+.crib-pick { --cw: clamp(44px, min(13vw, 24dvh), 92px); max-width: 640px; }
+.crib-pick .count-row, .counted .count-row { grid-area: auto; }
+.crib-pick .count-row { padding: calc(var(--cw) * 0.24) 0 6px; }
+.score-table .dot { margin-right: 8px; }
+.sheet .score-table th, .sheet .score-table td { padding: 2px 8px; line-height: 1.5; }
+.sheet .score-table tbody th { color: var(--text); white-space: nowrap; }
+.score-table td { color: var(--muted); }
+.score-table td b { color: var(--bright); font-size: 1.05rem; }
+.score-table tr.me { background: rgb(var(--light-rgb) / 0.1); }
+.score-table tr.me th, .score-table tr.me td { font-weight: 700; color: var(--bright); }
+.score-table tr.won th, .score-table tr.won b { color: var(--accent); }
+.round-hand { width: 100%; display: grid; gap: 8px; align-content: center; --cw: clamp(34px, min(11vw, 7dvh), 56px); }
+.counted { display: grid; gap: 5px; }
+.counted h3 { margin: 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 1rem; }
+.counted h3 b { font-family: var(--font-display); font-size: 1.6rem; line-height: 1; color: var(--accent); }
+.counted .count-row { padding: 0; justify-content: flex-start; }
+.counted p { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 0.84rem; color: var(--muted); }
+.counted p b { color: var(--accent); }
+.counted p .aug, .counted p .aug b { color: var(--aug); }
+.round-foot { width: 100%; align-items: center; }
+.round-foot .btn { min-width: 52px; }
+.title-continue { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
 /* ------------------------------------------------------------ practice drills */
 
 .practice {
@@ -1263,6 +1307,29 @@ button.card:disabled { opacity: 1; }
   .aug-sheet .aug-card { width: 100%; }
   .aug-card p { font-size: 0.86rem; line-height: 1.3; }
   .aug-sheet .aug-card { grid-row: 1 / span 2; }
+  .game.big {
+    grid-template-columns: 44px calc(var(--side) - 52px) minmax(0, 1fr) auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'menu opp opp rules tools board'
+      'tray tray play play race board'
+      'you you hand hand hand board'
+      'prompt prompt hand hand hand board';
+  }
+  .game.big .top-right { justify-content: flex-end; }
+  .race { width: clamp(118px, var(--w) * 0.145, 190px); grid-template-columns: minmax(0, 1fr); align-self: start; }
+  .rivals-2 .rival { flex-wrap: nowrap; }
+  .game.big .rule-chip b { overflow: hidden; text-overflow: ellipsis; }
+  /* There is less room beside the scores, so what is said may take two lines. */
+  .game.big .say { white-space: normal; line-height: 1.15; border-radius: 12px; font-size: 0.82rem; }
+  .rivals-2 .badge { gap: 1px 5px; padding: 3px 8px 3px 6px; }
+  .game.big .play { grid-template-areas: 'deck ring say' 'deck ring pile'; grid-template-columns: auto auto minmax(0, 1fr); }
+  .sheet.big-round { max-width: 800px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 20px; align-items: center; }
+  .round-hand { --cw: clamp(36px, 14dvh, 64px); }
+  .round-foot { grid-column: 1 / -1; }
+  .sheet.gameover.big-over { max-width: 760px; }
+  .big-over .score-table { min-width: 270px; }
+  .big-scores { max-width: 420px; gap: 4px; }
   .home.title { --cw: min(18.5vw, 37dvh, 230px); gap: 4px; }
   .title-top { padding-top: 0; gap: 8px; }
   .menu-hand { grid-template-columns: repeat(4, auto); gap: 0 calc(var(--cw) * 0.045); padding-bottom: 6px; }

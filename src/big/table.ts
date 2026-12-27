@@ -381,6 +381,10 @@ function settle(before: BigState): BigState {
   for (const { seat, what } of order) {
     const row = state.rows[seat];
     const counted = row[what]!;
+    if (state.winner !== null) {
+      row[what] = { ...counted, late: true };
+      continue;
+    }
     const stats = state.stats[seat];
     if (what === 'hand') stats.hands += counted.total; else stats.cribs += counted.total;
     stats.bestHand = Math.max(stats.bestHand, counted.total);
@@ -391,7 +395,6 @@ function settle(before: BigState): BigState {
     }
     if (!playsOut(state) && state.scores[seat] >= state.config.target) {
       state.winner = seat;
-      break;
     }
   }
   if (state.winner === null && state.scores.some((score) => score >= state.config.target)) state.winner = highest(state);
