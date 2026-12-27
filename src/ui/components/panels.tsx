@@ -375,7 +375,8 @@ export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, t
 
 export function LogDrawer({ log, onClose }: { log: LogEntry[]; onClose: () => void }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView(), []);
+  // In braces: newer browsers return a promise from scrolling, and an effect may return only a clean-up.
+  useEffect(() => { end.current?.scrollIntoView(); }, []);
   return (
     <div className="overlay drawer-overlay" onClick={onClose}>
       <aside className="drawer" aria-label="Game log" onClick={(e) => e.stopPropagation()}>

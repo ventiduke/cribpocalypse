@@ -54,7 +54,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
   const box = useRef<HTMLTextAreaElement>(null);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
-  useEffect(() => box.current?.focus(), []);
+  useEffect(() => { box.current?.focus(); }, []);
 
   const send = async () => {
     if (!text.trim() || state !== 'writing') return;
