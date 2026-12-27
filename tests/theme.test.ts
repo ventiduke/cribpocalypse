@@ -100,7 +100,7 @@ describe('pictures', () => {
   });
 
   test('the classic look has no pictures, and nothing asks it for any', () => {
-    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, shape: 'twenty-nine', augments: {} });
+    expect(art(buildThemes([base]), 'classic')).toEqual({ faces: {}, suits: {}, board: null, shape: 'racetrack', augments: {} });
   });
 
   test('a rank\'s picture serves all four suits unless a card has its own', () => {
@@ -171,6 +171,8 @@ describe('the stylesheet and the components take everything from the theme', () 
     const known = knownVars();
     const local = new Set([...withoutComments.matchAll(/(?<![a-z0-9-])--([a-z0-9-]+)\s*:/g)].map((m) => m[1]));
     const read = new Set([...withoutComments.matchAll(/var\(\s*--([a-z0-9-]+)/g)].map((m) => m[1]));
+    // How big the board in use is, set by the page itself (Board.tsx, look.ts).
+    for (const name of ['board-w', 'board-h', 'board-span']) local.add(name);
     expect([...read].filter((name) => !known.has(name) && !local.has(name))).toEqual([]);
     // The sheet never sets a token itself: that is the theme's job.
     expect([...local].filter((name) => known.has(name))).toEqual([]);
