@@ -60,7 +60,7 @@
     "font-card": "'Rockwell', 'Roboto Slab', 'Georgia', serif"
   },
   "board": {
-    "board-shape": "bottle",
+    "board-shape": "stave",
     "board-wood-1": "#523622",
     "board-wood-2": "#4a301e",
     "board-wood-3": "#3c2516",

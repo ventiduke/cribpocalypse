@@ -78,7 +78,7 @@
     "face-Q": "themes/quantum-resonance/face-Q.webp"
   },
   "board": {
-    "board-shape": "orbits",
+    "board-shape": "spiral",
     "board-wood-1": "#2a204d",
     "board-wood-2": "#1c1538",
     "board-wood-3": "#120d26",

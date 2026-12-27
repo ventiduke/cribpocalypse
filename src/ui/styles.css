@@ -201,6 +201,7 @@ button.card:disabled { opacity: 1; }
 .board-trail { fill: none; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
 .peg.back { opacity: 0.8; }
 .peg.back circle { stroke: rgb(var(--shade-rgb) / 0.6); stroke-width: 0.6; }
+.peg-shine { fill: rgb(var(--light-rgb) / 0.75); stroke: none !important; }
 .peg-glow { fill: rgb(var(--light-rgb) / 0.28) !important; stroke: none !important; }
 
 .seat { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1026,7 +1027,7 @@ button.card:disabled { opacity: 1; }
   .icon-btn { height: 44px; }
 
   .board-wrap { align-self: center; }
-  .board { width: auto; height: var(--tall); max-height: none; aspect-ratio: 184 / 374; }
+  .board { width: auto; height: calc(var(--tall) * var(--board-h) / 374); max-height: none; aspect-ratio: var(--board-w) / var(--board-h); }
 
   .seat-opp { --cw: calc(var(--base) * 0.46); align-items: flex-start; }
   .seat-opp .badge { margin-top: 5px; }
@@ -1053,7 +1054,7 @@ button.card:disabled { opacity: 1; }
 
   .seat-you .badge { max-width: calc(var(--side) + 14px); padding: 3px 9px 3px 8px; gap: 1px 5px; }
   /* The board stays in the clear while hands are counted, so the pegs can be seen to move. */
-  .count-overlay { right: calc(var(--tall) * 0.5 + max(12px, env(safe-area-inset-right)) + max(0px, 50vw - 700px)); }
+  .count-overlay { right: calc(var(--tall) * var(--board-span, 0.5) + max(12px, env(safe-area-inset-right)) + max(0px, 50vw - 700px)); }
 
   .play {
     --cw: calc(var(--base) * 0.6);

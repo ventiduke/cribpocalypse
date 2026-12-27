@@ -4,14 +4,14 @@
 //
 // What shape the board is comes from the theme (data/boards). It stands upright
 // beside the table, and lies on its side above it when the phone is upright. A
-// theme may also supply a picture for its surface, which is cut to the shape;
-// everything that shows the score is drawn here, on top of it.
+// board may come with a finished picture of itself, holes and all (scripts/board.py);
+// otherwise it is drawn here, on the theme's wood or its picture of a surface. The
+// pegs and all that shows the score are always drawn here, on top.
 
-import { useMemo, useSyncExternalStore } from 'react';
-import { BOARDS, BOARD_BOX, DEFAULT_BOARD, holeOf, trackSpots } from '../../theme';
+import { CSSProperties, useMemo, useSyncExternalStore } from 'react';
+import { BOARDS, DEFAULT_BOARD, boxOf, holeOf, pictureOf, trackSpots } from '../../theme';
 import { useArt } from '../look';
 
-const { w: W, h: H } = BOARD_BOX;
 /** When the board stands beside the table. The stylesheet asks the same question. */
 const BESIDE = '(orientation: landscape) and (max-height: 560px), (min-aspect-ratio: 13/10) and (min-width: 760px)';
 
@@ -36,6 +36,8 @@ export function Board({ scores, backPegs, colors }: Props) {
   const teams = scores.length;
   const shape = BOARDS.get(wanted) ?? BOARDS.get(DEFAULT_BOARD)!;
   const spots = useMemo(() => trackSpots(shape), [shape]);
+  const { w: W, h: H } = boxOf(shape);
+  const finished = pictureOf(shape);
   const holeAt = (team: number, score: number) => holeOf(shape, spots, team, teams, score);
   const finish = holeAt(0, 121);
 
@@ -49,11 +51,11 @@ export function Board({ scores, backPegs, colors }: Props) {
     };
     return (
       <>
-        <polyline className="board-street" style={{ strokeWidth: shape.lane * 2 + shape.hole * 4 }}
-          points={spots.map((p) => `${p.x},${p.y}`).join(' ')} />
+        {!finished && <polyline className="board-street" style={{ strokeWidth: shape.lane * 2 + shape.hole * 4 }}
+          points={spots.map((p) => `${p.x},${p.y}`).join(' ')} />}
         {/* Skunk lines: 61 and 91. */}
-        {[60, 90].map((n) => <line key={n} {...across(n, shape.lane + shape.hole + 2.5)} className="board-line" />)}
-        {Array.from({ length: teams }, (_, team) => spots.slice(0, 122).map((_s, n) => {
+        {!finished && [60, 90].map((n) => <line key={n} {...across(n, shape.lane + shape.hole + 2.5)} className="board-line" />)}
+        {!finished && Array.from({ length: teams }, (_, team) => spots.slice(0, 122).map((_s, n) => {
           const p = holeOf(shape, spots, team, teams, n - 1);
           return <circle key={`${team}-${n}`} cx={p.x} cy={p.y} r={shape.hole} className={`board-hole ${n > 1 && (n - 1) % 5 === 0 ? 'fifth' : ''}`} />;
         }))}
@@ -65,14 +67,14 @@ export function Board({ scores, backPegs, colors }: Props) {
           const far = shape.numbers! + (n > 99 && !bend ? 3 : 0);
           const x = p.x + p.nx * side * far;
           const y = p.y + p.ny * side * far;
-          return <text key={n} x={x} y={y} className="board-number" transform={beside ? undefined : `rotate(-90 ${x} ${y})`}>{n}</text>;
+          return <text key={n} x={x} y={y} className="board-number" style={{ fill: shape.ink }} transform={beside ? undefined : `rotate(-90 ${x} ${y})`}>{n}</text>;
         })}
       </>
     );
-  }, [shape, spots, teams, beside]);
+  }, [shape, spots, teams, beside, finished, H]);
 
   return (
-    <svg className="board" viewBox={beside ? `0 0 ${W} ${H}` : `0 0 ${H} ${W}`} role="img"
+    <svg className="board" style={{ '--board-w': W, '--board-h': H } as CSSProperties} viewBox={beside ? `0 0 ${W} ${H}` : `0 0 ${H} ${W}`} role="img"
       aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
       <defs>
         <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
@@ -87,16 +89,17 @@ export function Board({ scores, backPegs, colors }: Props) {
         <clipPath id="board-shape"><path d={shape.outline} clipRule="evenodd" /></clipPath>
       </defs>
       <g transform={beside ? undefined : `translate(${H} 0) rotate(90)`}>
-        <path d={shape.outline} fill="url(#wood)" fillRule="evenodd" />
-        {picture && (
+        {finished && <image href={finished} width={W} height={H} />}
+        {!finished && <path d={shape.outline} fill="url(#wood)" fillRule="evenodd" />}
+        {!finished && picture && (
           // The picture is wide and the board is tall, so it is laid along the board.
           <g clipPath="url(#board-shape)">
             <image href={picture} width={H} height={W} preserveAspectRatio="xMidYMid slice" transform={`translate(0 ${H}) rotate(-90)`} />
           </g>
         )}
-        <path d={shape.outline} fill="none" stroke="url(#brass)" strokeWidth="1.8" />
+        {!finished && <path d={shape.outline} fill="none" stroke="url(#brass)" strokeWidth="1.8" />}
         {fixed}
-        <circle cx={finish.x} cy={finish.y} r={shape.hole * 1.6} className="board-hole finish" />
+        {!finished && <circle cx={finish.x} cy={finish.y} r={shape.hole * 1.6} className="board-hole finish" />}
         {scores.map((score, team) => {
           // When a round is played out, more than one peg can be home: stand them side by side.
           const crowded = scores.filter((s) => s >= 121).length > 1;
@@ -115,6 +118,7 @@ export function Board({ scores, backPegs, colors }: Props) {
               <g className="peg front" style={{ transform: `translate(${front.x + home(score)}px, ${front.y}px)` }}>
                 <circle r="8" className="peg-glow" />
                 <circle r="5.2" />
+                <circle r="1.7" cx="-1.6" cy="-1.6" className="peg-shine" />
               </g>
             </g>
           );

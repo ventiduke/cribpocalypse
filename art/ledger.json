@@ -6,5 +6,9 @@
   {"theme": "cigars-and-whiskey", "name": "board-art", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0402},
   {"theme": "cigars-and-whiskey", "name": "face-Q", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0506},
   {"theme": "cigars-and-whiskey", "name": "face-J", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0489},
-  {"theme": "cigars-and-whiskey", "name": "face-A", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0456}
+  {"theme": "cigars-and-whiskey", "name": "face-A", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0456},
+  {"theme": "boards", "name": "oak", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0398},
+  {"theme": "boards", "name": "walnut", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0403},
+  {"theme": "boards", "name": "cat-relief", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.0447},
+  {"theme": "boards", "name": "brand", "try": 1, "model": "gemini-nano-banana-2.1", "date": "2026-12-27", "dollars": 0.041}
 ]

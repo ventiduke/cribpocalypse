@@ -3,7 +3,7 @@
 // from the first hole to the last. The holes are worked out from the track, so
 // a board can be any shape the line fits inside, and the rules never know.
 
-/** The space every board is drawn in, standing upright: the outline must fit in it. */
+/** The space a board is drawn in, standing upright, unless it names its own: the outline must fit in it. */
 export const BOARD_BOX = { w: 184, h: 374 } as const;
 /** The shape used where a theme names one that does not exist. */
 export const DEFAULT_BOARD = 'plank';
@@ -11,6 +11,10 @@ export const DEFAULT_BOARD = 'plank';
 export interface BoardShape {
   id: string;
   name: string;
+  /** The width and height of its own space, for a board that is not long and thin. Never taller than BOARD_BOX. */
+  box?: [number, number];
+  /** There is a finished picture of this board, holes and all: public/themes/boards/<id>.webp, made by scripts/board.py. */
+  drawn?: boolean;
   /** A closed path, and any holes cut through the board as further closed paths. This and the track use only the commands M, L, C, A (round arcs) and Z, with full coordinates. */
   outline: string;
   /** An open path down the middle of the track. */
@@ -21,7 +25,14 @@ export interface BoardShape {
   hole: number;
   /** How far from the middle of the track the numbers are written. Without it there are none. */
   numbers?: number;
+  /** The colour of the numbers, where the theme's own would not show up on this board: a plain hex colour. */
+  ink?: string;
 }
+
+/** A board's own space. */
+export const boxOf = (shape: BoardShape) => ({ w: shape.box?.[0] ?? BOARD_BOX.w, h: shape.box?.[1] ?? BOARD_BOX.h });
+/** Where the picture of a finished board is. */
+export const pictureOf = (shape: BoardShape) => (shape.drawn ? `themes/boards/${shape.id}.webp` : null);
 
 export interface Spot { x: number; y: number; /** Which way is across the track here. */ nx: number; ny: number }
 
@@ -109,6 +120,7 @@ export function boardProblems(shape: BoardShape): string[] {
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(shape.id)) problems.push('id must be lower-case letters, digits and hyphens');
   if (!shape.name?.trim()) problems.push('it needs a name');
   if (!(shape.lane > 0) || !(shape.hole > 0)) problems.push('lane and hole must be sizes');
+  if (shape.ink !== undefined && !/^#[0-9a-f]{6}$/i.test(shape.ink)) problems.push('ink must be a colour such as #ffeecc');
   if (problems.length > 0) return problems;
   let rings: [number, number][][];
   let spots: Spot[];
@@ -119,7 +131,7 @@ export function boardProblems(shape: BoardShape): string[] {
     return [(error as Error).message];
   }
   const edge = rings.flat();
-  if (edge.some(([x, y]) => x < 1 || y < 1 || x > BOARD_BOX.w - 1 || y > BOARD_BOX.h - 1)) problems.push('the outline goes outside the space for a board');
+  if (edge.some(([x, y]) => x < 1 || y < 1 || x > boxOf(shape).w - 1 || y > boxOf(shape).h - 1)) problems.push('the outline goes outside the space for a board');
   const holes = [0, 1].flatMap((team) => spots.slice(0, 122).map((_, n) => ({ name: `hole ${n - 1}`, ...holeOf(shape, spots, team, 2, n - 1) })));
   holes.push({ name: 'the last hole', ...holeOf(shape, spots, 0, 2, 121) });
   for (const [i, a] of holes.entries()) {
