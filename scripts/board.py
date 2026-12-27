@@ -461,10 +461,12 @@ def clouds(k, shape, cells, seed):
 
 
 def summit(k):
-    """A slab of maple with its bark on, and a mountain and lake in the middle, cut in layers like a map."""
+    """A slab of maple with its bark on, and Mount Rainier in the middle, cut in layers like a map."""
     np, Image = k["np"], k["Image"]
-    s = k["Sheet"](k["tone"](k["picture"]("oak"), 1.12, (1.0, 0.96, 0.88), 0.9), 110)
-    burnt, wide = (58, 36, 20), k["street"]
+    grain = np.asarray(k["picture"]("oak").convert("L"), float)
+    birch = np.array((226, 214, 192)) * (1 + (grain / grain.mean() - 1) * 0.42)[..., None]
+    s = k["Sheet"](Image.fromarray(birch.clip(0, 255).astype("uint8")), 120)
+    burnt, wide = (30, 32, 34), k["street"]
     rim = k["ImageChops"].subtract(k["line"](k["track"], wide + 3.8), k["line"](k["track"], wide + 2.8))
     s.lay(rim, burnt, 190, high=100)
     s.lay(rings_of(k), burnt, 150)
@@ -476,30 +478,28 @@ def summit(k):
     for side in (0, 1):
         edge = [p for p in k["board"]["rings"][0] if (p[0] > 160) == bool(side) and 4 < p[1] < 370.2 and (p[0] < 20 or p[0] > 164)]
         s.lay(k["line"](sorted(edge, key=lambda p: p[1]), 5.5), k["tone"](k["picture"]("walnut"), 0.55, (1.0, 0.86, 0.72)), 230, high=150)
-    # The land, seen from straight above: one peak, a ridge, a river and a lake.
+    # Mount Rainier from straight above, from its real heights (scripts/peaks.py).
     h, w = 1168, 416
-    ys, xs = np.mgrid[0:h, 0:w] / w
-    rough = clouds(k, (h, w), ((3, 0.45), (7, 0.32), (16, 0.17), (40, 0.06)), 31)
-    turn = np.arctan2(ys - 0.92, xs - 0.52)
-    far = np.hypot((xs - 0.52) * 1.05, (ys - 0.92) * 0.8)
-    land = 1.04 - far * (1.1 + 0.16 * np.cos(turn * 3 + 0.9)) + (rough - 0.5) * 0.4 * far.clip(0.15, 1)
-    second = 0.62 - np.hypot((xs - 0.12) * 1.1, ys - 0.12) * 0.9 + (rough - 0.5) * 0.4
-    third = 0.55 - np.hypot(xs - 0.98, (ys - 2.72) * 0.9) * 0.8 + (rough - 0.5) * 0.4
-    land = np.maximum(np.maximum(land, second), third)
-    lake = np.hypot((xs - 0.42) / 0.44, (ys - 2.2) / 0.36) + (rough - 0.5) * 1.1
-    river = np.abs(xs - (0.42 + 0.16 * np.sin(ys * 5.2)) - (rough - 0.5) * 0.25) / 0.035
-    wet = (lake < 1) | ((river < 1) & (ys > 2.4))
-    steps = 10
+    from scipy import ndimage
+    real = np.load(k["art"].parent / "pacific-northwest" / "heights.npz")["rainier"].astype(float)
+    top = np.unravel_index(np.argmax(real), real.shape)
+    ys, xs = np.mgrid[0:h, 0:w]
+    each = real.shape[0] * 0.97 / h
+    land = ndimage.map_coordinates(ndimage.gaussian_filter(real, 3.2), [real.shape[0] / 2 + (ys - h / 2) * each, top[1] + (xs - w / 2) * each], order=3, mode="nearest")
+    land = (land - np.percentile(land, 1)) / (land.max() - np.percentile(land, 1))
+    steps = 14
     level = np.ceil(land.clip(0.02, 0.999) * steps)
-    level[wet] = 0
-    ramp = np.array([(38, 104, 140), (36, 74, 58), (48, 92, 68), (70, 112, 76), (112, 132, 86), (156, 142, 98), (150, 118, 84), (124, 96, 78), (150, 146, 144), (214, 220, 222), (248, 250, 250)], float)
-    wood = np.asarray(k["tone"](k["picture"]("oak", (w, h)), 1.0), float) / 255
-    skin = ramp[level.astype(int)] * (0.72 + wood.mean(-1, keepdims=True) * 0.55)
+    # Ink in the valleys, bare paper at the top.
+    ramp = np.array([np.array((74, 80, 84)) + (np.array((255, 253, 247)) - np.array((74, 80, 84))) * (i / steps) ** 0.62 for i in range(steps + 1)])
+    skin = ramp[level.astype(int)]
     # A dark burned edge where each layer was cut.
     cut = np.zeros((h, w), bool)
     cut[1:] |= level[1:] != level[:-1]
     cut[:, 1:] |= level[:, 1:] != level[:, :-1]
-    skin[cut] *= 0.55
+    skin[cut] *= 0.34
+    # The summit, marked as on a map.
+    y, x = np.unravel_index(np.argmax(land), land.shape)
+    skin[(ys - y < 15) & (np.abs(xs - x) < (ys - y + 21) * 0.56)] = (190, 52, 30)
     where = carve(k, 0.04 + level / steps * 0.8, skin, np.zeros((h, w)))
     return s, {"thick": 16, "relief": where, "deep": 10}
 

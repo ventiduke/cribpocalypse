@@ -75,6 +75,9 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   all, in `public/themes/boards`. `python scripts/board.py <id>` makes it: it paints the surface
   from `art/boards`, then cuts, drills and lights it in Blender, from the same numbers the pegs
   use. It needs Blender 5, and a graphics card helps. Add `--quick` for a rough one.
+- **Real maps.** Pacific Northwest's kings, table, card back and board are drawn from the real heights
+  of Rainier, Baker, Glacier Peak and Hood by `python scripts/peaks.py`. The heights are from the US
+  Geological Survey's 3D Elevation Program, in the public domain.
 - **Augment pictures.** An augment can have a picture too, named `augment-<its id>` (the ids
   are the file names in `data/augments`). It is shown on the augment's chip, in its pop-up, in
   the play window and on the banner when it is played. A theme without its own uses the set every
