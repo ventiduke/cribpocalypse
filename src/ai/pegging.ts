@@ -28,9 +28,13 @@ export function legalOptions(view: PlayerView): PegOption[] {
   ]);
 }
 
+/** What the play scores at once, item by item. */
+export const immediateItems = (view: PlayerView, card: Card, high = false) =>
+  scorePegPlay(sequenceOf(view), card, { before: view.peg.count, high, rules: view.rules });
+
 /** Points the play scores at once. Go and last card are not included. */
 export function immediatePoints(view: PlayerView, card: Card, high = false): number {
-  return totalOf(scorePegPlay(sequenceOf(view), card, { before: view.peg.count, high, rules: view.rules }));
+  return totalOf(immediateItems(view, card, high));
 }
 
 /** Greedy: take the most points now; with nothing to score, play the highest card. */
@@ -74,7 +78,7 @@ export interface PlayEstimate extends PegOption {
  * is unknown, so every card this player has not seen is treated as equally
  * likely to be in it.
  */
-export function estimatePlays(view: PlayerView): PlayEstimate[] {
+export function estimatePlays(view: PlayerView, known: readonly string[] = []): PlayEstimate[] {
   const seen = new Set<string>([
     ...view.kept.map((c) => c.id),
     ...view.thrown.map((c) => c.id),
@@ -82,6 +86,7 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
     ...(view.starter ? [view.starter.id] : []),
     ...(view.extraStarter ? [view.extraStarter.id] : []),
   ]);
+  const inHand = known.filter((id) => !seen.has(id));
   const unseen = fullDeck().filter((c) => !seen.has(c.id));
   const n = view.config.players;
   // The next opponent still holding cards.
@@ -116,10 +121,11 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
         const answer = (as: boolean) => totalOf(scorePegPlay(after, cards[0], { before: count, high: as, rules: view.rules }));
         const reply = Math.max(answer(false), canPlayHigh(count, cards[0], view.rules) ? answer(true) : 0);
         if (reply > 0) {
-          risk += (1 - chanceNone(unseen.length, cards.length, opponentCards)) * reply;
+          risk += (cards.some((c) => inHand.includes(c.id)) ? 1 : 1 - chanceNone(unseen.length, cards.length, opponentCards)) * reply;
         }
       }
-      goChance = chanceNone(unseen.length, playable, opponentCards);
+      const sure = unseen.some((c) => inHand.includes(c.id) && canPlay(count, c));
+      goChance = sure ? 0 : chanceNone(unseen.length, playable, opponentCards);
     }
     // Small nudge to shed high cards first and keep low ones for the end of a count.
     const value = now - risk + goChance + cardValue(card) * 0.02;

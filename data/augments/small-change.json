@@ -1,0 +1,21 @@
+{
+  "id": "small-change",
+  "name": "Small Change",
+  "text": "Peg 1 point now.",
+  "summary": "Pegs 1 point.",
+  "window": [
+    "discard",
+    "pegging"
+  ],
+  "duration": "instant",
+  "effect": {
+    "handler": "pegNow",
+    "points": 1
+  },
+  "rarity": "common",
+  "worth": 1,
+  "tags": [
+    "base",
+    "pegging"
+  ]
+}

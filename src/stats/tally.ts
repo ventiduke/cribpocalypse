@@ -194,7 +194,7 @@ export function tallyStepInPlace(t: GameTally, before: Match, action: MatchActio
         }
         if (!item.augment) continue;
         // An effect on everyone counts against its player when it pays the other side.
-        const by = t.playedBy[item.augment];
+        const by = item.by ?? t.playedBy[item.augment];
         const theirs = by !== undefined && teamOf(g.config, by) !== e.team;
         entry(by ?? e.player, item.augment).points += theirs ? -item.points : item.points;
       }
@@ -205,7 +205,7 @@ export function tallyStepInPlace(t: GameTally, before: Match, action: MatchActio
       const rewrote = e.breakdown.items.filter((i) => i.augment);
       if (rewrote.length > 0) {
         const id = rewrote[0].augment!;
-        entry(t.playedBy[id] ?? e.player, id).points += e.breakdown.total - e.natural - totalOf(rewrote);
+        entry(rewrote[0].by ?? t.playedBy[id] ?? e.player, id).points += e.breakdown.total - e.natural - totalOf(rewrote);
       }
     }
     if (e.type === 'augmentDrawn') entry(e.player, e.id).drawn += 1;

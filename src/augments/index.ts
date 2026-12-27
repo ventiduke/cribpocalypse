@@ -1,8 +1,9 @@
 export * from './types';
 export * from './registry';
 export * from './match';
+export * from './decks';
 export {
-  HANDLERS, flushBonusPoints, handlerFor, hasAllSuits, longestSuit, rulesFor, twinPoints, twinsOf,
+  HANDLERS, flushBonusPoints, handlerFor, hasAllSuits, longestSuit, pegKinds, rulesFor, twinPoints, twinsOf,
 } from './effects';
 export { DELIVERY } from './delivery';
 export type { DeliveryModule } from './delivery';

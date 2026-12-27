@@ -3,8 +3,8 @@
 // if that beats a threshold.
 
 import {
-  AugmentDef, HeldAugment, Match, MatchAction, augmentDef, dropNeed, flushBonusPoints, hasAllSuits, isHouseRule,
-  longestSuit, playWindow, playableAugments, rulesFor, rulesFull, twinPoints, twinsOf, windowBlockers,
+  AugmentDef, HeldAugment, Match, MatchAction, augmentDef, dropNeed, flushBonusPoints, hasAllSuits, handlerFor, isBase, isHouseRule,
+  longestSuit, offerFor, pegKinds, playWindow, playableAugments, rulesFor, rulesFull, twinPoints, twinsOf, windowBlockers,
 } from '../augments';
 import { Card, fullDeck } from '../engine/cards';
 import { GameState, cribOwnerOf, seatsFromDealer, startersFor, teamOf } from '../engine/game';
@@ -12,10 +12,15 @@ import { scoreCards, scoreCardsTotal, subsets } from '../engine/scoring';
 import { TableRules } from '../engine/rules';
 import { viewFor } from '../engine/view';
 import { cribValue, rankDiscards } from './discard';
-import { bestDoublePlay, immediatePoints, legalOptions } from './pegging';
+import { bestDoublePlay, immediateItems, immediatePoints, legalOptions } from './pegging';
 
 /** Minimum expected gain, in points, before the AI spends an augment. */
 export const PLAY_THRESHOLD = 1.5;
+
+/** A base card is worth little, so it is played once it brings this share of what it is worth. */
+const BASE_SHARE = 0.75;
+/** How much better three new cards should be than the ones on offer before they are swapped. */
+const REDRAW_MARGIN = 0.8;
 
 /** Rough values the AI cannot work out from what it sees. */
 const AVERAGE_CRIB = 4.7;
@@ -230,6 +235,34 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
     }
     case 'tableRule':
       return houseRuleGain(match, player, def);
+    case 'pegNow': case 'starterPays': case 'poorHand': case 'cribPoints':
+      // Points for certain, or as good as.
+      return Number(def.effect.points ?? 1);
+    case 'nextPeg': {
+      const points = Number(def.effect.points ?? 1);
+      const view = viewFor(g, player);
+      const kinds = pegKinds(def);
+      if (kinds.includes('lastCard')) return points * (g.hands[player].length >= 3 ? 0.8 : 0.5);
+      // Wait for the turn it pays on.
+      const ready = legalOptions(view).some((o) => immediateItems(view, o.card, o.high).some((i) => kinds.includes(i.kind)));
+      return ready ? points : -Infinity;
+    }
+    case 'peek':
+      // Worth more the more there is still to play.
+      return Math.max(...g.hands.map((h, seat) => (seat === player ? 0 : h.length))) >= 3 ? def.worth : -Infinity;
+    case 'swapForTop':
+      return bestSwap(match, player).gain;
+    case 'keepAllNext': {
+      // Two cards more than usual, as far as there is room to hold them.
+      const { mean, best } = offerWorth(match, player);
+      const room = (match.aug.config.handLimit ?? 9) - (match.aug.hands[player].length - 1);
+      return (match.aug.config.offerSize * mean - best) * (room >= 3 ? 1 : room === 2 ? 0.7 : 0.4);
+    }
+    case 'redrawOffer': {
+      const now = Math.max(...offerFor(match, player).map((o) => keepValue(match, player, o)));
+      // The new three have to be clearly better: this card is spent on them.
+      return offerWorth(match, player).best - now;
+    }
     case 'starterTwins': {
       // Known once the starter is up. A single point is held back for a better match.
       const points = twinsOf(hand, startersFor(g, player)).reduce((sum, card) => sum + twinPoints(card), 0);
@@ -240,6 +273,47 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
     default:
       return -Infinity;
   }
+}
+
+/** What a card would add to what the player holds. A second copy is worth less: there is seldom room for both. */
+function keepValue(match: Match, player: number, offered: HeldAugment): number {
+  const copies = match.aug.hands[player].filter((h) => h.id === offered.id && h.uid !== offered.uid).length;
+  return augmentDef(offered.id).worth - copies;
+}
+
+/** The worth of an average card of the player's deck, and of the best card of an average offer. */
+function offerWorth(match: Match, player: number): { mean: number; best: number } {
+  const worth = (match.aug.config.decks[player] ?? []).map((id) => augmentDef(id).worth).sort((a, b) => a - b);
+  const n = worth.length;
+  if (n < 3) return { mean: 0, best: 0 };
+  // The card in place i is the best of three when the other two come from the i below it.
+  const best = worth.reduce((sum, w, i) => sum + (w * i * (i - 1)) / 2, 0) / ((n * (n - 1) * (n - 2)) / 6);
+  return { mean: worth.reduce((a, b) => a + b, 0) / n, best };
+}
+
+/** The card to put back for the top of the pack, and what that is likely to add to the hand. */
+function bestSwap(match: Match, player: number): { card: string; gain: number } {
+  const g = match.game;
+  const hand = g.hands[player];
+  const size = hand.length - 2;
+  const now = bestKeep(hand, size, [], g.rules).score;
+  const held = new Set(hand.map((c) => c.id));
+  const unseen = fullDeck().filter((c) => !held.has(c.id));
+  let best = { card: hand[0].id, gain: -Infinity };
+  // Only a card that would be thrown anyway is worth giving up.
+  for (const card of rankDiscards(viewFor(g, player))[0].thrown) {
+    const rest = hand.filter((c) => c !== card);
+    const gain = average(unseen, (c) => bestKeep([...rest, c], size, [], g.rules).score) - now;
+    if (gain > best.gain) best = { card: card.id, gain };
+  }
+  return best;
+}
+
+/** The card to keep from the ones on offer: the one that adds most. The easy AI takes the first. */
+export function chooseOffered(match: Match, player: number, careless = false): number {
+  const offer = offerFor(match, player);
+  if (careless) return offer[0].uid;
+  return offer.reduce((a, b) => (keepValue(match, player, b) > keepValue(match, player, a) ? b : a)).uid;
 }
 
 /**
@@ -312,19 +386,27 @@ export function chooseAugmentAction(match: Match, player: number, greedy = false
   }
   if (dropNeed(match, player) > 0) return { type: 'drop', player, uids: chooseDrop(match, player) };
   const playable = playableAugments(match, player);
+  const threshold = (def: AugmentDef) => (
+    isBase(def) ? def.worth * BASE_SHARE : def.effect.handler === 'redrawOffer' ? REDRAW_MARGIN : PLAY_THRESHOLD);
   let best: HeldAugment | null = null;
-  let bestGain = greedy ? -Infinity : PLAY_THRESHOLD;
+  let bestGain = -Infinity;
   for (const held of playable) {
+    const def = augmentDef(held.id);
     const gain = estimateGain(match, player, held);
+    if (!greedy && gain <= threshold(def)) continue;
     if (gain > bestGain || (greedy && !best && gain > -Infinity)) {
       best = held;
       bestGain = gain;
     }
   }
   if (best) {
+    if (handlerFor(augmentDef(best.id)).needsCard) {
+      return { type: 'augment', player, uid: best.uid, card: bestSwap(match, player).card };
+    }
     const full = isHouseRule(augmentDef(best.id)) && rulesFull(match.aug);
     // With the table full, the oldest House Rule makes way.
     return { type: 'augment', player, uid: best.uid, ...(full ? { replace: match.aug.rules[0].uid } : {}) };
   }
+  if (offerFor(match, player).length > 0) return { type: 'choose', player, uid: chooseOffered(match, player, greedy) };
   return windowBlockers(match).includes(player) ? { type: 'pass', player } : null;
 }

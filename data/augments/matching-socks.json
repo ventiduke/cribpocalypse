@@ -1,0 +1,22 @@
+{
+  "id": "matching-socks",
+  "name": "Matching Socks",
+  "text": "Play on your turn in pegging. Your next pair this round pays 2 more.",
+  "summary": "The next pair in pegging pays 2 more.",
+  "window": "pegging",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "nextPeg",
+    "kinds": [
+      "pair"
+    ],
+    "points": 2,
+    "once": true
+  },
+  "rarity": "common",
+  "worth": 1.4,
+  "tags": [
+    "base",
+    "pegging"
+  ]
+}

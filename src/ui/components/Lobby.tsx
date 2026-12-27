@@ -262,7 +262,7 @@ export function Lobby({ settings, code: given, onSeated, onExit }: Props) {
             </p>
           ) : (
             <p className="muted small">
-              Augments are {settings.augments ? 'on' : 'off'} for a table you open; change that on the title screen.
+              A table you open plays {!settings.augments ? 'without augments' : settings.decks ? 'with your own decks' : 'a quick game'}; change that on the title screen.
               Online play is for friends: it is not proof against a player who goes looking at the cards.
             </p>
           )}

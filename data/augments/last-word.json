@@ -1,0 +1,23 @@
+{
+  "id": "last-word",
+  "name": "Last Word",
+  "text": "Play on your turn in pegging. Your next go or last card this round pays 1 more.",
+  "summary": "The next go or last card pays 1 more.",
+  "window": "pegging",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "nextPeg",
+    "kinds": [
+      "go",
+      "lastCard"
+    ],
+    "points": 1,
+    "once": true
+  },
+  "rarity": "common",
+  "worth": 0.8,
+  "tags": [
+    "base",
+    "pegging"
+  ]
+}

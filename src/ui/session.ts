@@ -101,8 +101,14 @@ const emptyStats = (): PlayerStats => ({
 });
 const emptyRound = (): RoundStats => ({ pegging: 0, hand: 0, crib: 0 });
 
-export function newSession(seed: number, augments = true, gameId = '', startedAt = 0, me = HUMAN, remote = false): Session {
-  const { game, aug } = createMatch({ players: 2, seed }, { enabled: augments });
+export function newSession(
+  seed: number, augments = true, gameId = '', startedAt = 0, me = HUMAN, remote = false,
+  /** Each seat's own deck. Null for a quick game, from one shared pile. */
+  decks: string[][] | null = null,
+): Session {
+  const { game, aug } = createMatch({ players: 2, seed }, {
+    enabled: augments, ...(augments && decks ? { delivery: 'ownDecks' as const, decks } : {}),
+  });
   return {
     game,
     aug,
@@ -253,6 +259,27 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         });
         break;
       }
+      case 'peeked':
+        if (step.played) {
+          s.announcement = step.played = {
+            ...step.played,
+            detail: e.player === me ? `You saw the ${cardText(e.card)}.` : 'They saw one of your cards.',
+          };
+        }
+        log({
+          kind: 'info', player: e.player,
+          text: e.player === me ? `You saw the ${cardText(e.card)} in your opponent's hand.` : 'Opponent saw one of your cards.',
+        });
+        break;
+      case 'cardSwapped':
+        if (step.played && e.player === me) {
+          s.announcement = step.played = { ...step.played, detail: `You swapped the ${cardText(e.from)} for the ${cardText(e.to)}.` };
+        }
+        log({
+          kind: 'info', player: e.player,
+          text: e.player === me ? `You swapped the ${cardText(e.from)} for the ${cardText(e.to)}.` : 'Opponent swapped a card.',
+        });
+        break;
       case 'augmentDropped':
         log({
           kind: 'info', player: e.player,

@@ -1,0 +1,22 @@
+{
+  "id": "stepping-stones",
+  "name": "Stepping Stones",
+  "text": "Play on your turn in pegging. Your next run this round pays 3 more.",
+  "summary": "The next run in pegging pays 3 more.",
+  "window": "pegging",
+  "duration": "thisRound",
+  "effect": {
+    "handler": "nextPeg",
+    "kinds": [
+      "run"
+    ],
+    "points": 3,
+    "once": true
+  },
+  "rarity": "common",
+  "worth": 1.3,
+  "tags": [
+    "base",
+    "pegging"
+  ]
+}

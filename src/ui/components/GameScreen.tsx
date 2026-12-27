@@ -1,6 +1,6 @@
 import { WheelEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, isHouseRule, nextMatchAuto, pendingInMatch,
+  HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, handlerFor, isHouseRule, nextMatchAuto, offerFor, pendingInMatch,
   playableAugments, rulesFull, windowBlockers,
 } from '../../augments';
 import { cardText, sortCards } from '../../engine/cards';
@@ -112,6 +112,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   const [ace, setAce] = useState<string | null>(null);
   /** A House Rule waiting to be told which other one makes way for it. */
   const [incoming, setIncoming] = useState<number | null>(null);
+  /** An augment waiting to be told which playing card it acts on. */
+  const [swapping, setSwapping] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const match = useMemo(() => matchOf(session), [session.game, session.aug]);
   /** Play at a shared table has stopped: someone ended it, or it ran out of time. */
@@ -129,7 +131,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   }, [dispatch, send]);
 
   // A question half asked does not outlive the moment it was asked in.
-  useEffect(() => { setAce(null); setIncoming(null); }, [session.step]);
+  useEffect(() => { setAce(null); setIncoming(null); setSwapping(null); }, [session.step]);
 
   // Clear the discard selection whenever the phase moves on.
   useEffect(() => setSelected([]), [game.phase, game.round]);
@@ -188,7 +190,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
       next = { type: 'engine', action: auto };
     } else if (!session.remote && pendingInMatch(match).includes(them)) {
       next = { type: 'ai', player: them, level: settings.level };
-      delay = dropNeed(match, them) > 0 ? 600 : game.phase === 'discard' ? 1500 : game.phase === 'count' ? 2200 : 1000;
+      delay = dropNeed(match, them) > 0 || offerFor(match, them).length > 0 ? 600 : game.phase === 'discard' ? 1500 : game.phase === 'count' ? 2200 : 1000;
     }
     if (!next) return;
     delay = (delay + beat) * speed;
@@ -253,11 +255,13 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   const need = discardNeed(game, me);
   /** Augments held beyond the limit. They go before anything else. */
   const over = dropNeed(match, me);
-  const discarding = phase === 'discard' && need > 0 && over === 0;
+  /** Cards from the player's own deck, to keep one of. This comes before everything else. */
+  const offer = offerFor(match, me);
+  const discarding = phase === 'discard' && need > 0 && over === 0 && offer.length === 0;
   /** An augment has left the player owing the opponent a card. */
   const owed = session.aug.pending?.player === me ? session.aug.pending : null;
   const giving = owed !== null && !counting;
-  const pick = giving ? 1 : need;
+  const pick = giving || swapping !== null ? 1 : need;
   const showPile = phase === 'pegging' || (phase === 'gameOver' && game.countIndex === 0);
   const dealerIsMe = game.dealer === me;
   const cribIsMine = cribOwnerOf(game) === me;
@@ -305,7 +309,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
 
   const playAugment = (h: HeldAugment) => {
     setOpenAugment(null);
-    if (isHouseRule(augmentDef(h.id)) && rulesFull(session.aug)) setIncoming(h.uid);
+    if (handlerFor(augmentDef(h.id)).needsCard) setSwapping(h.uid);
+    else if (isHouseRule(augmentDef(h.id)) && rulesFull(session.aug)) setIncoming(h.uid);
     else engine({ type: 'augment', player: me, uid: h.uid });
   };
   const pass = () => engine({ type: 'pass', player: me });
@@ -336,7 +341,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   // ---- The prompt under the hand.
   let prompt = '';
   let button: { label: string; onClick: () => void; disabled?: boolean } | null = null;
-  if (over > 0) {
+  if (offer.length > 0) {
+    prompt = 'Choose an augment to keep';
+  } else if (over > 0) {
     prompt = `Drop ${over === 1 ? 'an augment' : `${over} augments`} first`;
   } else if (giving) {
     prompt = `You took the ${cardText(owed!.taken)}. Choose a card to give back`;
@@ -348,7 +355,14 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
   } else if (session.aug.pending) {
     prompt = 'Your opponent is choosing a card to give you…';
   } else if (phase === 'discard') {
-    if (discarding) {
+    if (discarding && swapping !== null) {
+      prompt = 'Tap the card to swap';
+      button = {
+        label: 'Swap it',
+        disabled: selected.length !== 1,
+        onClick: () => engine({ type: 'augment', player: me, uid: swapping, card: selected[0] }),
+      };
+    } else if (discarding) {
       prompt = `Choose ${need} ${need === 1 ? 'card' : 'cards'} for ${dealerIsMe ? 'your' : "your opponent's"} crib`;
       button = {
         label: 'Send to crib',
@@ -476,7 +490,9 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
         {banner(them)}
         {seat(them)}
         <div className="hand opp-hand">
-          {game.hands[them].map((card) => <CardView key={card.id} card={card} faceDown />)}
+          {game.hands[them].map((card) => (
+            <CardView key={card.id} card={card} faceDown={!session.aug.peeks.some((p) => p.player === me && p.card === card.id)} />
+          ))}
         </div>
       </section>
 
@@ -594,7 +610,8 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
                 Play as {high ? game.rules.aceHigh : 1}
               </button>
             ))}
-            {(myTurn || discarding) && !giving && !ace && distinctAugments(canPlay).map(({ held: h, copies }) => (
+            {swapping !== null && <button type="button" className="btn" onClick={() => setSwapping(null)}>Cancel</button>}
+            {(myTurn || discarding) && !giving && !ace && swapping === null && distinctAugments(canPlay).map(({ held: h, copies }) => (
               <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>
                 ✦ {augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}
               </button>
@@ -633,6 +650,16 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
           again={!net ? 'Play again' : waiting?.action?.type === 'newGame' ? 'Join the rematch' : net.busy ? 'Asking…' : 'Rematch'}
           onAgain={() => (waiting?.action?.type === 'newGame' ? advance?.() : onNewGame())}
           onFeedback={() => setShowFeedback(true)} />
+      )}
+      {offer.length > 0 && !cutShort && !showMenu && !showFeedback && !showLog && !opened && (
+        <AugmentPick key={offer[0].uid} title="Keep one" hint="The others go to your discards."
+          held={offer} pick={1} fresh={NONE} label="Keep it"
+          note={held.length > 0 ? `You hold ${held.map((h) => augmentDef(h.id).name).join(', ')}.` : undefined}
+          onPick={([uid]) => engine({ type: 'choose', player: me, uid })}>
+          {canPlay.slice(0, 1).map((h) => (
+            <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>✦ {augmentDef(h.id).name}</button>
+          ))}
+        </AugmentPick>
       )}
       {over > 0 && !cutShort && !showMenu && !showFeedback && !showLog && !opened && (
         <AugmentPick key={game.round} title={`You can hold ${session.aug.config.handLimit}`}

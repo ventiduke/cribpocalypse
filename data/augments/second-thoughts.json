@@ -1,0 +1,17 @@
+{
+  "id": "second-thoughts",
+  "name": "Second Thoughts",
+  "text": "Play before you throw. Swap one of your cards for the top card of the pack.",
+  "summary": "One card is swapped for the top of the pack.",
+  "window": "discard",
+  "duration": "instant",
+  "effect": {
+    "handler": "swapForTop"
+  },
+  "rarity": "common",
+  "worth": 1.3,
+  "tags": [
+    "base",
+    "cards"
+  ]
+}

@@ -13,6 +13,12 @@ import { cutterOf } from '../engine/game';
 /** What can be written to a table's list of moves. */
 export type TableAction =
   | MatchAction
+  /**
+   * Says what is being played, before the first deal at a table with augments.
+   * The player who opened it goes first: null for a quick game from the shared
+   * pile, or their deck (see `encodeDeck`), which the other answers with theirs.
+   */
+  | { type: 'setup'; player: number; deck: string | null }
   /** Starts the next game at the same table. Only once a game is over. */
   | { type: 'newGame'; seed: number }
   /** Ends play at this table for both players, whatever the state of the game. Nothing after it counts. */
@@ -124,12 +130,18 @@ export function decodeAction(text: string): TableAction | null {
       if (!seat(raw.player) || !whole(raw.uid, 100000)) return null;
       return {
         type: 'augment', player: raw.player, uid: raw.uid, ...(whole(raw.replace, 100000) ? { replace: raw.replace } : {}),
+        ...(cardId(raw.card) ? { card: raw.card } : {}),
       };
+    case 'choose':
+      return seat(raw.player) && whole(raw.uid, 100000) ? { type: 'choose', player: raw.player, uid: raw.uid } : null;
     case 'drop': {
       const uids = raw.uids;
       if (!seat(raw.player) || !Array.isArray(uids) || uids.length > 20 || !uids.every((u) => whole(u, 100000))) return null;
       return { type: 'drop', player: raw.player, uids: [...uids] };
     }
+    case 'setup':
+      if (!seat(raw.player) || !(raw.deck === null || (typeof raw.deck === 'string' && raw.deck.length <= 100))) return null;
+      return { type: 'setup', player: raw.player, deck: raw.deck };
     case 'pass':
       return seat(raw.player) ? { type: 'pass', player: raw.player } : null;
     case 'newGame':
@@ -148,6 +160,8 @@ export function allowedFrom(match: Match, from: number, action: TableAction): bo
   if (action.type === 'end') return true;
   // Whether time has run out is for the table to judge: it knows when each move was stored.
   if (action.type === 'timeout') return false;
+  // So is what is being played.
+  if (action.type === 'setup') return false;
   if (action.type === 'newGame') return match.game.phase === 'gameOver';
   if ('player' in action && action.player !== from) return false;
   // The starter is cut by the non-dealer, at the card they picked.

@@ -79,6 +79,9 @@ export function chooseMatchAction(
       const double = bestDoublePlay(view);
       if (double) return [playAction(player, { card: double.first, high: double.high }), rng];
     }
+    // A card seen in the other hand is a reply that will come.
+    const known = match.aug.peeks.filter((p) => p.player === player).map((p) => p.card);
+    if (level === 'hard' && known.length > 0) return [playAction(player, estimatePlays(view, known)[0]), rng];
     // A card that scores double should be the one that scores most.
     if (match.aug.active.some((e) => e.player === player && e.playsLeft !== undefined)) {
       return [playAction(player, greedyOption(view)), rng];

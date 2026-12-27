@@ -1,0 +1,105 @@
+{
+  "size": 30,
+  "copies": {
+    "common": 3,
+    "uncommon": 2,
+    "rare": 1
+  },
+  "houseRules": 4,
+  "starter": {
+    "name": "First deck",
+    "cards": {
+      "small-change": 2,
+      "lucky-fifteen": 3,
+      "matching-socks": 3,
+      "stepping-stones": 2,
+      "last-word": 1,
+      "face-value": 2,
+      "low-ball": 2,
+      "rainy-day": 2,
+      "crib-note": 2,
+      "bad-neighbour": 1,
+      "sneak-peek": 1,
+      "second-thoughts": 1,
+      "recut": 2,
+      "double-down": 2,
+      "twinsies": 2,
+      "double-tap": 1,
+      "her-ears": 1
+    }
+  },
+  "house": [
+    {
+      "name": "Peg Leg",
+      "cards": {
+        "double-down": 3,
+        "double-tap": 3,
+        "double-trouble": 3,
+        "skip-the-line": 2,
+        "lucky-fifteen": 3,
+        "matching-socks": 2,
+        "stepping-stones": 1,
+        "sticky-fingers": 2,
+        "twinsies": 2,
+        "recut": 2,
+        "keen-interest": 2,
+        "the-burner": 1,
+        "courtesy-flush": 1,
+        "aces-high-or-low": 1,
+        "photo-finish": 1,
+        "sneak-peek": 1
+      },
+      "levels": [
+        "medium"
+      ]
+    },
+    {
+      "name": "Crib Baron",
+      "cards": {
+        "captain": 1,
+        "mitosis": 1,
+        "recut": 3,
+        "twinsies": 3,
+        "crib-note": 3,
+        "bad-neighbour": 1,
+        "the-turn": 1,
+        "her-ears": 1,
+        "sticky-fingers": 2,
+        "finders-keepers": 1,
+        "face-value": 3,
+        "low-ball": 2,
+        "double-down": 3,
+        "keen-interest": 2,
+        "second-thoughts": 2,
+        "the-burner": 1
+      },
+      "levels": [
+        "medium",
+        "hard"
+      ]
+    },
+    {
+      "name": "Black Tie",
+      "cards": {
+        "suit-up": 1,
+        "flush-with-points": 2,
+        "sticky-fingers": 2,
+        "mitosis": 1,
+        "twinsies": 3,
+        "recut": 3,
+        "all-reds": 1,
+        "courtesy-flush": 1,
+        "double-down": 3,
+        "double-tap": 3,
+        "captain": 1,
+        "rainy-day": 3,
+        "second-thoughts": 2,
+        "the-burner": 2,
+        "keen-interest": 2
+      },
+      "levels": [
+        "hard"
+      ]
+    }
+  ]
+}

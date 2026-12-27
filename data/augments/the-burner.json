@@ -1,0 +1,16 @@
+{
+  "id": "the-burner",
+  "name": "The Burner",
+  "text": "Play while choosing which card to keep. Your three cards are swapped for three new ones.",
+  "summary": "Three cards are swapped for three new ones.",
+  "window": "draft",
+  "duration": "instant",
+  "effect": {
+    "handler": "redrawOffer"
+  },
+  "rarity": "uncommon",
+  "worth": 1.2,
+  "tags": [
+    "deck"
+  ]
+}

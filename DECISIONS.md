@@ -16,3 +16,7 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | House Rules are played before the throw only. The quick game's deck has 2 copies of each, against 4 of other augments | Everyone chooses their throw knowing the rules |
 | 2026-12-27 | The table design is our own, not modelled on another game | Designer |
 | 2026-12-27 | An installed game keeps only the themes it has used, not all of them | Twelve themes would be about 6 MB |
+| 2026-12-27 | Base cards pay 1 to 3 points, more for a harder condition | Simulated. With every bonus at 1, most would never be worth keeping |
+| 2026-12-27 | Suit Up pays 6, was 8, and is rare | It paid about 7 points a play, against about 3 for most cards. Now about 5.6 |
+| 2026-12-27 | Two phones: each deck goes in as one of the table's first moves | Needs no new Firebase rules, so nothing to paste into the console |
+| 2026-12-27 | The computer's deck depends on its level: the first deck, then Peg Leg or Crib Baron, then Crib Baron or Black Tie | A new player's deck wins about 4 in 10 against the middle ones |

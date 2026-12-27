@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
 import { Home } from './components/Home';
+import { houseDeck } from '../augments';
+import { Decks } from './components/Decks';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
 import { Lobby } from './components/Lobby';
 import { Notes } from './components/Notes';
@@ -11,13 +13,13 @@ import { syncProfile } from './profile';
 import { gameReport } from './report';
 import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
 import { cleanCode, isCode } from '../online';
-import { SessionAction, newSession, reduceSession } from './session';
+import { HUMAN, SessionAction, newSession, reduceSession } from './session';
 import {
-  AppState, Settings, loadApp, loadBest, markReported, randomSeed, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
+  AppState, Settings, loadApp, loadBest, markReported, randomSeed, playDeck, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | Drill;
+type Screen = 'home' | 'decks' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
@@ -31,14 +33,18 @@ function firstScreen(): Screen {
 }
 
 type AppAction =
-  | { type: 'new'; seed: number; id: string; at: number }
+  | { type: 'new'; seed: number; id: string; at: number; deck: string[] }
   | { type: 'session'; action: SessionAction }
   | { type: 'settings'; patch: Partial<Settings> };
 
 function reduce(state: AppState, a: AppAction): AppState {
   switch (a.type) {
     case 'new':
-      return { ...state, session: newSession(a.seed, state.settings.augments, a.id, a.at) };
+    {
+      const { augments, decks, level } = state.settings;
+      const own = decks ? [a.deck, houseDeck(level, a.seed).cards] : null;
+      return { ...state, session: newSession(a.seed, augments, a.id, a.at, HUMAN, false, own) };
+    }
     case 'session': {
       if (!state.session) return state;
       const session = reduceSession(state.session, a.action);
@@ -91,7 +97,7 @@ export function App() {
   const sessionDispatch = useCallback((action: SessionAction) => dispatch({ type: 'session', action }), []);
   const onSettings = useCallback((patch: Partial<Settings>) => dispatch({ type: 'settings', patch }), []);
   const newGame = useCallback(() => {
-    dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now() });
+    dispatch({ type: 'new', seed: randomSeed(), id: newId(), at: Date.now(), deck: playDeck() });
     setScreen('game');
   }, []);
   const goHome = useCallback(() => {
@@ -119,6 +125,7 @@ export function App() {
     return <DiscardTrainer sound={state.settings.sound} best={best.discard} onBest={onDiscardBest} onExit={goHome} />;
   }
 
+  if (screen === 'decks') return <Decks onExit={goHome} />;
   if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
   if (screen === 'notes') return <Notes onExit={goHome} />;
   if (screen === 'lobby') return <Lobby settings={state.settings} code={joinCode()} onSeated={sit} onExit={goHome} />;
@@ -130,7 +137,8 @@ export function App() {
     return (
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
         onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
-        onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')} />
+        onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
+        onDecks={() => setScreen('decks')} />
     );
   }
   return (
