@@ -82,8 +82,8 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
         <h1>Cribpocalypse</h1>
         {resumable || bigOn ? (
           <div className="title-continue">
-            {resumable && <button type="button" className="btn primary" onClick={onContinue}>Continue game&ensp;{resumable.game.scores[0]}–{resumable.game.scores[1]}</button>}
-            {bigOn && <button type="button" className="btn primary" onClick={onContinueBig}>Continue table of {bigOn.scores.length}&ensp;{bigOn.scores[0]}</button>}
+            {resumable && <button type="button" className="btn primary" onClick={onContinue}>{bigOn ? 'Game' : 'Continue game'}&ensp;{resumable.game.scores[0]}–{resumable.game.scores[1]}</button>}
+            {bigOn && <button type="button" className="btn primary" onClick={onContinueBig}>{resumable ? 'Table' : 'Continue table'} of {bigOn.scores.length}, at {bigOn.scores[0]}</button>}
           </div>
         ) : <p className="tagline">Cribbage, with cards that bend the rules.</p>}
       </header>
@@ -100,11 +100,9 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
         <Sheet label="Play" className="play-sheet" onClose={close}>
           <SheetHead title="Play" onClose={close} note={friend ? '' : table ? bigOn ? `This replaces your table of ${bigOn.scores.length}` : ''
             : resumable ? `This replaces your game at ${resumable.game.scores[0]}–${resumable.game.scores[1]}` : ''} />
-          <Segmented label="Who with" value={friend ? 'friend' : settings.level} options={[...LEVEL_OPTIONS, ['friend', 'A friend']] as const}
+          <Segmented label="Who with" value={friend ? 'friend' : settings.level} options={[...LEVEL_OPTIONS, ['friend', 'Friends']] as const}
             onChange={(v) => { setFriend(v === 'friend'); if (v !== 'friend') onSettings({ level: v }); }} />
-          {!friend && (
-            <Segmented label="Players" value={String(settings.players)} options={PLAYER_OPTIONS} onChange={(v) => onSettings({ players: Number(v) })} />
-          )}
+          <Segmented label="Players" value={String(settings.players)} options={PLAYER_OPTIONS} onChange={(v) => onSettings({ players: Number(v) })} />
           <Segmented label="Augments" value={!settings.augments ? 'off' : settings.decks ? 'decks' : 'quick'} options={AUGMENT_OPTIONS}
             onChange={(v) => onSettings({ augments: v !== 'off', decks: v === 'decks' })} />
           <div className="play-foot">
@@ -114,8 +112,8 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
                 <span>{ready ? `${DECK_SIZE} cards` : deck.length < DECK_SIZE ? `${deck.length} of ${DECK_SIZE}: the First deck is used until it is full` : 'It has locked cards, so the First deck is used'}</span>
                 <em>Change ›</em>
               </button>
-            ) : <p className="muted small">{!settings.augments ? 'Plain cribbage, no augments.' : table && !friend ? 'Everyone gets a random deck.' : 'Both players draw from one shared pile.'}</p>}
-            <button type="button" className="btn primary" onClick={friend ? onFriend : onNew}>{friend ? 'Find your friend' : 'Deal'}</button>
+            ) : <p className="muted small">{!settings.augments ? 'Plain cribbage, no augments.' : table ? 'Everyone gets a random deck.' : 'Both players draw from one shared pile.'}</p>}
+            <button type="button" className="btn primary" onClick={friend ? onFriend : onNew}>{friend ? table ? 'Find your friends' : 'Find your friend' : 'Deal'}</button>
           </div>
         </Sheet>
       )}

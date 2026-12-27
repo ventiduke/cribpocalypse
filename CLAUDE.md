@@ -27,7 +27,7 @@ site plus a Firebase project.
 | `src/ai/` | Computer players. They see only what a player could see |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/big/`, `data/big.json` | The big table, 3 to 8 players: deals, pairs, cribs and the score. Each pair is an ordinary match |
-| `src/online/`, `src/ui/table.ts` | Two phones. Both replay the same list of moves |
+| `src/online/`, `src/ui/table.ts`, `src/ui/bigTable.ts` | Two phones, or up to eight. All replay the same list of moves |
 | `src/theme/`, `data/themes/` | Looks and sounds as data |
 | `data/boards/`, `art/boards/` | Board shapes: an outline, and the line the pegs follow. `python scripts/board.py <id>` makes the picture, in Blender |
 | `sim/` | The simulator |

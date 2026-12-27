@@ -2,7 +2,7 @@
 // for two, and everyone else is a small score along the edge. The rules are in
 // src/big; this file shows them one step at a time and passes on taps.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, handlerFor, isHouseRule, offerFor, playableAugments, rulesFull,
   windowBlockers,
@@ -72,7 +72,23 @@ export function BigSolo({ start, settings, onSettings, onNewGame, onHome }: {
   );
 }
 
+/** A table shared with other phones. */
+export interface BigNet {
+  code: string;
+  /** A move of this device's is on its way. */
+  busy: boolean;
+  slow: boolean;
+  /** The computer is playing for this player. */
+  away: boolean;
+  back: () => void;
+  /** Someone who has kept the table waiting long enough for the computer to take over, or null. */
+  late: number | null;
+  playOn: (who: number) => void;
+  leave: () => void;
+}
+
 interface Props {
+  net?: BigNet;
   me: number;
   /** What each seat is called. */
   names: readonly string[];
@@ -87,7 +103,7 @@ interface Props {
   onHome: () => void;
 }
 
-export function BigGame({ me, names, line, advance, act, settings, onSettings, earned, onNewGame, onHome }: Props) {
+export function BigGame({ net, me, names, line, advance, act, settings, onSettings, earned, onNewGame, onHome }: Props) {
   const state = line[0].state;
   const speed = SPEED_FACTOR[settings.speed];
   const n = names.length;
@@ -121,6 +137,8 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
     const timer = setTimeout(advance, pace(state, next, me) * speed);
     return () => clearTimeout(timer);
   }, [state, next, paused, speed, me, advance]);
+
+  useEffect(() => { if (state.phase !== 'over') setSeenLast(false); }, [state.phase]);
 
   // ---- What is said, and heard.
   const [said, setSaid] = useState<(Said & { id: number }) | null>(null);
@@ -157,7 +175,7 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
 
   // ---- Whose move it is. Nothing can be tapped while something in this group is still to be shown.
   const settled = !line.slice(1).some(({ state: s }) => s.last.group === group || s.last.group < 0 || s.phase !== state.phase);
-  const mine = settled && owed(state).includes(me);
+  const mine = settled && !net?.busy && state.seats[me] === 'person' && owed(state).includes(me);
   const move = (action: MatchAction) => act({ type: 'move', seat: me, action });
 
   const { phase } = state;
@@ -208,6 +226,7 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
 
   // ---- The prompt.
   const list = (who: number[]) => (who.length === 1 ? name(who[0]) : who.length === 2 ? `${name(who[0])} and ${name(who[1])}` : `${who.length} players`);
+  // Computers never keep anyone waiting for long, so once a round is over only people are waited for.
   const waiting = owed(state).filter((seat) => seat !== me);
   const groupDone = phase === 'peg' && game.phase !== 'pegging';
   let prompt = '';
@@ -231,9 +250,17 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
     if (game.peg.awaitingReset) prompt = game.peg.count === 31 ? 'Thirty-one. The count starts again.' : `Nobody can play. The count stops at ${game.peg.count}.`;
     else if (myTurn && ace) prompt = `Your ace: 1 or ${game.rules.aceHigh}?`;
     else if (myTurn) prompt = game.peg.again === player ? 'Your turn. You play again after this card.' : game.peg.count === 0 ? 'Your lead. Tap a card to play it.' : 'Your turn. Tap a card to play it.';
-    else if (aug.pending) prompt = `${name(seats[aug.pending.player])} is choosing a card to give back…`;
-    else if (game.peg.turn >= 0 && !mine) prompt = `${name(seats[game.peg.turn])} is thinking…`;
+    else if (aug.pending && aug.pending.player !== player) prompt = `${name(seats[aug.pending.player])} is choosing a card to give back…`;
+    else if (game.peg.turn >= 0 && game.peg.turn !== player) prompt = `${name(seats[game.peg.turn])} is thinking…`;
   } else if (phase === 'count') prompt = 'Counting the hands…';
+  if (net?.away) {
+    prompt = 'The computer is playing for you.';
+    button = { label: 'Play on myself', disabled: net.busy, onClick: net.back };
+  }
+  if (net?.slow) prompt = 'Trouble reaching the table. Still trying…';
+  const late = net && net.late !== null && !mine ? (
+    <button type="button" className="btn" disabled={net.busy} onClick={() => net.playOn(net.late!)}>Play on without {name(net.late)}</button>
+  ) : null;
 
   const starter = game.starter;
   const second = game.extraStarter;
@@ -392,6 +419,7 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
               </button>
             ))}
             {swapping !== null && <button type="button" className="btn" onClick={() => setSwapping(null)}>Cancel</button>}
+            {late}
             {(myTurn || discarding) && !giving && !ace && swapping === null && distinctAugments(canPlay).map(({ held: h, copies }) => (
               <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>✦ {augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}</button>
             ))}
@@ -424,13 +452,13 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
           onChoose={(swap) => move({ type: 'hiddenCard', player, swap })} />
       )}
 
-      {(phase === 'summary' || (finished && counted && !seenLast)) && clear && (
-        <RoundTable state={state} me={me} name={name} color={color} waiting={state.ready.includes(me) ? waiting : null}
+      {((phase === 'summary' && !net?.away) || (finished && counted && !seenLast)) && clear && (
+        <RoundTable state={state} me={me} name={name} color={color} waiting={state.ready.includes(me) || net?.busy ? waiting : null} late={late}
           label={phase === 'over' ? 'See the result' : 'Next round'}
           onNext={() => (phase === 'over' ? setSeenLast(true) : act({ type: 'ready', seat: me }))} />
       )}
       {finished && (seenLast || !counted) && open !== 'feedback' && (
-        <BigOver state={state} me={me} name={name} color={color} earned={earned} onNewGame={onNewGame} onHome={onHome} onFeedback={() => setOpen('feedback')} />
+        <BigOver state={state} me={me} name={name} color={color} earned={earned} again={!net ? 'Play again' : net.busy ? 'Asking…' : 'Another game'} onNewGame={onNewGame} onHome={onHome} onFeedback={() => setOpen('feedback')} />
       )}
       {open === 'scores' && (
         <Sheet label="Scores" className="big-scores" onClose={() => setOpen(null)}>
@@ -444,7 +472,7 @@ export function BigGame({ me, names, line, advance, act, settings, onSettings, e
       )}
       {opened && <AugmentSheet held={opened} playable={playable.has(opened.uid)} onPlay={() => playAugment(opened)} onClose={() => setOpenAugment(null)} />}
       {open === 'menu' && (
-        <Menu settings={settings} onChange={onSettings} onClose={() => setOpen(null)} fixedLevel onNew={() => { setOpen(null); onNewGame(); }} onHome={onHome} onFeedback={() => setOpen('feedback')} />
+        <Menu settings={settings} onChange={onSettings} onClose={() => setOpen(null)} fixedLevel table={net?.code} onLeave={net?.leave} onNew={() => { setOpen(null); onNewGame(); }} onHome={onHome} onFeedback={() => setOpen('feedback')} />
       )}
       {open === 'feedback' && <FeedbackSheet where={`big:${n}:${phase}`} session={null} settings={settings} onClose={() => setOpen(null)} />}
     </div>
@@ -512,7 +540,7 @@ function Counted({ title, what }: { title: string; what: CountedHand }) {
 }
 
 /** The end of a round: one player's cards in full, yours to begin with, and everybody's points. */
-function RoundTable({ state, me, name, color, label, waiting, onNext }: TableProps & { label: string; waiting: number[] | null; onNext: () => void }) {
+function RoundTable({ state, me, name, color, label, waiting, late, onNext }: TableProps & { label: string; late: ReactNode; waiting: number[] | null; onNext: () => void }) {
   const [seat, setSeat] = useState(me);
   const row = state.rows[seat];
   const n = state.rows.length;
@@ -529,15 +557,15 @@ function RoundTable({ state, me, name, color, label, waiting, onNext }: TablePro
         <button type="button" className="btn" onClick={() => setSeat((seat + n - 1) % n)} aria-label="The player before">‹</button>
         <button type="button" className="btn" onClick={() => setSeat((seat + 1) % n)} aria-label="The next player">›</button>
         {waiting
-          ? <span className="muted">Waiting for {waiting.map(name).join(', ')}…</span>
+          ? <><span className="muted">{waiting.length > 0 ? `Waiting for ${waiting.map(name).join(', ')}…` : 'Dealing…'}</span>{late}</>
           : <button type="button" className="btn primary" onClick={onNext}>{label}</button>}
       </div>
     </Sheet>
   );
 }
 
-function BigOver({ state, me, name, color, earned, onNewGame, onHome, onFeedback }: TableProps & {
-  earned?: Earned; onNewGame: () => void; onHome: () => void; onFeedback: () => void;
+function BigOver({ state, me, name, color, earned, again, onNewGame, onHome, onFeedback }: TableProps & {
+  earned?: Earned; again: string; onNewGame: () => void; onHome: () => void; onFeedback: () => void;
 }) {
   const won = state.winner === me;
   const place = standings(state).find((r) => r.seat === me)!.place;
@@ -555,7 +583,7 @@ function BigOver({ state, me, name, color, earned, onNewGame, onHome, onFeedback
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
-        <button type="button" className="btn primary" onClick={onNewGame}>Play again</button>
+        <button type="button" className="btn primary" onClick={onNewGame}>{again}</button>
       </div>
     </Sheet>
   );

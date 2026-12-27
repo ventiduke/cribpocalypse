@@ -14,6 +14,8 @@ export type { GameReport, StoredGame } from './games';
 export { CloudError, classify } from './client';
 export { ROOM_VERSION, rooms } from './rooms';
 export type { RoomInfo, RoomMove, Rooms } from './rooms';
+export { TABLE_VERSION, tables } from './tables';
+export type { TableInfo, Tables } from './tables';
 export type { CloudClient, CloudFailure } from './client';
 export { MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, OWN_ID, deviceStore, enqueue, flush } from './outbox';
 export { PROFILE_LIMITS, PROFILE_VERSION, profileDoc, storedProfile } from './profiles';

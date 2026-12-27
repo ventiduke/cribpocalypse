@@ -90,12 +90,12 @@ export function encodeAction(action: TableAction): string {
   return JSON.stringify(action);
 }
 
-const seat = (v: unknown): v is number => v === 0 || v === 1;
 const whole = (v: unknown, most: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= most;
 const cardId = (v: unknown): v is string => typeof v === 'string' && /^[A-Z0-9]{2,3}$/.test(v);
 
-/** Reads a move back, keeping only the fields an action of its kind has. Null if it is not a move. */
-export function decodeAction(text: string): TableAction | null {
+/** Reads a move back, keeping only the fields an action of its kind has. Null if it is not a move. A group at a big table may have three players. */
+export function decodeAction(text: string, players = 2): TableAction | null {
+  const seat = (v: unknown): v is number => whole(v, players - 1);
   if (typeof text !== 'string' || text.length > ACTION_LIMIT) return null;
   let raw: Record<string, unknown>;
   try {

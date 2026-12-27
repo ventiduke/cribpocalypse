@@ -25,7 +25,9 @@ export type BigAction =
   /** Has seen the scores and is ready for the next round. */
   | { type: 'ready'; seat: number }
   /** A person has gone: the computer plays on for them. */
-  | { type: 'leave'; seat: number };
+  | { type: 'leave'; seat: number }
+  /** They are back, and play for themselves again. */
+  | { type: 'return'; seat: number };
 
 /** Chooses for computer players. Passed in, because this layer knows nothing about how they think. */
 export interface Brain {
@@ -233,6 +235,11 @@ export function applyBig(state: BigState, action: BigAction): BigState {
     if (state.seats[seat] !== 'person') fail('that seat is already played by the computer');
     return { ...state, seats: state.seats.map((s, i) => (i === seat ? 'medium' : s)), last: { group: -1, events: [] } };
   }
+  if (action.type === 'return') {
+    if (state.config.seats[seat] !== 'person' || state.seats[seat] === 'person') fail('nobody is away from that seat');
+    return { ...state, seats: state.seats.map((s, i) => (i === seat ? 'person' : s)), last: { group: -1, events: [] } };
+  }
+  if (state.seats[seat] !== 'person') fail('the computer plays that seat');
   if (state.phase === 'over') fail('the game is over');
   if (action.type === 'ready') {
     if (state.phase !== 'summary' || state.ready.includes(seat)) fail('there is nothing to be ready for');
