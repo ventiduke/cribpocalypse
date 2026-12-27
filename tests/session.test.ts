@@ -52,7 +52,8 @@ describe('play session', () => {
 
   test('a whole game with augments runs, and augments get drawn and played', () => {
     const s = playOut(6, true);
-    expect(s.game.scores[s.game.winner!]).toBe(121);
+    // Past 121 when Photo Finish is in force.
+    expect(s.game.scores[s.game.winner!]).toBeGreaterThanOrEqual(121);
     expect(s.log.some((e) => /drew/.test(e.text))).toBe(true);
     expect(s.stats[0].augmentsPlayed + s.stats[1].augmentsPlayed).toBeGreaterThan(0);
   });

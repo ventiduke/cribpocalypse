@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AI_LEVELS, AiLevel } from '../../ai';
-import { AugmentDef, HeldAugment, augmentDef } from '../../augments';
-import { Card } from '../../engine/cards';
+import { ActiveEffect, AugmentDef, HeldAugment, augmentDef, isHouseRule } from '../../augments';
+import { Card, cardText } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
 import { cssUrl, useArt } from '../look';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
@@ -138,7 +138,7 @@ export function CountPanel({ me, event, stepMs, recut, onRevealed, onContinue }:
       same.points += item.points;
       same.now ||= now;
     } else {
-      chips.push({ label: item.label, count: 1, points: item.points, aug: item.kind === 'augment', now });
+      chips.push({ label: item.label, count: 1, points: item.points, aug: item.kind === 'augment' || item.byRule !== undefined, now });
     }
   });
 
@@ -469,7 +469,7 @@ export function AugmentCard({ def }: { def: AugmentDef }) {
       <span className="aug-when">{windowsText(def)}</span>
       <h3>{def.name}</h3>
       <p>{def.text}</p>
-      <span className="aug-rarity">{def.rarity}</span>
+      <span className="aug-rarity">{isHouseRule(def) ? 'House Rule' : def.rarity}</span>
     </div>
   );
 }
@@ -497,14 +497,16 @@ export function AugmentSheet({ held, playable, onPlay, onClose }: {
  * Choosing among augments: which to drop, when there are too many to hold. The
  * player's cards stay in view underneath, since they bear on the choice.
  */
-export function AugmentPick({ title, hint, held, pick, fresh, label, onPick }: {
-  title: string; hint: string; held: HeldAugment[];
+export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onCancel }: {
+  title: string; hint: string; held: readonly HeldAugment[];
   /** How many must be picked. */
   pick: number;
   /** The ones that have just arrived. */
   fresh: ReadonlySet<number>;
   label: string;
   onPick: (uids: number[]) => void;
+  /** Backs out, where the choice is not forced. */
+  onCancel?: () => void;
 }) {
   const [picked, setPicked] = useState<number[]>([]);
   const toggle = (uid: number) => setPicked((cur) => (
@@ -515,6 +517,7 @@ export function AugmentPick({ title, hint, held, pick, fresh, label, onPick }: {
         <div className="pick-head">
           <h2>{title}</h2>
           <p>{hint}</p>
+          {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel</button>}
           <button type="button" className="btn primary" disabled={picked.length !== pick} onClick={() => onPick(picked)}>{label}</button>
         </div>
         <div className="pick-row">
@@ -534,6 +537,87 @@ export function AugmentPick({ title, hint, held, pick, fresh, label, onPick }: {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The House Rules in force, by name, where everyone can see them. A tap explains them. */
+export function RuleStrip({ rules, onOpen }: { rules: readonly ActiveEffect[]; onOpen: () => void }) {
+  if (rules.length === 0) return null;
+  const names = rules.map((rule) => augmentDef(rule.id).name);
+  return (
+    <button type="button" className="rule-strip" onClick={onOpen} aria-label={`House Rules in force: ${names.join(', ')}`}>
+      {rules.map((rule, i) => (
+        <span key={rule.uid} className="rule-chip"><AugmentArt id={rule.id} /><b>{names[i]}</b></span>
+      ))}
+      <em>{rules.length}</em>
+    </button>
+  );
+}
+
+/** What each House Rule in force does, and who brought it in. */
+export function RuleSheet({ me, rules, limit, onClose }: {
+  me: number; rules: readonly ActiveEffect[]; limit: number; onClose: () => void;
+}) {
+  return (
+    <Sheet label="House Rules" className="rule-sheet" onClose={onClose}>
+      <h2>House Rules</h2>
+      <p className="muted small">They last all game, and bind both players. At most {limit} at once.</p>
+      <ul>
+        {rules.map((rule) => (
+          <li key={rule.uid}>
+            <AugmentArt id={rule.id} />
+            <b>{augmentDef(rule.id).name}</b>
+            <small>{rule.player < 0 ? 'from the start' : rule.player === me ? 'yours' : 'your opponent\'s'}</small>
+            <span>{augmentDef(rule.id).summary}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="btn primary" onClick={onClose}>Close</button>
+    </Sheet>
+  );
+}
+
+/**
+ * The Turn: three cards of the crib are up and the fourth is not. Its owner
+ * keeps it or swaps it unseen. The cards they threw are listed, because that
+ * is how they may know what it is.
+ */
+export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose }: {
+  me: number; owner: number;
+  crib: { shown: Card[]; hidden: Card; done: boolean };
+  starters: Card[];
+  /** What this player threw to the crib. */
+  thrown: Card[];
+  /** What was decided, once it has been. */
+  result: { swap: boolean; from?: Card; to?: Card } | null;
+  onChoose: (swap: boolean) => void;
+}) {
+  const mine = owner === me;
+  return (
+    <Sheet label="The Turn" className="turn-panel">
+      <h2>The Turn <span>· {possessive(owner, me).toLowerCase()} crib</span></h2>
+      <div className="count-row">
+        {crib.shown.map((card) => <CardView key={card.id} card={card} flip={false} />)}
+        <CardView key={crib.done ? crib.hidden.id : 'hidden'} card={crib.hidden} faceDown={!crib.done} flip={false} highlight={crib.done} />
+        <span className="count-plus">+</span>
+        {starters.map((card) => <CardView key={card.id} card={card} flip={false} className="starter-copy" />)}
+      </div>
+      {result ? (
+        <p role="status">{result.swap && result.from && result.to
+          ? `${nameOf(owner, me)} swapped the ${cardText(result.from)} for the ${cardText(result.to)}.`
+          : `${nameOf(owner, me)} kept the hidden card.`}</p>
+      ) : (
+        <>
+          {thrown.length > 0 && <p>You threw {thrown.map((c) => cardText(c)).join(' and ')}.</p>}
+          {mine ? (
+            <div className="row">
+              <button type="button" className="btn" onClick={() => onChoose(false)}>Keep it</button>
+              <button type="button" className="btn primary" onClick={() => onChoose(true)}>Swap it, unseen</button>
+            </div>
+          ) : <p className="muted small">Your opponent is deciding whether to swap the hidden card…</p>}
+        </>
+      )}
+    </Sheet>
   );
 }
 

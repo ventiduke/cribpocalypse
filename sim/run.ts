@@ -10,12 +10,13 @@
 //   --levels a,b     AI level by seat: easy, medium or hard (default medium for all)
 //   --augments       play with augments (shared deck, every augment in the pool)
 //   --pool a,b       augment ids to use; implies --augments
+//   --rules a,b      House Rules in force from the first deal; implies --augments
 //   --json FILE      also write one row per game as JSON
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AI_LEVELS, AiLevel } from '../src/ai';
-import { ALL_AUGMENT_IDS, AUGMENTS } from '../src/augments';
+import { ALL_AUGMENT_IDS, AUGMENTS, isHouseRule } from '../src/augments';
 import { simulate } from './simulate';
 
 function arg(name: string, fallback: string): string {
@@ -37,8 +38,14 @@ const pool = arg('pool', '').split(',').filter(Boolean);
 for (const id of pool) {
   if (!AUGMENTS[id]) throw new Error(`Unknown augment "${id}". Use ${ALL_AUGMENT_IDS.join(', ')}.`);
 }
-const withAugments = process.argv.includes('--augments') || pool.length > 0;
-const augments = withAugments ? { enabled: true, pool: pool.length ? pool : ALL_AUGMENT_IDS } : undefined;
+const rules = arg('rules', '').split(',').filter(Boolean);
+for (const id of rules) if (!AUGMENTS[id] || !isHouseRule(AUGMENTS[id])) throw new Error(`"${id}" is not a House Rule.`);
+const withAugments = process.argv.includes('--augments') || pool.length > 0 || rules.length > 0;
+const augments = withAugments ? {
+  enabled: true, startRules: rules,
+  // Rules alone: play with those and nothing else in the pack.
+  pool: pool.length || (rules.length && !process.argv.includes('--augments')) ? pool : ALL_AUGMENT_IDS,
+} : undefined;
 
 const started = Date.now();
 const { summary, results } = simulate({ games, seed, levels, players, augments });

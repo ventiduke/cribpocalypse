@@ -1,0 +1,327 @@
+import { describe, expect, test, vi } from 'vitest';
+import { chooseAugmentAction, chooseMatchAction } from '../src/ai';
+import {
+  AUGMENTS, Match, MatchAction, MatchEvent, applyMatchAction, createMatch, isHouseRule, nextMatchAuto,
+  pendingInMatch, playableAugments, rulesFor,
+} from '../src/augments';
+import { fullDeck, parseCard, parseCards } from '../src/engine/cards';
+import { GameEvent, GameState, legalPlays, setRules } from '../src/engine/game';
+import { scorePegPlay } from '../src/engine/pegging';
+import { seedRng, shuffle } from '../src/engine/rng';
+import { STANDARD_RULES, TableRules } from '../src/engine/rules';
+import { itemText, scoreCards, scoreCardsTotal } from '../src/engine/scoring';
+import { simulate } from '../sim/simulate';
+import { newSession } from '../src/ui/session';
+import { DEFAULT_SETTINGS, loadApp } from '../src/ui/storage';
+import { peggingState } from './helpers';
+
+const RULES = Object.values(AUGMENTS).filter(isHouseRule).map((def) => def.id);
+const withRules = (...ids: string[]) => rulesFor(ids.map((id) => AUGMENTS[id]));
+
+function match(game: GameState, hands: string[][], inForce: string[] = []): Match {
+  const made = createMatch({}, { startRules: inForce });
+  let uid = 100;
+  return {
+    game: setRules(game, made.game.rules).state,
+    aug: { ...made.aug, hands: hands.map((ids) => ids.map((id) => ({ uid: uid++, id }))) },
+  };
+}
+
+function apply(m: Match, actions: MatchAction[]) {
+  const events: MatchEvent[] = [];
+  for (const action of actions) {
+    const step = applyMatchAction(m, action);
+    m = step.match;
+    events.push(...step.events);
+  }
+  return { match: m, events };
+}
+const uidOf = (m: Match, player: number, id: string) => m.aug.hands[player].find((h) => h.id === id)!.uid;
+const items = (events: MatchEvent[]) =>
+  events.filter((e): e is Extract<GameEvent, { type: 'score' }> => e.type === 'score').flatMap((e) => e.items.map(itemText));
+const hand = (cards: string, starter: string, rules: TableRules, crib = false) =>
+  scoreCards(parseCards(cards), [parseCard(starter)], crib, rules).items.map(itemText);
+
+/** A round dealt, before anyone has thrown. */
+const dealt = (hands: string[][], inForce: string[] = []): Match => {
+  const m = match({ ...createMatch({ seed: 11 }).game, phase: 'deal' }, hands, inForce);
+  return applyMatchAction({ ...m, aug: { ...m.aug, config: { ...m.aug.config, drawPerRound: 0 } } }, { type: 'deal' }).match;
+};
+
+describe('House Rules in force', () => {
+  test('there are six, and each changes some rule of the table', () => {
+    expect(RULES.sort()).toEqual(['aces-high-or-low', 'all-reds', 'courtesy-flush', 'her-ears', 'photo-finish', 'the-turn']);
+    for (const id of RULES) {
+      expect(withRules(id)).not.toEqual(STANDARD_RULES);
+      expect(Object.keys(AUGMENTS[id].effect.rules as object).every((key) => key in STANDARD_RULES), id).toBe(true);
+    }
+  });
+
+  test('one is played before the throw, pays 2, and stays from round to round', () => {
+    let m = dealt([['all-reds'], ['recut']]);
+    const r = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'all-reds') }]);
+    m = r.match;
+    expect(items(r.events)).toEqual(['New House Rule for 2']);
+    expect(m.game.scores).toEqual([2, 0]);
+    expect(m.game.rules.redFlush).toBe(true);
+    expect(m.aug.active).toEqual([]);
+    m = applyMatchAction({ ...m, game: { ...m.game, phase: 'deal' } }, { type: 'deal' }).match;
+    expect(m.game.rules.redFlush).toBe(true);
+    expect(m.aug.rules.map((rule) => rule.id)).toEqual(['all-reds']);
+  });
+
+  test('the same rule cannot be in force twice, and its other copies leave the pack', () => {
+    const m = dealt([['all-reds'], ['all-reds']]);
+    m.aug.deck = ['recut', 'all-reds', 'mitosis'];
+    const after = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'all-reds') }]).match;
+    expect(playableAugments(after, 1)).toEqual([]);
+    expect(after.aug.deck).toEqual(['recut', 'mitosis']);
+    expect(after.aug.discard).toEqual([]);
+  });
+
+  test('a fourth takes the place of one of the three', () => {
+    const m = dealt([['her-ears'], []], ['all-reds', 'the-turn', 'courtesy-flush']);
+    const uid = uidOf(m, 0, 'her-ears');
+    const out = m.aug.rules[1].uid;
+    expect(() => apply(m, [{ type: 'augment', player: 0, uid }])).toThrow(/replace/);
+    expect(() => apply(m, [{ type: 'augment', player: 0, uid, replace: 9999 }])).toThrow(/replace/);
+    const r = apply(m, [{ type: 'augment', player: 0, uid, replace: out }]);
+    expect(r.events).toContainEqual({ type: 'ruleEnded', id: 'the-turn' });
+    expect(r.match.aug.rules.map((rule) => rule.id)).toEqual(['all-reds', 'courtesy-flush', 'her-ears']);
+    expect(r.match.game.rules).toEqual(withRules('all-reds', 'courtesy-flush', 'her-ears'));
+    expect(r.match.aug.discard).toContain('the-turn');
+  });
+
+  test('the AI brings one in, and with three in force replaces the oldest', () => {
+    const m = dealt([['photo-finish'], []]);
+    expect(chooseAugmentAction(m, 0)).toEqual({ type: 'augment', player: 0, uid: uidOf(m, 0, 'photo-finish') });
+    const full = dealt([['photo-finish'], []], ['all-reds', 'the-turn', 'courtesy-flush']);
+    expect(chooseAugmentAction(full, 0)).toMatchObject({ type: 'augment', replace: full.aug.rules[0].uid });
+  });
+});
+
+describe('Aces High or Low', () => {
+  const start = (hands: string[], count: number, inForce = ['aces-high-or-low']) => {
+    const m = match(peggingState(hands, { dealer: 1 }), [[], []], inForce);
+    m.game.peg.count = count;
+    return m;
+  };
+
+  test('an ace can make fifteen or thirty-one as 11, and still counts 1 otherwise', () => {
+    const high = apply(start(['AS 9H', '9C 9D'], 4), [{ type: 'play', player: 0, card: 'AS', high: true }]);
+    expect(high.match.game.peg.count).toBe(15);
+    expect(items(high.events)).toEqual(['Fifteen for 2']);
+    const low = apply(start(['AS 9H', '9C 9D'], 4), [{ type: 'play', player: 0, card: 'AS' }]);
+    expect(low.match.game.peg.count).toBe(5);
+    expect(items(low.events)).toEqual([]);
+    const top = apply(start(['AS 9H', '9C 9D'], 20), [{ type: 'play', player: 0, card: 'AS', high: true }]);
+    expect(items(top.events)).toEqual(['Thirty-one for 2']);
+  });
+
+  test('later cards count on from the 11', () => {
+    const r = apply(start(['AS 9H', '4C 9D'], 0), [
+      { type: 'play', player: 0, card: 'AS', high: true }, { type: 'play', player: 1, card: '4C' },
+    ]);
+    expect(r.match.game.peg.count).toBe(15);
+    expect(items(r.events)).toEqual(['Fifteen for 2']);
+  });
+
+  test('not past 31, not any other card, and not without the rule', () => {
+    expect(() => apply(start(['AS 9H', '9C 9D'], 21), [{ type: 'play', player: 0, card: 'AS', high: true }])).toThrow(/high/);
+    expect(legalPlays(start(['AS 9H', '9C 9D'], 30).game, 0).map((c) => c.id)).toEqual(['AS']);
+    expect(() => apply(start(['AS 9H', '9C 9D'], 4), [{ type: 'play', player: 0, card: '9H', high: true }])).toThrow(/high/);
+    expect(() => apply(start(['AS 9H', '9C 9D'], 4, []), [{ type: 'play', player: 0, card: 'AS', high: true }])).toThrow(/high/);
+  });
+
+  test('a run still takes an ace as an ace, and a hand counts it as 1', () => {
+    expect(scorePegPlay(parseCards('2S 3H'), parseCard('AC'), { before: 5, high: true, rules: withRules('aces-high-or-low') })
+      .map(itemText)).toEqual(['Run of 3 for 3']);
+    expect(hand('AS 4D 6C 8H', 'KD', withRules('aces-high-or-low'))).toEqual(hand('AS 4D 6C 8H', 'KD', STANDARD_RULES));
+  });
+
+  test('the AI plays an ace high when that scores', () => {
+    for (const level of ['medium', 'hard'] as const) {
+      expect(chooseMatchAction(start(['AS 9H', '9C 9D'], 4), 0, level, seedRng(1))[0])
+        .toEqual({ type: 'play', player: 0, card: 'AS', high: true });
+    }
+  });
+});
+
+describe('All Reds', () => {
+  const rules = withRules('all-reds');
+  test('four red cards of mixed suits pay 4, or 5 with a red starter', () => {
+    expect(hand('2H 6D 9H KD', 'QS', rules)).toContain('All reds for 4');
+    expect(hand('2H 6D 9H KD', 'QH', rules)).toContain('All reds for 5');
+    expect(hand('2H 6D 9H KD', 'QH', STANDARD_RULES).join()).not.toMatch(/reds|Flush/);
+    expect(hand('2H 6D 9H KS', 'QH', rules).join()).not.toMatch(/reds/);
+  });
+
+  test('a crib needs all five red', () => {
+    expect(hand('2H 6D 9H KD', 'QS', rules, true).join()).not.toMatch(/reds/);
+    expect(hand('2H 6D 9H KD', 'QH', rules, true)).toContain('All reds for 5');
+  });
+
+  test('it does not add to a real flush: the better one counts', () => {
+    expect(hand('2H 6H 9H KH', 'QH', rules).filter((i) => /reds|Flush/.test(i))).toEqual(['Flush for 5']);
+    expect(hand('2H 6H 9H KH', 'QS', rules).filter((i) => /reds|Flush/.test(i))).toEqual(['Flush for 4']);
+    expect(hand('2H 6H 9H KH', 'QD', rules).filter((i) => /reds|Flush/.test(i))).toEqual(['All reds for 5']);
+  });
+});
+
+describe('Her Ears', () => {
+  const rules = withRules('her-ears');
+  test('a queen of the starter\'s suit pays 2, in hand or crib', () => {
+    expect(hand('2H 6D 9C QS', '4S', rules)).toContain('Her ears for 2');
+    expect(hand('2H 6D 9C QS', '4S', rules, true)).toContain('Her ears for 2');
+    expect(hand('2H 6D 9C QS', '4H', rules).join()).not.toMatch(/ears/);
+  });
+
+  test('a queen cut as the starter pays the dealer 3', () => {
+    const game = peggingState(['2S 4H 6D 8C', '5H 5D 5C JS'], { dealer: 1 });
+    game.phase = 'cut';
+    game.starter = null;
+    game.deck = [parseCard('QD')];
+    const r = apply(match(game, [[], []], ['her-ears']), [{ type: 'cut' }]);
+    expect(r.match.game.scores).toEqual([0, 3]);
+    expect(apply(match(game, [[], []]), [{ type: 'cut' }]).match.game.scores).toEqual([0, 0]);
+  });
+});
+
+describe('Courtesy Flush', () => {
+  const play = (sequence: string, card: string, rules = withRules('courtesy-flush')) =>
+    scorePegPlay(parseCards(sequence), parseCard(card), { rules }).map(itemText);
+  test('three or more of a suit in a row pay a point each', () => {
+    expect(play('2S 9S', '7S')).toEqual(['Flush of 3 for 3']);
+    expect(play('2S 9S 7S', 'KS')).toEqual(['Flush of 4 for 4']);
+    expect(play('2S 9S', '7S', STANDARD_RULES)).toEqual([]);
+  });
+  test('another suit breaks it, and it adds to a run', () => {
+    expect(play('2S 9S 7H', '4S')).toEqual([]);
+    expect(play('6D 7D', '8D')).toEqual(['Flush of 3 for 3', 'Run of 3 for 3']);
+  });
+});
+
+describe('Photo Finish', () => {
+  test('exactly 31 pays 4, and every round is played out', () => {
+    const m = match(peggingState(['KS 9H', '9C 9D'], { dealer: 1 }), [[], []], ['photo-finish']);
+    m.game.peg.count = 21;
+    expect(m.game.playOut).toBe(true);
+    expect(items(apply(m, [{ type: 'play', player: 0, card: 'KS' }]).events)).toEqual(['Thirty-one for 4']);
+  });
+});
+
+describe('The Turn', () => {
+  /** The crib about to be counted: seat 1 deals and threw the 2H and KC. */
+  const atCrib = (inForce = ['the-turn']) => {
+    const game = peggingState(['5S 5H 10D JC', '4C 5C 6C 5D'], { dealer: 1, starter: 'KD' });
+    game.thrown = [parseCards('7H 8H'), parseCards('2H KC')];
+    game.crib = parseCards('7H 8H 2H KC');
+    game.phase = 'count';
+    game.countIndex = 2;
+    game.hands = [[], []];
+    game.deck = game.deck.filter((c) => !game.crib.some((x) => x.id === c.id));
+    return match(game, [[], []], inForce);
+  };
+
+  test('three cards are shown, and the count waits for the owner of the crib', () => {
+    const m = atCrib();
+    expect(nextMatchAuto(m)).toEqual({ type: 'showCrib' });
+    const shown = apply(m, [{ type: 'showCrib' }]).match;
+    expect(shown.game.hiddenCrib!.shown).toHaveLength(3);
+    expect(nextMatchAuto(shown)).toBeNull();
+    expect(pendingInMatch(shown)).toEqual([1]);
+    expect(() => apply(shown, [{ type: 'count' }])).toThrow(/hidden card/);
+    expect(() => apply(shown, [{ type: 'hiddenCard', player: 0, swap: true }])).toThrow(/owner/);
+  });
+
+  test('keeping it counts the crib as it was thrown', () => {
+    const r = apply(atCrib(), [{ type: 'showCrib' }, { type: 'hiddenCard', player: 1, swap: false }, { type: 'count' }]);
+    const counted = r.events.find((e) => e.type === 'counted') as Extract<GameEvent, { type: 'counted' }>;
+    expect(counted.cards.map((c) => c.id).sort()).toEqual(['2H', '7H', '8H', 'KC']);
+    expect(r.match.game.phase).toBe('roundEnd');
+  });
+
+  test('swapping puts a card from the pack in its place', () => {
+    const shown = apply(atCrib(), [{ type: 'showCrib' }]).match;
+    const { hidden, shown: three } = shown.game.hiddenCrib!;
+    const r = apply(shown, [{ type: 'hiddenCard', player: 1, swap: true }]);
+    const swap = r.events[0] as Extract<GameEvent, { type: 'hiddenCard' }>;
+    expect(swap.from).toEqual(hidden);
+    expect(shown.game.deck.map((c) => c.id)).toContain(swap.to!.id);
+    expect(r.match.game.crib).toEqual([...three, swap.to]);
+    expect(r.match.game.deck).toHaveLength(shown.game.deck.length - 1);
+    expect(() => apply(r.match, [{ type: 'hiddenCard', player: 1, swap: true }])).toThrow(/hidden card/);
+  });
+
+  test('without the rule the crib is just counted', () => {
+    expect(nextMatchAuto(atCrib([]))).toEqual({ type: 'count' });
+  });
+
+  test('the AI judges a card it threw, and swaps one it does not know whatever it is', () => {
+    const at = (hidden: string) => {
+      const m = atCrib();
+      const crib = m.game.crib;
+      return { ...m, game: { ...m.game, hiddenCrib: {
+        shown: crib.filter((c) => c.id !== hidden), hidden: crib.find((c) => c.id === hidden)!, done: false } } };
+    };
+    // It threw the king, which pairs the starter: worth keeping. The two does nothing.
+    expect(chooseMatchAction(at('KC'), 1, 'medium', seedRng(1))[0]).toEqual({ type: 'hiddenCard', player: 1, swap: false });
+    expect(chooseMatchAction(at('2H'), 1, 'medium', seedRng(1))[0]).toEqual({ type: 'hiddenCard', player: 1, swap: true });
+    // The other player's throw makes a run, but the AI cannot see that: it must not peek.
+    expect(chooseMatchAction(at('7H'), 1, 'medium', seedRng(1))[0]).toEqual({ type: 'hiddenCard', player: 1, swap: true });
+  });
+});
+
+describe('House Rules together', () => {
+  test('the quick scorer agrees with the itemised one under every rule', () => {
+    let rng = seedRng(77);
+    for (let i = 0; i < 4000; i++) {
+      let deck;
+      [deck, rng] = shuffle(fullDeck(), rng);
+      const rules = withRules(...RULES.filter((_id, bit) => (i >> bit) & 1));
+      const size = i % 5 === 0 ? 5 : 4;
+      // Red cards more often than chance, so the red rule is really tried.
+      const pool = i % 3 === 0 ? deck.filter((c) => c.suit === 'H' || c.suit === 'D') : deck;
+      const cards = pool.slice(0, size);
+      const starters = pool.slice(size, size + (i % 4 === 0 ? 2 : 1));
+      const crib = i % 2 === 0;
+      expect(scoreCardsTotal(cards, starters, crib, rules)).toBe(scoreCards(cards, starters, crib, rules).total);
+    }
+  });
+
+  test.each(RULES)('whole games finish with %s in force', (id) => {
+    const { results } = simulate({ games: 25, seed: 3, levels: ['hard', 'medium'], augments: { startRules: [id] } });
+    expect(results.every((r) => Math.max(...r.scores) >= 121)).toBe(true);
+  });
+
+  test('careful play still beats careless play with every rule on', () => {
+    const { summary } = simulate({
+      games: 60, seed: 5, levels: ['medium', 'easy'], augments: { startRules: RULES, ruleLimit: 6 },
+    });
+    expect(summary.winRate[0]).toBeGreaterThan(0.85);
+  });
+});
+
+describe('a game saved before House Rules', () => {
+  test('loads and can be played on', () => {
+    const old = JSON.parse(JSON.stringify(newSession(4, true))) as Record<string, any>;
+    delete old.game.rules;
+    delete old.game.hiddenCrib;
+    delete old.aug.rules;
+    for (const key of ['ruleCopies', 'ruleLimit', 'startRules']) delete old.aug.config[key];
+    const kept = new Map([['cribpocalypse:v2', JSON.stringify({ v: 4, settings: DEFAULT_SETTINGS, session: old })]]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+    const { session } = loadApp();
+    vi.unstubAllGlobals();
+    expect(session!.game.rules).toEqual(STANDARD_RULES);
+    expect(session!.aug.rules).toEqual([]);
+    let m: Match = { game: session!.game, aug: session!.aug };
+    let rng = seedRng(2);
+    for (let i = 0; i < 5000 && m.game.phase !== 'gameOver'; i++) {
+      let action: MatchAction | null = nextMatchAuto(m);
+      if (!action) [action, rng] = chooseMatchAction(m, pendingInMatch(m)[0], 'medium', rng);
+      m = applyMatchAction(m, action).match;
+    }
+    expect(m.game.phase).toBe('gameOver');
+  });
+});

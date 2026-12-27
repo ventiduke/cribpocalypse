@@ -4,7 +4,7 @@
 //
 // A tally is plain data, so it can be saved with a game and sent as it is.
 
-import { Match, MatchAction, MatchStep } from '../augments';
+import { Match, MatchAction, MatchStep, augmentDef } from '../augments';
 import { Card } from '../engine/cards';
 import { GameState, cribOwnerOf, startersFor, teamOf } from '../engine/game';
 import { scoreCardsTotal, totalOf } from '../engine/scoring';
@@ -89,7 +89,7 @@ export function newTally(players: number): GameTally {
 
 /** Every hand's score as things stand, by seat. */
 function handScores(g: GameState): number[] {
-  return g.kept.map((hand, seat) => (hand.length >= 4 ? scoreCardsTotal(hand, startersFor(g, seat), false) : 0));
+  return g.kept.map((hand, seat) => (hand.length >= 4 ? scoreCardsTotal(hand, startersFor(g, seat), false, g.rules) : 0));
 }
 
 /** How far ahead `player`'s side is across the given per-seat numbers. */
@@ -129,14 +129,14 @@ export function tallyStepInPlace(t: GameTally, before: Match, action: MatchActio
       const withMain = (main: Card) => [main, g.extraStarter].filter((c): c is Card => c !== null);
       const by = t.lastPlayed;
       if (e.cribOnly) {
-        const change = scoreCardsTotal(g.crib, withMain(e.card), true)
-          - scoreCardsTotal(g.crib, withMain(e.replaced), true);
+        const change = scoreCardsTotal(g.crib, withMain(e.card), true, g.rules)
+          - scoreCardsTotal(g.crib, withMain(e.replaced), true, g.rules);
         const mine = teamOf(g.config, cribOwnerOf(g)) === teamOf(g.config, by.player);
         entry(by.player, by.id).points += mine ? change : -change;
       } else if (!g.noStarter[by.player]) {
         const hand = g.kept[by.player];
-        entry(by.player, by.id).points += scoreCardsTotal(hand, withMain(e.card), false)
-          - scoreCardsTotal(hand, withMain(e.replaced), false);
+        entry(by.player, by.id).points += scoreCardsTotal(hand, withMain(e.card), false, g.rules)
+          - scoreCardsTotal(hand, withMain(e.replaced), false, g.rules);
       }
     }
     if (e.type === 'starter' && e.extra && t.lastPlayed) {
@@ -144,8 +144,8 @@ export function tallyStepInPlace(t: GameTally, before: Match, action: MatchActio
       const by = t.lastPlayed;
       const without = { ...g, extraStarter: null };
       const hands = lead(g, by.player, handScores(g)) - lead(g, by.player, handScores(without));
-      const crib = scoreCardsTotal(g.crib, startersFor(g, 0, true), true)
-        - scoreCardsTotal(g.crib, startersFor(without, 0, true), true);
+      const crib = scoreCardsTotal(g.crib, startersFor(g, 0, true), true, g.rules)
+        - scoreCardsTotal(g.crib, startersFor(without, 0, true), true, g.rules);
       const mine = teamOf(g.config, cribOwnerOf(g)) === teamOf(g.config, by.player);
       entry(by.player, by.id).points += hands + (mine ? crib : -crib);
     }
@@ -172,6 +172,13 @@ export function tallyStepInPlace(t: GameTally, before: Match, action: MatchActio
     if (e.type === 'counted' && e.what === 'crib' && t.cribTaker) {
       entry(t.cribTaker.player, t.cribTaker.id).points += 2 * e.breakdown.total;
     }
+    if (e.type === 'hiddenCard' && e.swap && e.from) {
+      // The Turn: what the swap did for the crib, for the player who brought the rule in or against them.
+      const by = after.aug.rules.find((r) => 'hiddenCrib' in ((augmentDef(r.id).effect.rules ?? {}) as object));
+      const crib = (last: Card) => scoreCardsTotal([...g.hiddenCrib!.shown, last], startersFor(g, e.player, true), true, g.rules);
+      const change = crib(e.to!) - crib(e.from);
+      if (by && by.player >= 0) entry(by.player, by.id).points += teamOf(g.config, by.player) === teamOf(g.config, e.player) ? change : -change;
+    }
     if (e.type === 'cutForDeal') t.firstDealer = e.dealer;
     if (e.type === 'score') {
       t.points[e.player][e.source] += e.points;
@@ -179,6 +186,12 @@ export function tallyStepInPlace(t: GameTally, before: Match, action: MatchActio
       if (e.player === dealer) t.dealerPoints += e.points;
       else t.ponePoints += e.points;
       for (const item of e.items) {
+        const made = item.byRule;
+        if (made) {
+          // Points a House Rule paid: for the player who brought it in, or against them.
+          const by = after.aug.rules.find((r) => made.rule in ((augmentDef(r.id).effect.rules ?? {}) as object));
+          if (by && by.player >= 0) entry(by.player, by.id).points += teamOf(g.config, by.player) === e.team ? made.points : -made.points;
+        }
         if (!item.augment) continue;
         // An effect on everyone counts against its player when it pays the other side.
         const by = t.playedBy[item.augment];

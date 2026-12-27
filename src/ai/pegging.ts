@@ -2,6 +2,7 @@
 
 import { Card, cardValue, fullDeck } from '../engine/cards';
 import { canPlay, scorePegPlay } from '../engine/pegging';
+import { canPlayHigh, playValue } from '../engine/rules';
 import { totalOf } from '../engine/scoring';
 import { PlayerView } from '../engine/view';
 
@@ -13,24 +14,41 @@ export function legalCards(view: PlayerView): Card[] {
   return view.hand.filter((c) => canPlay(view.peg.count, c));
 }
 
+/** A card and how it is played: `high` is an ace for its other value. */
+export interface PegOption {
+  card: Card;
+  high: boolean;
+}
+
+/** Every way to play now. An ace that can go high is there twice. */
+export function legalOptions(view: PlayerView): PegOption[] {
+  return legalCards(view).flatMap((card) => [
+    { card, high: false },
+    ...(canPlayHigh(view.peg.count, card, view.rules) ? [{ card, high: true }] : []),
+  ]);
+}
+
 /** Points the play scores at once. Go and last card are not included. */
-export function immediatePoints(view: PlayerView, card: Card): number {
-  return totalOf(scorePegPlay(sequenceOf(view), card));
+export function immediatePoints(view: PlayerView, card: Card, high = false): number {
+  return totalOf(scorePegPlay(sequenceOf(view), card, { before: view.peg.count, high, rules: view.rules }));
 }
 
 /** Greedy: take the most points now; with nothing to score, play the highest card. */
-export function greedyPlay(view: PlayerView): Card {
-  let best: Card | null = null;
+export function greedyOption(view: PlayerView): PegOption {
+  let best: PegOption | null = null;
   let bestScore = -1;
-  for (const card of legalCards(view)) {
-    const score = immediatePoints(view, card) * 100 + cardValue(card);
+  for (const option of legalOptions(view)) {
+    // An ace is a low card however it is played: it is not worth shedding early.
+    const score = immediatePoints(view, option.card, option.high) * 100 + cardValue(option.card);
     if (score > bestScore) {
-      best = card;
+      best = option;
       bestScore = score;
     }
   }
   return best!;
 }
+
+export const greedyPlay = (view: PlayerView): Card => greedyOption(view).card;
 
 /** Chance that none of `k` cards drawn from `total` are among `marked` of them. */
 function chanceNone(total: number, marked: number, k: number): number {
@@ -41,8 +59,7 @@ function chanceNone(total: number, marked: number, k: number): number {
   return p;
 }
 
-export interface PlayEstimate {
-  card: Card;
+export interface PlayEstimate extends PegOption {
   /** Points scored at once. */
   now: number;
   /** Expected points the next player takes in reply. */
@@ -79,21 +96,25 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
   }
 
   const sequence = sequenceOf(view);
-  return legalCards(view).map((card) => {
-    const now = immediatePoints(view, card);
-    const count = view.peg.count + cardValue(card);
+  return legalOptions(view).map(({ card, high }) => {
+    const now = immediatePoints(view, card, high);
+    const count = view.peg.count + playValue(card, high, view.rules);
     const after = [...sequence, card];
     let risk = 0;
     let goChance = 0;
     if (count < 31 && opponentCards > 0) {
-      // Group the unseen cards by rank: suits do not matter in pegging.
-      const byRank = new Map<number, Card[]>();
-      for (const c of unseen) byRank.set(c.rank, [...(byRank.get(c.rank) ?? []), c]);
+      // Group the unseen cards by rank. Suits only matter where a flush counts in pegging.
+      const groups = new Map<string, Card[]>();
+      for (const c of unseen) {
+        const key = view.rules.pegFlush > 0 ? c.id : String(c.rank);
+        groups.set(key, [...(groups.get(key) ?? []), c]);
+      }
       let playable = 0;
-      for (const [, cards] of byRank) {
+      for (const [, cards] of groups) {
         if (!canPlay(count, cards[0])) continue;
         playable += cards.length;
-        const reply = totalOf(scorePegPlay(after, cards[0]));
+        const answer = (as: boolean) => totalOf(scorePegPlay(after, cards[0], { before: count, high: as, rules: view.rules }));
+        const reply = Math.max(answer(false), canPlayHigh(count, cards[0], view.rules) ? answer(true) : 0);
         if (reply > 0) {
           risk += (1 - chanceNone(unseen.length, cards.length, opponentCards)) * reply;
         }
@@ -102,7 +123,7 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
     }
     // Small nudge to shed high cards first and keep low ones for the end of a count.
     const value = now - risk + goChance + cardValue(card) * 0.02;
-    return { card, now, risk, goChance, value };
+    return { card, high, now, risk, goChance, value };
   }).sort((a, b) => b.value - a.value);
 }
 
@@ -110,20 +131,21 @@ export function estimatePlays(view: PlayerView): PlayEstimate[] {
  * The best two cards to play back to back, for a player who gets two turns
  * in a row: the points the pair makes together, and which card goes first.
  */
-export function bestDoublePlay(view: PlayerView): { first: Card; points: number } | null {
+export function bestDoublePlay(view: PlayerView): { first: Card; high: boolean; points: number } | null {
   const sequence = sequenceOf(view);
-  let best: { first: Card; points: number } | null = null;
-  for (const first of legalCards(view)) {
-    const count = view.peg.count + cardValue(first);
-    const now = immediatePoints(view, first);
+  let best: { first: Card; high: boolean; points: number } | null = null;
+  for (const { card: first, high } of legalOptions(view)) {
+    const count = view.peg.count + playValue(first, high, view.rules);
+    const now = immediatePoints(view, first, high);
     let second = 0;
     if (count < 31) {
       for (const card of view.hand) {
         if (card === first || !canPlay(count, card)) continue;
-        second = Math.max(second, totalOf(scorePegPlay([...sequence, first], card)));
+        const as = (up: boolean) => totalOf(scorePegPlay([...sequence, first], card, { before: count, high: up, rules: view.rules }));
+        second = Math.max(second, as(false), canPlayHigh(count, card, view.rules) ? as(true) : 0);
       }
     }
-    if (!best || now + second > best.points) best = { first, points: now + second };
+    if (!best || now + second > best.points) best = { first, high, points: now + second };
   }
   return best;
 }

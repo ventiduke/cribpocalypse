@@ -99,7 +99,7 @@ export function decodeAction(text: string): TableAction | null {
     return null;
   }
   switch (raw.type) {
-    case 'deal': case 'nextSequence': case 'count': case 'nextRound': case 'end': case 'timeout':
+    case 'deal': case 'nextSequence': case 'count': case 'showCrib': case 'nextRound': case 'end': case 'timeout':
       return { type: raw.type };
     case 'cutForDeal': {
       const picks = raw.picks;
@@ -113,10 +113,18 @@ export function decodeAction(text: string): TableAction | null {
       if (!seat(raw.player) || !Array.isArray(cards) || cards.length > 4 || !cards.every(cardId)) return null;
       return { type: 'discard', player: raw.player, cards: [...cards] };
     }
-    case 'play': case 'give':
-      return seat(raw.player) && cardId(raw.card) ? { type: raw.type, player: raw.player, card: raw.card } : null;
+    case 'play':
+      if (!seat(raw.player) || !cardId(raw.card)) return null;
+      return { type: 'play', player: raw.player, card: raw.card, ...(raw.high === true ? { high: true } : {}) };
+    case 'give':
+      return seat(raw.player) && cardId(raw.card) ? { type: 'give', player: raw.player, card: raw.card } : null;
+    case 'hiddenCard':
+      return seat(raw.player) && typeof raw.swap === 'boolean' ? { type: 'hiddenCard', player: raw.player, swap: raw.swap } : null;
     case 'augment':
-      return seat(raw.player) && whole(raw.uid, 100000) ? { type: 'augment', player: raw.player, uid: raw.uid } : null;
+      if (!seat(raw.player) || !whole(raw.uid, 100000)) return null;
+      return {
+        type: 'augment', player: raw.player, uid: raw.uid, ...(whole(raw.replace, 100000) ? { replace: raw.replace } : {}),
+      };
     case 'drop': {
       const uids = raw.uids;
       if (!seat(raw.player) || !Array.isArray(uids) || uids.length > 20 || !uids.every((u) => whole(u, 100000))) return null;

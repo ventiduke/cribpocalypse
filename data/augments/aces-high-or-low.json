@@ -1,0 +1,21 @@
+{
+  "id": "aces-high-or-low",
+  "name": "Aces High or Low",
+  "text": "For the rest of the game, an ace counts as 1 or 11 in pegging. You choose as you play it. In a hand it still counts as 1.",
+  "summary": "In pegging, aces count as 1 or 11.",
+  "window": "discard",
+  "duration": "wholeGame",
+  "effect": {
+    "handler": "tableRule",
+    "bonus": 2,
+    "rules": {
+      "aceHigh": 11
+    }
+  },
+  "rarity": "rare",
+  "worth": 2,
+  "tags": [
+    "house-rule",
+    "pegging"
+  ]
+}

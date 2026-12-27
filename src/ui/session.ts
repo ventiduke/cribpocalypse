@@ -270,10 +270,26 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         });
         break;
       }
+      case 'ruleEnded':
+        log({ kind: 'info', text: `${augmentDef(e.id).name} is no longer in force.` });
+        break;
+      case 'cribShown':
+        log({
+          kind: 'info', player: e.player,
+          text: `${possessive(e.player, me)} crib shows ${e.cards.map(cardText).join(' ')}, with one card hidden.`,
+        });
+        break;
+      case 'hiddenCard': {
+        const text = e.swap && e.from && e.to
+          ? `${verb(e.player, 'swap', 'swaps')} the hidden ${cardText(e.from)} for ${cardText(e.to)}`
+          : `${verb(e.player, 'keep', 'keeps')} the hidden card`;
+        log({ kind: 'info', player: e.player, text: `${name(e.player)} ${text}.` });
+        break;
+      }
       case 'played':
         log({
           kind: 'info', player: e.player,
-          text: `${name(e.player)} ${verb(e.player, 'play', 'plays')} ${cardText(e.card)} · count ${e.count}`,
+          text: `${name(e.player)} ${verb(e.player, 'play', 'plays')} ${cardText(e.card)}${e.high ? ' high' : ''} · count ${e.count}`,
         });
         break;
       case 'go':

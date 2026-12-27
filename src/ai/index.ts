@@ -8,11 +8,13 @@ import { RngState, nextInt } from '../engine/rng';
 import { PlayerView, viewFor } from '../engine/view';
 import { chooseAugmentAction, chooseAugmentDiscard } from './augments';
 import { rankDiscards } from './discard';
-import { bestDoublePlay, estimatePlays, greedyPlay, legalCards } from './pegging';
+import { swapHidden } from './hidden';
+import { PegOption, bestDoublePlay, estimatePlays, greedyOption, legalOptions } from './pegging';
 
 export { rankDiscards, cribValue } from './discard';
 export type { DiscardOption } from './discard';
 export { bestDoublePlay, estimatePlays, greedyPlay, legalCards } from './pegging';
+export { swapHidden } from './hidden';
 export { chooseAugmentAction, chooseAugmentDiscard, estimateGain, PLAY_THRESHOLD } from './augments';
 
 export const AI_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -33,15 +35,18 @@ export function chooseDiscard(view: PlayerView, level: AiLevel, rng: RngState): 
   return [rankDiscards(view)[0].thrown.map((c) => c.id), rng];
 }
 
-export function choosePlay(view: PlayerView, level: AiLevel, rng: RngState): [string, RngState] {
+export function choosePlay(view: PlayerView, level: AiLevel, rng: RngState): [PegOption, RngState] {
   if (level === 'easy') {
-    const legal = legalCards(view);
+    const legal = legalOptions(view);
     const [j, s] = nextInt(rng, legal.length);
-    return [legal[j].id, s];
+    return [legal[j], s];
   }
-  if (level === 'medium') return [greedyPlay(view).id, rng];
-  return [estimatePlays(view)[0].card.id, rng];
+  if (level === 'medium') return [greedyOption(view), rng];
+  return [estimatePlays(view)[0], rng];
 }
+
+const playAction = (player: number, { card, high }: PegOption): Action =>
+  ({ type: 'play', player, card: card.id, ...(high ? { high } : {}) });
 
 /** The action an AI at `level` takes for `player`, who must have a decision to make. */
 export function chooseAction(
@@ -52,8 +57,9 @@ export function chooseAction(
     const [cards, next] = chooseDiscard(view, level, rng);
     return [{ type: 'discard', player, cards }, next];
   }
-  const [card, next] = choosePlay(view, level, rng);
-  return [{ type: 'play', player, card }, next];
+  if (state.phase === 'count') return [{ type: 'hiddenCard', player, swap: level !== 'easy' && swapHidden(view) }, rng];
+  const [option, next] = choosePlay(view, level, rng);
+  return [playAction(player, option), next];
 }
 
 /**
@@ -71,11 +77,11 @@ export function chooseMatchAction(
     // Two turns in a row: lead with the card that sets up the second.
     if (game.peg.again === player) {
       const double = bestDoublePlay(view);
-      if (double) return [{ type: 'play', player, card: double.first.id }, rng];
+      if (double) return [playAction(player, { card: double.first, high: double.high }), rng];
     }
     // A card that scores double should be the one that scores most.
     if (match.aug.active.some((e) => e.player === player && e.playsLeft !== undefined)) {
-      return [{ type: 'play', player, card: greedyPlay(view).id }, rng];
+      return [playAction(player, greedyOption(view)), rng];
     }
   }
   if (level !== 'easy' && game.phase === 'discard') {

@@ -2,7 +2,8 @@
 // flush and nobs is its own item with the cards that made it. The UI highlights
 // from these items, and augments will rewrite them.
 
-import { Card, Rank, cardValue, rankName } from './cards';
+import { Card, Rank, cardValue, isRed, rankName } from './cards';
+import { RuleKey, STANDARD_RULES, TableRules } from './rules';
 
 export type ScoreKind =
   // Counting a hand or crib
@@ -23,6 +24,8 @@ export interface ScoreItem {
   label: string;
   /** Id of the augment that made this item, when kind is 'augment'. */
   augment?: string;
+  /** The table rule that made some or all of these points, and how many. Absent in ordinary cribbage. */
+  byRule?: { rule: RuleKey; points: number };
 }
 
 export interface ScoreBreakdown {
@@ -127,9 +130,27 @@ function pairsAndRuns(cards: readonly Card[]): ScoreItem[] {
   return [...pairItems, ...runItems];
 }
 
-function flush(hand: readonly Card[], starters: readonly Card[], isCrib: boolean): ScoreItem[] {
+/** All red, when the table counts that as a flush. The same terms as any other flush, by colour. */
+function redFlush(hand: readonly Card[], starters: readonly Card[], isCrib: boolean): ScoreItem[] {
+  if (!hand.every(isRed)) return [];
+  const matching = starters.filter(isRed);
+  if (isCrib && starters.length > 0 && matching.length === 0) return [];
+  const points = hand.length + matching.length;
+  return [{ kind: 'flush', points, cards: [...hand, ...matching], label: 'All reds' }];
+}
+
+function flush(hand: readonly Card[], starters: readonly Card[], isCrib: boolean, rules: TableRules): ScoreItem[] {
   const suit = hand[0].suit;
-  if (!hand.every((c) => c.suit === suit)) return [];
+  const real = hand.every((c) => c.suit === suit) ? suitFlush(hand, starters, isCrib) : [];
+  if (!rules.redFlush) return real;
+  // One flush only: whichever pays more. A red suit's flush can grow with a starter of the other red suit.
+  const red = redFlush(hand, starters, isCrib);
+  const more = totalOf(red) - totalOf(real);
+  return more > 0 ? red.map((item) => ({ ...item, byRule: { rule: 'redFlush', points: more } })) : real;
+}
+
+function suitFlush(hand: readonly Card[], starters: readonly Card[], isCrib: boolean): ScoreItem[] {
+  const suit = hand[0].suit;
   const matching = starters.filter((c) => c.suit === suit);
   // The crib only scores a flush when a starter matches too.
   // (A hand counted without a starter is five cards, and needs all five.)
@@ -137,9 +158,17 @@ function flush(hand: readonly Card[], starters: readonly Card[], isCrib: boolean
   return [{ kind: 'flush', points: hand.length + matching.length, cards: [...hand, ...matching], label: 'Flush' }];
 }
 
-function nobs(hand: readonly Card[], starters: readonly Card[]): ScoreItem[] {
+function nobs(hand: readonly Card[], starters: readonly Card[], rules: TableRules): ScoreItem[] {
   const jacks = hand.filter((c) => c.rank === 11 && starters.some((s) => s.suit === c.suit));
-  return jacks.map((jack) => ({ kind: 'nobs' as const, points: 1, cards: [jack], label: 'His nobs' }));
+  const items: ScoreItem[] = jacks.map((jack) => ({ kind: 'nobs', points: 1, cards: [jack], label: 'His nobs' }));
+  if (rules.queenNobs > 0) {
+    const points = rules.queenNobs;
+    for (const queen of hand) {
+      if (queen.rank !== 12 || !starters.some((s) => s.suit === queen.suit)) continue;
+      items.push({ kind: 'nobs', points, cards: [queen], label: 'Her ears', byRule: { rule: 'queenNobs', points } });
+    }
+  }
+  return items;
 }
 
 /**
@@ -147,13 +176,15 @@ function nobs(hand: readonly Card[], starters: readonly Card[]): ScoreItem[] {
  * none or two when an augment says so. Items come in the order a player counts
  * them aloud: fifteens, pairs, runs, flush, nobs.
  */
-export function scoreCards(hand: readonly Card[], starters: readonly Card[], isCrib = false): ScoreBreakdown {
+export function scoreCards(
+  hand: readonly Card[], starters: readonly Card[], isCrib = false, rules: TableRules = STANDARD_RULES,
+): ScoreBreakdown {
   const all = [...hand, ...starters];
   const items = [
     ...fifteens(all),
     ...pairsAndRuns(all),
-    ...flush(hand, starters, isCrib),
-    ...nobs(hand, starters),
+    ...flush(hand, starters, isCrib, rules),
+    ...nobs(hand, starters, rules),
   ];
   return { items, total: totalOf(items) };
 }
@@ -174,7 +205,7 @@ const rankCounts = new Int8Array(15);
  * The same total as scoreHand, without building the breakdown. The AI scores
  * hundreds of hands per decision, so this one avoids allocating.
  */
-export function scoreHandTotal(hand: readonly Card[], starter: Card, isCrib = false): number {
+export function scoreHandTotal(hand: readonly Card[], starter: Card, isCrib = false, rules: TableRules = STANDARD_RULES): number {
   const r0 = hand[0].rank, r1 = hand[1].rank, r2 = hand[2].rank, r3 = hand[3].rank, r4 = starter.rank;
   const v0 = r0 > 10 ? 10 : r0, v1 = r1 > 10 ? 10 : r1, v2 = r2 > 10 ? 10 : r2;
   const v3 = r3 > 10 ? 10 : r3, v4 = r4 > 10 ? 10 : r4;
@@ -216,14 +247,29 @@ export function scoreHandTotal(hand: readonly Card[], starter: Card, isCrib = fa
   for (let i = 0; i < 4; i++) {
     if (hand[i].rank === 11 && hand[i].suit === starter.suit) total += 1;
   }
-  return total;
+  return rules === STANDARD_RULES ? total : total + ruleExtras(hand, [starter], isCrib, rules);
+}
+
+/** What the table's rules add to a hand's ordinary total. */
+function ruleExtras(hand: readonly Card[], starters: readonly Card[], isCrib: boolean, rules: TableRules): number {
+  let extra = 0;
+  if (rules.redFlush && hand.every(isRed)) {
+    const real = hand.every((c) => c.suit === hand[0].suit) ? totalOf(suitFlush(hand, starters, isCrib)) : 0;
+    extra += Math.max(0, totalOf(redFlush(hand, starters, isCrib)) - real);
+  }
+  if (rules.queenNobs > 0) {
+    for (const c of hand) if (c.rank === 12 && starters.some((s) => s.suit === c.suit)) extra += rules.queenNobs;
+  }
+  return extra;
 }
 
 const values = new Int8Array(8);
 
 /** The same total as scoreCards, without building the breakdown. */
-export function scoreCardsTotal(hand: readonly Card[], starters: readonly Card[], isCrib = false): number {
-  if (hand.length === 4 && starters.length === 1) return scoreHandTotal(hand, starters[0], isCrib);
+export function scoreCardsTotal(
+  hand: readonly Card[], starters: readonly Card[], isCrib = false, rules: TableRules = STANDARD_RULES,
+): number {
+  if (hand.length === 4 && starters.length === 1) return scoreHandTotal(hand, starters[0], isCrib, rules);
   const n = hand.length + starters.length;
   rankCounts.fill(0);
   for (let i = 0; i < n; i++) {
@@ -260,5 +306,5 @@ export function scoreCardsTotal(hand: readonly Card[], starters: readonly Card[]
   for (const c of hand) {
     if (c.rank === 11 && starters.some((s) => s.suit === c.suit)) total += 1;
   }
-  return total;
+  return rules === STANDARD_RULES ? total : total + ruleExtras(hand, starters, isCrib, rules);
 }

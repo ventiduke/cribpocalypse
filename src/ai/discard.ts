@@ -44,11 +44,11 @@ export function rankDiscards(
     const keep = hand.filter((c) => !thrown.includes(c));
     let handEv: number;
     if (noStarter) {
-      handEv = scoreCardsTotal(keep, [], false);
+      handEv = scoreCardsTotal(keep, [], false, view.rules);
     } else {
       let sum = 0;
-      if (keep.length === 4) for (const starter of starters) sum += scoreHandTotal(keep, starter, false);
-      else for (const starter of starters) sum += scoreCardsTotal(keep, [starter], false);
+      if (keep.length === 4) for (const starter of starters) sum += scoreHandTotal(keep, starter, false, view.rules);
+      else for (const starter of starters) sum += scoreCardsTotal(keep, [starter], false, view.rules);
       handEv = sum / starters.length;
     }
     const cribEv = cribValue(thrown);
