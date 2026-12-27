@@ -1,0 +1,49 @@
+{
+  "style": "STYLE: a soft gouache travel poster from the 1930s: broad flat shapes, gentle misty edges, wool and stone textures, cosy and calm. Colours: mist #dfe4de, stone grey #8b968f, pine green #1f4d3d, heather purple #7d4c86, peat brown #4a3628, oatmeal #efe7d6, a touch of warm amber #d08a3a. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as a clan chief: a tall broad man with a full red beard, a pine-green and heather tartan plaid over one shoulder pinned with a round silver brooch, a small silver crown, both hands resting on a tall wooden staff.  A single upright picture, NOT mirrored like a real court card. Plain pale oatmeal #f1ebdd background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as the lady of the glen: a calm woman with long copper-red hair in a thick plait, a heather-purple wool cloak with a silver thistle clasp, a small silver crown, a sprig of heather in her hand.  A single upright picture, NOT mirrored like a real court card. Plain pale oatmeal #f1ebdd background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a young shepherd: a freckled young man in a green tam o'shanter with a red pompom and a chunky oatmeal jumper, carrying a small white lamb under one arm.  A single upright picture, NOT mirrored like a real court card. Plain pale oatmeal #f1ebdd background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: one big purple thistle with two broad green leaves, in front of a rough standing stone.  A single upright picture, NOT mirrored like a real court card. Plain pale oatmeal #f1ebdd background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "The bare surface of a woollen blanket seen flat from directly above: pale misty grey-green wool, #cfd7cf to #dfe5de, with a soft fine weave. NOTHING on it: no pattern, stripes, objects, folds, stitching, border or vignette. Light, quiet and even everywhere, nothing darker than #c2cbc3. Dark text is laid over all of it.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: a misty Highland glen in early morning. The whole middle column and centre are very pale, calm, empty mist, #dfe5e0. Only towards the edges is there interest: lower left, purple heather and a mossy dry-stone wall; lower right, a small whitewashed cottage with one amber window by a still loch; faint blue-grey hills left and right fading into the mist. No people or animals. High key, mostly pale.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a round silver brooch with one purple thistle in the centre, on a bold tartan of pine green and heather purple with thin oatmeal and amber lines, the tartan running to all four corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}

@@ -52,7 +52,12 @@ def paint(board, look, folder):
 
     def line(pts, wide, ends=True):
         m, d = blank()
-        p = up(pts)
+        # Points closer together than this leave scratches where the wide line bends.
+        kept = [pts[0]]
+        for q in pts[1:-1]:
+            if math.dist(q, kept[-1]) >= 2.5:
+                kept.append(q)
+        p = up(kept + [pts[-1]])
         d.line(p, fill=255, width=max(1, round(wide * S)), joint="curve")
         if ends:
             for x, y in (p[0], p[-1]):
@@ -151,7 +156,7 @@ def walnut(k):
     for a, b in k["board"]["lines"]:
         s.lay(k["line"]([a, b], 1.1, False), maple, 85, high=136)
     k["scorch"](s, k["edge_dark"](k["whole"], 5, 0.45), (28, 14, 6))
-    return s, {"round": 2.2, "thick": 14}
+    return s, {"thick": 14}
 
 
 def oak(k):
@@ -174,7 +179,7 @@ def oak(k):
     halo = m.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.4))
     s.lay(halo, (92, 48, 22))
     s.lay(m, burnt, 215, high=84)
-    return s, {"round": 1.6, "thick": 14, "bands": [[5, 26], [348, 369]]}
+    return s, {"thick": 14, "bands": [[5, 26], [348, 369]]}
 
 
 def stone(k):
@@ -228,7 +233,7 @@ def stone(k):
     crop(skin).save(k["folder"] / "relief-colour.png")
     crop(metal).save(k["folder"] / "relief-metal.png")
     k["scorch"](s, k["edge_dark"](k["whole"], 4, 0.25), (6, 8, 9))
-    return s, {"round": 1.0, "thick": 16, "relief": [x0, y0, x1, y1], "deep": 9}
+    return s, {"thick": 16, "relief": [x0, y0, x1, y1], "deep": 9}
 
 
 def resin(k):
@@ -264,10 +269,159 @@ def resin(k):
     for a, b in k["board"]["lines"][:3]:
         s.lay(k["line"]([a, b], 1.0, False), (205, 240, 250), 60, 255, glow=60)
     s.lay(k["line"](k["board"]["rings"][0], 3.4), silver, 55, 255, 145)
-    return s, {"round": 1.6, "thick": 12}
+    return s, {"thick": 12}
 
 
-LOOKS = {"racetrack": walnut, "stave": oak, "cat-stone": stone, "spiral": resin}
+def carve(k, tall, skin, metal, fit=None):
+    """Saves a carving for the window of a board: `tall` is how high it is, 0 to 1. `fit` is how much of its width shows."""
+    Image, np = k["Image"], k["np"]
+    ring = k["board"]["rings"][1]
+    x0, y0, x1, y1 = min(p[0] for p in ring), min(p[1] for p in ring), max(p[0] for p in ring), max(p[1] for p in ring)
+    h, w = tall.shape
+    want = (x1 - x0) / (y1 - y0)
+    wide = round(fit or h * want)
+    left = (w - wide) // 2
+    more = max(0, round(wide / want) - h)
+    size = (round((x1 - x0) * S), round((y1 - y0) * S))
+    for name, sheet in (("relief", tall * 255), ("relief-colour", skin), ("relief-metal", metal)):
+        cut = sheet[:, left:left + wide]
+        cut = np.pad(cut, [(more // 2, more - more // 2)] + [(0, 0)] * (cut.ndim - 1), mode="edge")
+        Image.fromarray(cut.clip(0, 255).astype("uint8")).resize(size, Image.LANCZOS).save(k["folder"] / f"{name}.png")
+    return [x0, y0, x1, y1]
+
+
+def mask_of(k, size, polygons):
+    m = k["Image"].new("L", size, 0)
+    for shape in polygons:
+        k["ImageDraw"].Draw(m).polygon(shape, fill=255)
+    return k["np"].asarray(m.filter(k["ImageFilter"].GaussianBlur(1)), float)[..., None] / 255
+
+
+def bulldog(k):
+    """An oval of red mahogany with a bulldog carved in it, holding his cards close."""
+    Image, np = k["Image"], k["np"]
+    s = k["Sheet"](k["tone"](k["picture"]("walnut"), 1.35, (1.25, 0.78, 0.62)), 80)
+    bone = (240, 226, 192)
+    for ring, wide in ((k["board"]["rings"][1], 2.6), (k["board"]["rings"][0], 3.6)):
+        s.lay(k["line"](ring + ring[:2], wide), (224, 172, 74), 70, 235, 138)
+    s.lay(rings_of(k), bone, 90)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), bone, 90, high=138)
+    a = np.maximum(np.asarray(Image.open(k["art"] / "dog-relief.jpg").convert("L"), float) / 255, 0.11)
+    size = (a.shape[1], a.shape[0])
+    grain = np.asarray(k["tone"](k["picture"]("walnut", size), 1.0), float) / 255
+    lift = ((a - 0.34) / 0.14).clip(0, 1)[..., None]
+    skin = (0.5 + grain * 1.6) * (np.array([52, 26, 16.]) * (1 - lift) + np.array([176, 112, 62.]) * lift) * (0.7 + 0.5 * a[..., None])
+    lamp = mask_of(k, size, [[(326, 88), (442, 88), (445, 98), (457, 142), (509, 198), (509, 235), (259, 235), (259, 198), (303, 150), (323, 98)]])
+    cards = mask_of(k, size, [[(355, 805), (384, 779), (382, 764), (416, 750), (417, 738), (453, 733), (455, 725), (498, 727), (541, 735), (574, 755), (549, 836), (522, 826), (500, 825), (485, 830), (478, 845), (462, 850), (454, 880), (441, 907)]])
+    tie = mask_of(k, size, [[(312, 682), (322, 667), (365, 683), (403, 683), (445, 667), (456, 690), (450, 737), (403, 716), (365, 716), (322, 738)]])
+    nose = mask_of(k, size, [[(346, 486), (356, 466), (384, 460), (412, 466), (422, 486), (412, 499), (384, 492), (356, 499)]])
+    bones = np.zeros_like(lamp)
+    bones[1138:1322, 250:520] = ((a[1138:1322, 250:520] - 0.2) / 0.1).clip(0, 1)[..., None]
+    round_eye = lambda x, y, w, h: [(x + w * math.cos(q / 8 * math.pi), y + h * math.sin(q / 8 * math.pi)) for q in range(16)]
+    eyes = mask_of(k, size, [round_eye(x, 460, 19, 12) for x in (306, 462)])
+    pupils = mask_of(k, size, [round_eye(x, 459, 9, 10) for x in (308, 460)])
+    for m, colour in ((lamp, (232, 180, 78)), (cards, (246, 236, 212)), (tie, (168, 42, 28)), (nose, (40, 26, 20)), (eyes, (250, 240, 215)), (pupils, (30, 16, 8)), (bones, (240, 228, 198))):
+        skin = skin * (1 - m) + np.array(colour, float) * m
+    where = carve(k, a, skin, lamp[..., 0] * 235, 589)
+    k["scorch"](s, k["edge_dark"](k["whole"], 5, 0.4), (24, 8, 4))
+    return s, {"thick": 16, "relief": where, "deep": 9}
+
+
+def deck(k):
+    """A ship from above: oak planks, a raised rail, hatches, two masts and a compass rose."""
+    np, Image = k["np"], k["Image"]
+    s = k["Sheet"](k["tone"](k["picture"]("oak"), 0.8, (0.98, 0.9, 0.8), 1.15), 140)
+    dark, brass, red = (46, 28, 16), (228, 176, 80), (172, 52, 34)
+    W, H = k["board"]["w"], k["board"]["h"]
+    rng = np.random.default_rng(3)
+    # Planks, each a slightly different brown, with a dark seam and staggered ends.
+    a = np.asarray(s.colour, float)
+    x = 2.0
+    while x < W:
+        a[:, round(x * S):round((x + 9) * S)] *= rng.uniform(0.84, 1.12)
+        x += 9
+    s.colour = Image.fromarray(a.clip(0, 255).astype("uint8"))
+    for i in range(21):
+        x = 2 + i * 9
+        s.lay(k["line"]([(x, 0), (x, H)], 0.55), dark, 210, high=92)
+        for y in range(20 + (i * 53) % 90, H, 92):
+            s.lay(k["line"]([(x, y), (x + 9, y)], 0.5), dark, 210, high=92)
+    rail = k["tone"](k["picture"]("walnut"), 1.25, (1.2, 0.82, 0.66))
+    edge = k["board"]["rings"][0]
+    s.lay(k["line"](edge + edge[:2], 14), rail, 85)
+    street = k["line"](k["track"], k["street"] + 1.6)
+    s.lay(k["line"](k["track"], k["street"] + 3), brass, 80, 200, 140)
+    s.lay(street, k["tone"](k["picture"]("walnut"), 1.0, (1.05, 0.9, 0.8)), 100, 0, 124)
+    s.lay(rings_of(k), (240, 194, 104), 90, 60)
+    for p, q in k["board"]["lines"][:3]:
+        s.lay(k["line"]([p, q], 1.0, False), brass, 80, 200, 138)
+    # Hatches: a frame with a lattice over the dark hold.
+    for cx, cy, w, h in ((92, 104, 30, 22), (92, 302, 38, 30)):
+        box = lambda g: [(cx - w / 2 - g, cy - h / 2 - g), (cx + w / 2 + g, cy - h / 2 - g), (cx + w / 2 + g, cy + h / 2 + g), (cx - w / 2 - g, cy + h / 2 + g)]
+        s.lay(k["poly"](box(3)), rail, 90, high=150)
+        s.lay(k["poly"](box(0)), (14, 9, 6), 220, high=60)
+        for i in range(1, round(w / 5)):
+            s.lay(k["line"]([(cx - w / 2 + i * w / round(w / 5), cy - h / 2), (cx - w / 2 + i * w / round(w / 5), cy + h / 2)], 1.5, False), rail, 110, high=140)
+        for i in range(1, round(h / 5)):
+            s.lay(k["line"]([(cx - w / 2, cy - h / 2 + i * h / round(h / 5)), (cx + w / 2, cy - h / 2 + i * h / round(h / 5))], 1.5, False), rail, 110, high=140)
+    # The compass rose.
+    cx, cy = 92, 206
+    circle = lambda r: [(cx + r * math.cos(math.radians(q)), cy + r * math.sin(math.radians(q))) for q in range(0, 364, 3)]
+    s.lay(k["poly"](circle(39)), k["tone"](k["picture"]("walnut"), 0.85, (1.05, 0.88, 0.8)), 95, high=122)
+    for r, w in ((39, 1.6), (34.5, 0.8), (17, 0.9)):
+        s.lay(k["line"](circle(r), w), brass, 75, 220, 142)
+    for turn, long, wide, colours in ((45, 25, 5.5, (red, (120, 34, 22))), (0, 37, 7.5, (brass, (150, 108, 42)))):
+        for i in range(4):
+            q = math.radians(turn + i * 90)
+            tip = (cx + long * math.sin(q), cy - long * math.cos(q))
+            for side, colour in zip((-1, 1), colours):
+                d = q + side * math.radians(45)
+                s.lay(k["poly"]([(cx, cy), (cx + wide * math.sin(d), cy - wide * math.cos(d)), tip]), colour, 80, 210 if turn == 0 else 0, 138)
+    k["scorch"](s, k["edge_dark"](k["whole"], 5, 0.35), (16, 8, 4))
+    return s, {"thick": 14, "rail": 5.2, "masts": [[92, 138, 7], [92, 268, 7]]}
+
+
+def tartan(k):
+    """Tartan ware, as made in Mauchline in the 1800s: lacquered tartan, satinwood for the holes, a pewter thistle."""
+    np, Image, ImageFilter = k["np"], k["Image"], k["ImageFilter"]
+    W, H = k["size"]
+    green, navy, purple, cream, amber = (24, 74, 56), (22, 34, 58), (112, 62, 124), (232, 222, 198), (206, 134, 54)
+    sett = [(green, 13), (navy, 5), (green, 4), (navy, 9), (purple, 8), (navy, 1.5), (purple, 1.5), (amber, 0.9), (purple, 1.5), (navy, 1.5), (purple, 8), (navy, 9), (cream, 1.0), (navy, 5)]
+    line = np.concatenate([np.tile(np.array(c, float), (round(w * S * 0.8), 1)) for c, w in sett])
+    stripes = lambda n, mid: line[(np.arange(n) - n // 2 + round(mid * S * 0.8)) % len(line)]
+    warp, weft = stripes(W, 6.5)[None, :, :], stripes(H, 6.5)[:, None, :]
+    ys, xs = np.mgrid[0:H, 0:W]
+    over = (((xs + ys) // 5) % 2)[..., None]  # a twill: the threads cross on the slant
+    cloth = np.asarray(Image.fromarray((warp * over + weft * (1 - over)).astype("uint8")).filter(ImageFilter.GaussianBlur(0.8)), float)
+    s = k["Sheet"](Image.fromarray((cloth * 1.12).clip(0, 255).astype("uint8")), 70)
+    satin = k["tone"](k["picture"]("oak"), 1.18, (1.0, 0.98, 0.92), 0.8)
+    pewter, black = (190, 198, 200), (26, 20, 16)
+    wide = k["street"]
+    street = k["track"] + [k["board"]["finish"]]
+    s.lay(k["line"](street, wide + 6.6), black, 80, high=134)
+    s.lay(k["line"](street, wide + 4.8), satin, 75, high=134)
+    s.lay(k["line"](street, wide + 2.8), black, 80, high=130)
+    s.lay(k["line"](street, wide + 2.0), satin, 75, high=130)
+    s.lay(rings_of(k), black, 90)
+    for p, q in k["board"]["lines"]:
+        s.lay(k["line"]([p, q], 1.0, False), black, 90)
+    side = 46 * S
+    cx, cy = 92, 100
+    round_ = k["blank"]()
+    round_[1].ellipse(((cx - 24) * S, (cy - 24) * S, (cx + 24) * S, (cy + 24) * S), fill=255)
+    s.lay(round_[0], (30, 42, 40), 90, 60, 150)
+    mark = Image.open(k["art"] / "thistle.jpg").convert("L").resize((side, side), Image.LANCZOS).point(lambda v: 255 - v)
+    m = Image.new("L", k["size"], 0)
+    m.paste(mark, (round(cx * S - side / 2), round(cy * S - side / 2)))
+    s.lay(m, pewter, 80, 230, 200)
+    rim = k["board"]["rings"][0]
+    s.lay(k["line"](rim + rim[:2], 4.4), black, 70, high=134)
+    s.lay(k["line"](rim + rim[:2], 2.6), pewter, 80, 230, 140)
+    return s, {"thick": 14}
+
+
+LOOKS = {"racetrack": walnut, "stave": oak, "cat-stone": stone, "spiral": resin, "oval-dog": bulldog, "ship": deck, "tartan": tartan}
 
 
 # ---------------------------------------------------------------- the workshop, inside Blender
@@ -431,6 +585,20 @@ def build(folder, quick):
         mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
         mesh.materials.append(material("carving", (x0, y0, x1, y1), dict(colour="relief-colour", metal="relief-metal", rough=0.42), coat=0.1))
         scene.collection.objects.link(bpy.data.objects.new("relief", mesh))
+
+    if "rail" in look:
+        # A raised rail round the edge, as wide as `rail`: the outline, and the same line moved inwards.
+        ring = [p for i, p in enumerate(board["rings"][0]) if i % 3 == 0]
+        inner = []
+        for i, (x, y) in enumerate(ring):
+            (ax, ay), (bx, by) = ring[i - 2], ring[(i + 2) % len(ring)]
+            long = math.hypot(bx - ax, by - ay) or 1
+            inner.append((x - (by - ay) / long * look["rail"], y + (bx - ax) / long * look["rail"]))
+        slab("rail", [ring, inner], 5, 0.9, face, top=3.2)
+
+    for x, y, r in look.get("masts", []):
+        for wide, top, mat in ((r + 2, 1.6, plain("iron", (0.5, 0.36, 0.14), 0.35, 1.0)), (r, 6, plain("mast", (0.2, 0.1, 0.045), 0.5))):
+            slab("mast", [[(x + wide * math.cos(i / 40 * math.tau), y + wide * math.sin(i / 40 * math.tau)) for i in range(40)]], top + 2, 0.8, mat, top=top)
 
     if "bands" in look:
         iron, rivet = plain("iron", (0.16, 0.145, 0.135), 0.38, 1.0, worn=True), plain("rivet", (0.36, 0.32, 0.28), 0.32, 1.0)

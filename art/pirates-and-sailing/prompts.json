@@ -1,0 +1,49 @@
+{
+  "style": "STYLE: a hand-coloured woodcut from an old book of sea stories: bold dark ink outlines, carved hatching, flat weathered colours, sea-worn paper. Colours: deep sea #0c2430, teal #1f5e66, rope tan #c99f61, coral red #c4492f, sail cream #f0e6cf, brass #e2b04f. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as an old pirate captain: broad, with a great braided grey beard, a black tricorn hat with a small brass crown pinned to it, a long teal coat with brass buttons, one hand on the hilt of a cutlass.  A single upright picture, NOT mirrored like a real court card. Plain sail cream #f0e6cf background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as a fearless pirate queen: a weathered woman with long dark curls under a coral-red headscarf, gold hoop earrings, a small brass crown, a cream shirt and wide leather belt, looking through a raised brass spyglass.  A single upright picture, NOT mirrored like a real court card. Plain sail cream #f0e6cf background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a young ship's lookout: a grinning sailor with a striped shirt, a knotted coral neckerchief, a rope coiled over one shoulder and a small green parrot on the other.  A single upright picture, NOT mirrored like a real court card. Plain sail cream #f0e6cf background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: a heavy iron ship's anchor wound with one thick rope, in front of a brass compass.  A single upright picture, NOT mirrored like a real court card. Plain sail cream #f0e6cf background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "The bare surface of an old sea chart seen flat from directly above, dyed almost black-blue: #0b1f29 to #123340, with a few very faint, thin, slightly lighter compass lines crossing it and nothing else. No land, ships, writing, compass rose, objects, border or vignette. Dark, quiet and even everywhere, nothing lighter than #1b4452. White text is laid over all of it.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: a night sea. The whole middle column and centre are very dark, calm, empty blue-black sky. Only towards the edges is there interest: lower left, the dark silhouette of a three-masted ship with two small lit stern windows; lower right, curling teal waves; upper right, a pale moon behind thin cloud; ropes and rigging along the far left edge. No people. Low key, mostly dark.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a large brass compass rose in the centre on deep teal, with a coral-red ring round it, two crossed cream cutlasses above and below, and thick twisted tan rope curving to the four corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}

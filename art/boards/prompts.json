@@ -20,6 +20,16 @@
       "name": "brand",
       "aspect": "1:1",
       "prompt": "A branding-iron stamp design: solid black shapes on a pure white background, only two tones, no grey, bold thick shapes with clear gaps, readable at a very small size. A cut-crystal whiskey tumbler, half full, in front of two crossed cigars, inside one plain ring. No letters, numbers or text of any kind."
+    },
+    {
+      "name": "dog-relief",
+      "aspect": "9:16",
+      "prompt": "A grayscale height map (depth map) for carving a stone relief: pure white is the highest point, pure black is the flat background, smooth continuous gradients in between, no lighting, no shadows, no texture, no outlines. The subject: one stout, dignified English bulldog sitting upright and facing the viewer, wearing a waistcoat with a watch chain and a bow tie, holding a fan of five blank playing cards against his chest with one paw. Above his head a simple hanging fringed lampshade with a few wide rays of light at low height. Below his paws two crossed bones. Centred, filling the tall frame, everything inside an upright oval area; outside the oval pure black. Bold simple shapes that read at a very small size. No text, numbers or suit symbols."
+    },
+    {
+      "name": "thistle",
+      "aspect": "1:1",
+      "prompt": "A stamp design: solid black shapes on a pure white background, only two tones, no grey, bold thick shapes with clear gaps, readable at a very small size. One Scottish thistle, flower at the top, with two spiky leaves curving up either side, inside one plain ring. No letters, numbers or text of any kind."
     }
   ]
 }

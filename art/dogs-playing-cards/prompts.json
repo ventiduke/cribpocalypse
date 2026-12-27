@@ -1,0 +1,49 @@
+{
+  "style": "STYLE: a warm American oil painting from about 1905: visible soft brush strokes, rich browns, reds and greens, golden lamplight from above, affectionate and funny but painted seriously. Colours: tobacco brown #2a1a10, billiard green #24452f, brick red #8c3a26, lamp gold #f0bd55, cream #f1e4c8. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "pictures": [
+    {
+      "name": "face-K",
+      "prompt": "The king of a pack of playing cards, as a huge, dignified old English bulldog in a brown three-piece suit with a gold watch chain and a small gold crown, a fan of blank playing-card backs in one paw.  A single upright picture, NOT mirrored like a real court card. Plain warm cream #f1e4c8 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real.",
+      "aspect": "3:4"
+    },
+    {
+      "name": "face-Q",
+      "prompt": "The queen of a pack of playing cards, as an elegant afghan hound with long silky golden ears, a pearl necklace, a brick-red velvet dress and a small gold tiara, looking down her nose.  A single upright picture, NOT mirrored like a real court card. Plain warm cream #f1e4c8 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-J",
+      "prompt": "The jack of a pack of playing cards, as a cheeky young jack russell terrier with one brown ear, a green visor cap, sleeve garters and a bow tie, slyly holding one blank playing card behind him.  A single upright picture, NOT mirrored like a real court card. Plain warm cream #f1e4c8 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "face-A",
+      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: a large ivory-coloured dog bone standing upright in front of a stack of brick-red and cream poker chips.  A single upright picture, NOT mirrored like a real court card. Plain warm cream #f1e4c8 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "aspect": "3:4",
+      "match": [
+        "face-K"
+      ]
+    },
+    {
+      "name": "table",
+      "prompt": "Only a bare material, like a close-up photograph and NOT a painting: one sheet of clean dark billiard-table baize, #17301f to #1c3826, seen flat from directly above, with a fine even woven nap. The same everywhere from corner to corner. No brush strokes, gold, red, stains, scratches, light spots, objects, edges, border or vignette.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "home",
+      "prompt": "The title-screen background of a card game: a dim 1905 parlour at night. The whole middle column and centre are very dark, calm, empty brown wallpaper lost in shadow. Only towards the edges is there interest: lower left, the back of a large sleepy bloodhound at the corner of a card table; lower right, stacked poker chips and a mug; at the very top, the warm glow of a fringed green lampshade. No people. Low key, mostly dark.",
+      "aspect": "1:1"
+    },
+    {
+      "name": "card-back",
+      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a large lamp-gold paw print inside a round cream medallion in the centre on brick red, with crossed bones in cream above and below, and simple green diamond lattice to the corners. Big simple flat shapes: it is shown as small as a thumbnail.",
+      "aspect": "3:4"
+    }
+  ]
+}
