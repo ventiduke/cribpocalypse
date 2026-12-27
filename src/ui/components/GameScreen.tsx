@@ -137,6 +137,21 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
   /** An augment waiting to be told which playing card it acts on. */
   const [swapping, setSwapping] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const teacher = useRef<HTMLElement>(null);
+  // Whatever has to be chosen while someone is teaching starts below what they say, however long that is.
+  const taught = coach !== undefined;
+  useEffect(() => {
+    const box = teacher.current;
+    if (!box) return undefined;
+    const measure = () => root.current?.style.setProperty('--coach-end', `${Math.ceil(box.getBoundingClientRect().bottom)}px`);
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    window.addEventListener('resize', measure);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [taught]);
   const match = useMemo(() => matchOf(session), [session.game, session.aug]);
   /** Play at a shared table has stopped: someone ended it, or it ran out of time. */
   const stopped = net ? net.ended !== null || net.closed : false;
@@ -519,7 +534,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
         </div>
       </header>
       {coach && (
-        <aside className={`coach ${coach.hint ? 'hint' : ''}`} aria-label={coach.title}>
+        <aside ref={teacher} className={`coach ${coach.hint ? 'hint' : ''}`} aria-label={coach.title}>
           <i className="coach-bar" style={{ width: `${(coach.progress[0] / coach.progress[1]) * 100}%` }} />
           <p key={coach.say} aria-live="polite">{coach.say}</p>
           {coach.buttons.map((b) => <button key={b.label} type="button" className="btn primary" onClick={b.onClick}>{b.label}</button>)}

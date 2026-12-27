@@ -1022,6 +1022,9 @@ button.card:disabled { opacity: 1; }
 .coach .btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 0.92rem; }
 .coach .btn + .btn { margin-left: -4px; }
 .coach-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 0.4s ease; }
+/* A choice of augments starts below the message, so its button is never under it. */
+.game.coached { --coach-end: 96px; }
+.game.coached .pick-overlay { padding-top: calc(var(--coach-end) + 8px); }
 .game.coached .topbar { min-height: 68px; align-items: start; }
 .game.coached .topbar .title { display: none; }
 
