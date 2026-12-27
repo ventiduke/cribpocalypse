@@ -3,9 +3,9 @@
 // pure: reading and writing the moves lives in components/TableGame.tsx.
 
 import { chooseAction } from '../ai';
-import { chooseDrop, chooseGive } from '../ai/augments';
+import { chooseDrop, chooseGive, chooseOffered } from '../ai/augments';
 import type { RoomMove } from '../cloud';
-import { MatchAction, dropNeed, nextMatchAuto, pendingInMatch, windowBlockers } from '../augments';
+import { MatchAction, decodeDeck, dropNeed, nextMatchAuto, offerFor, pendingInMatch, windowBlockers } from '../augments';
 import { cutterOf } from '../engine/game';
 import { seedRng } from '../engine/rng';
 import { TableAction, allowedFrom, decodeAction, ranOut } from '../online';
@@ -38,6 +38,13 @@ export interface TableMove {
 export interface TableState {
   table: Table;
   session: Session;
+  /**
+   * True when each player brings their own deck, false for a quick game or one
+   * with no augments, null until the player who opened the table has said.
+   */
+  own: boolean | null;
+  /** The decks brought so far, by seat. */
+  decks: (string[] | null)[];
   /** Which game at this table this is: 0, then 1 after a rematch, and so on. */
   game: number;
   /** Every move read so far, in order. */
@@ -66,13 +73,34 @@ export type TableEvent =
   /** Something only this screen cares about, such as closing a count. */
   | { type: 'local'; action: SessionAction };
 
-function tableSession(table: Table, seed: number, game: number): Session {
-  return newSession(seed, table.augments, `table-${table.code}-${game}`, 0, table.me, true);
+function tableSession(table: Table, seed: number, game: number, decks: (string[] | null)[]): Session {
+  const own = decks[0] && decks[1] ? [decks[0], decks[1]] : null;
+  return newSession(seed, table.augments, `table-${table.code}-${game}`, 0, table.me, true, own);
+}
+
+/** True once it is settled what is being played, so the first deal can be cut for. */
+export const tableReady = (state: TableState): boolean => state.own === false || (state.own === true && state.decks.every((d) => d));
+
+/** The seat that must say what it is playing with before the game can start, or -1. */
+export function setupOwed(state: TableState): number {
+  if (tableReady(state)) return -1;
+  return state.own === null ? 0 : 1;
+}
+
+/** Takes in what a player brings to the table. Anything out of turn, or not a proper deck, changes nothing. */
+function setUp(state: TableState, seat: number, text: string | null): Pick<TableState, 'own' | 'decks' | 'session'> {
+  const { own, decks, session } = state;
+  if (setupOwed(state) !== seat) return { own, decks, session };
+  if (text === null) return seat === 0 ? { own: false, decks, session } : { own, decks, session };
+  const deck = decodeDeck(text);
+  if (!deck) return { own, decks, session };
+  const both = seat === 0 ? [deck, null] : [decks[0], deck];
+  return { own: true, decks: both, session: seat === 0 ? session : tableSession(state.table, state.table.seed, 0, both) };
 }
 
 export function openTable(table: Table): TableState {
   return {
-    table, session: tableSession(table, table.seed, 0), game: 0, moves: [], shown: 0, live: false, ended: null,
+    table, session: tableSession(table, table.seed, 0, [null, null]), own: table.augments ? null : false, decks: [null, null], game: 0, moves: [], shown: 0, live: false, ended: null,
     owedSince: [0, 0], timedOut: null,
   };
 }
@@ -99,6 +127,7 @@ export function defaultMove(session: Session, seat: number): MatchAction | null 
   if (!owing(session).includes(seat)) return null;
   const match = matchOf(session);
   if (match.aug.pending) return { type: 'give', player: seat, card: chooseGive(match, seat) };
+  if (offerFor(match, seat).length > 0) return { type: 'choose', player: seat, uid: chooseOffered(match, seat) };
   if (dropNeed(match, seat) > 0) return { type: 'drop', player: seat, uids: chooseDrop(match, seat) };
   if (windowBlockers(match).includes(seat)) return { type: 'pass', player: seat };
   if (session.game.phase === 'cut') return { type: 'cut', index: Math.floor(session.game.deck.length / 2) };
@@ -131,12 +160,15 @@ function show(state: TableState, now: number): TableState {
     actor = slow;
     if (forced) timedOut = { seat: slow, move: state.shown };
   }
+  if (action?.type === 'setup') {
+    return { ...state, ...setUp(state, move.seat, action.deck), shown: state.shown + 1, timedOut };
+  }
   let applied = false;
   // A move its seat may not make is skipped: both devices judge it the same way.
-  if (action && action.type !== 'end' && allowedFrom(matchOf(session), actor, action)) {
+  if (action && action.type !== 'end' && tableReady(state) && allowedFrom(matchOf(session), actor, action)) {
     if (action.type === 'newGame') {
       game += 1;
-      session = tableSession(state.table, action.seed, game);
+      session = tableSession(state.table, action.seed, game, state.decks);
     } else {
       session = reduceSession(session, { type: 'engine', action: action as MatchAction });
     }
@@ -160,7 +192,13 @@ export function reduceTable(state: TableState, event: TableEvent): TableState {
         moves.push({ seat: move.seat, action, at: move.at });
         if (action?.type === 'end') ended = move.seat;
       }
-      if (state.live) return moves.length === state.moves.length ? state : { ...state, moves, ended };
+      if (state.live) {
+        if (moves.length === state.moves.length) return state;
+        // What each player brings is taken in as it is read: there is no game on screen yet to show it.
+        let next: TableState = { ...state, moves, ended };
+        while (!tableReady(next) && nextMove(next)) next = show(next, event.now);
+        return next;
+      }
       // First read: go straight to where the game stands.
       let next: TableState = { ...state, moves, ended };
       while (next.shown < moves.length) {

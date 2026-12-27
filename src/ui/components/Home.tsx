@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { DECK_SIZE, deckReady } from '../../augments';
 import { Session } from '../session';
 import { BUILD } from '../build';
-import { PracticeBest, Settings, loadNotesReader } from '../storage';
+import { PracticeBest, Settings, loadDecks, loadNotesReader } from '../storage';
 import { install, useUpdates } from '../update';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
@@ -25,12 +26,15 @@ interface Props {
   /** Opens the playtest notes. Only offered on a device that has been allowed to read them. */
   onNotes: () => void;
   onFriend: () => void;
+  onDecks: () => void;
 }
 
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onNotes, onFriend }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onNotes, onFriend, onDecks }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver';
   const [feedback, setFeedback] = useState(false);
   const { installable, byHand } = useUpdates();
+  const [mine] = useState(loadDecks);
+  const ready = deckReady(mine.decks[mine.active]);
   return (
     <main className="home">
       <FullscreenButton className="home-fullscreen" />
@@ -41,6 +45,13 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
         <div className="home-fields">
           <SettingsFields settings={settings} onChange={onSettings} newGame />
         </div>
+        {settings.augments && settings.decks && (
+          <button type="button" className="deck-link" onClick={onDecks}>
+            <b>Deck {mine.active + 1}</b>
+            <span>{ready ? `${DECK_SIZE} cards, ready to play` : `${mine.decks[mine.active].length} of ${DECK_SIZE}: the First deck is used until it is full`}</span>
+            <em>Change ›</em>
+          </button>
+        )}
         <div className="home-actions">
           {resumable && (
             <button type="button" className="btn primary" onClick={onContinue}>

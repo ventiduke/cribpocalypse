@@ -24,6 +24,8 @@ export interface ScoreItem {
   label: string;
   /** Id of the augment that made this item, when kind is 'augment'. */
   augment?: string;
+  /** The seat that played that augment. */
+  by?: number;
   /** The table rule that made some or all of these points, and how many. Absent in ordinary cribbage. */
   byRule?: { rule: RuleKey; points: number };
 }

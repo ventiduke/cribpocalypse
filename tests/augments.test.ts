@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { chooseAugmentAction, chooseMatchAction, estimateGain } from '../src/ai';
 import {
   ALL_AUGMENT_IDS, AUGMENTS, Match, MatchAction, MatchEvent, applyMatchAction, blockingWindow, createMatch,
-  dropNeed, nextMatchAuto, pendingInMatch, playableAugments, rulesFor, validateDef, windowBlockers,
+  dropNeed, nextMatchAuto, QUICK_IDS, pendingInMatch, playableAugments, rulesFor, validateDef, windowBlockers,
 } from '../src/augments';
 import { parseCard, parseCards } from '../src/engine/cards';
 import { GameEvent, cribOwnerOf, discardNeed, setRules } from '../src/engine/game';
@@ -49,9 +49,11 @@ const uidOf = (match: Match, player: number, id: string) => match.aug.hands[play
 describe('definitions', () => {
   test('every augment is registered', () => {
     expect([...ALL_AUGMENT_IDS].sort()).toEqual([
-      'aces-high-or-low', 'all-reds', 'captain', 'courtesy-flush', 'double-down', 'double-tap', 'double-trouble',
-      'finders-keepers', 'flush-with-points', 'her-ears', 'mitosis', 'photo-finish', 'recut', 'shoot-the-moon',
-      'skip-the-line', 'sticky-fingers', 'suit-up', 'the-turn', 'twinsies',
+      'aces-high-or-low', 'all-reds', 'bad-neighbour', 'captain', 'courtesy-flush', 'crib-note', 'double-down',
+      'double-tap', 'double-trouble', 'face-value', 'finders-keepers', 'flush-with-points', 'her-ears',
+      'keen-interest', 'last-word', 'low-ball', 'lucky-fifteen', 'matching-socks', 'mitosis', 'photo-finish',
+      'rainy-day', 'recut', 'second-thoughts', 'shoot-the-moon', 'skip-the-line', 'small-change', 'sneak-peek',
+      'stepping-stones', 'sticky-fingers', 'suit-up', 'the-burner', 'the-turn', 'twinsies',
     ]);
     for (const def of Object.values(AUGMENTS)) expect(def.text.length).toBeGreaterThan(10);
   });
@@ -673,10 +675,10 @@ describe('Twinsies and Suit Up', () => {
     ]);
   });
 
-  test('Suit Up pays 8 for one of each suit in hand', () => {
+  test('Suit Up pays 6 for one of each suit in hand', () => {
     const [mine, theirs] = count('suit-up', '2S 4H 6D QC', '9S');
-    expect(paid(mine)).toEqual(['Suit Up: all four suits for 8']);
-    expect(mine.breakdown.total).toBe(mine.natural + 8);
+    expect(paid(mine)).toEqual(['Suit Up: all four suits for 6']);
+    expect(mine.breakdown.total).toBe(mine.natural + 6);
     // The other hand has four suits as well, but did not play it.
     expect(paid(theirs)).toEqual([]);
   });
@@ -897,7 +899,7 @@ describe('simulation with augments', () => {
     expect(a.results.every((r) => Math.max(...r.scores) >= 121)).toBe(true);
     expect(a.summary.augments['double-down'].playedPerGame).toBeGreaterThan(0.6);
     expect(a.summary.augments['double-down'].pointsPerPlay).toBeGreaterThan(1);
-    expect(Object.keys(a.summary.augments).sort()).toEqual([...ALL_AUGMENT_IDS].sort());
+    expect(Object.keys(a.summary.augments).sort()).toEqual([...QUICK_IDS].sort());
   }, 60000);
 
   test('a vanilla run reports no augments', () => {

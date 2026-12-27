@@ -3,10 +3,11 @@ import { Rooms, reportGame, rooms } from '../../cloud';
 import {
   PRESENCE_BEAT_MS, TIMEOUT_GRACE_MS, TableAction, allowedFrom, encodeAction, stillThere, tableClosed,
 } from '../../online';
+import { encodeDeck } from '../../augments';
 import { gameReport } from '../report';
 import { SessionAction, matchOf } from '../session';
-import { Settings, loadTables, markReported, randomSeed, saveTables, wasReported, withEnded } from '../storage';
-import { Table, defaultMove, nextMove, openTable, owing, reduceTable } from '../table';
+import { Settings, loadTables, markReported, playDeck, randomSeed, saveTables, wasReported, withEnded } from '../storage';
+import { Table, defaultMove, nextMove, openTable, owing, reduceTable, setupOwed, tableReady } from '../table';
 import { GameScreen, TableLink } from './GameScreen';
 
 interface Props {
@@ -194,7 +195,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   // moved on since the player chose it, check that it still makes sense first.
   useEffect(() => {
     if (!service || !outgoing || writing || finished || !upToDate || written >= shown || refused === shown) return;
-    const stillGood = outgoing.type === 'timeout'
+    const stillGood = outgoing.type === 'setup' ? setupOwed(state) === table.me : outgoing.type === 'timeout'
       ? owing(session).includes(them) : allowedFrom(matchOf(session), table.me, outgoing);
     if (!stillGood) {
       setOutgoing(null);
@@ -223,6 +224,14 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
       setWriting(false);
     });
   }, [service, outgoing, writing, finished, upToDate, written, refused, shown, session, table, them]);
+
+  // Before the first deal each phone says what its player brings: whoever opened the table chooses the kind of game.
+  const mustSetUp = upToDate && !finished && setupOwed(state) === table.me;
+  const brings = table.me === 0 && !settings.decks ? null : 'deck';
+  useEffect(() => {
+    if (!mustSetUp) return;
+    setOutgoing((waiting) => waiting ?? { type: 'setup', player: table.me, deck: brings && encodeDeck(playDeck()) });
+  }, [mustSetUp, brings, table.me]);
 
   const send = useCallback((action: TableAction) => setOutgoing((waiting) => waiting ?? action), []);
   const advance = useCallback(() => dispatch({ type: 'advance', now: Date.now() }), []);
@@ -262,13 +271,14 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
     // Runs only when a game ends, or the player changes their mind about sharing.
   }, [over, share, upToDate, session.gameId]);
 
-  if (failed || !state.live) {
+  if (failed || !state.live || (!tableReady(state) && !finished)) {
     return (
       <main className="home lobby">
         <div className="home-card">
           <h1>Table {table.code}</h1>
           <p className="tagline" role="status">
-            {failed ? 'The table could not be reached. Check your connection and try again.' : 'Finding your seat…'}
+            {failed ? 'The table could not be reached. Check your connection and try again.'
+              : !state.live ? 'Finding your seat…' : `Waiting for ${setupOwed(state) === table.me ? 'your' : `${table.opponent || 'your opponent'}'s`} deck…`}
           </p>
           <div className="home-actions">
             <button type="button" className="btn" onClick={onHome}>Title screen</button>

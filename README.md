@@ -7,8 +7,10 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
 ## What is here
 
 - Two-player cribbage to 121 against an AI at three levels, built for phones in either orientation.
-- Nineteen augments dealt from a shared deck. Six of them are House Rules, which last the whole
-  game and bind both players. Each augment is a JSON file in `data/augments`.
+- Augment cards that bend the rules, played one of two ways. With **your own deck** of 30 you draw
+  three a round and keep one; there are 33 kinds to build with. A **quick game** deals 19 of them
+  from one shared pile. Six are House Rules, which last the whole game and bind both players. Each
+  augment is a JSON file in `data/augments`; deck rules and the computer's decks are in `data/decks.json`.
   You play them from a dock under your hand, against a short clock.
 - You cut for the deal, and for the starter, by tapping a card in a face-down spread.
 - Two practice drills: Speed count and Discard trainer.

@@ -165,6 +165,8 @@ export type GameEvent =
   | { type: 'starter'; card: Card; redraw?: boolean; cribOnly?: boolean; replaced?: Card; extra?: boolean }
   | { type: 'cribTopUp'; count: number }
   | { type: 'cribOwner'; player: number }
+  /** A card went to the bottom of the pack and the top one took its place. */
+  | { type: 'cardSwapped'; player: number; from: Card; to: Card }
   | { type: 'cardMoved'; from: number; to: number; card: Card }
   | { type: 'playAgain'; player: number }
   | { type: 'played'; player: number; card: Card; count: number; high?: boolean }
@@ -796,6 +798,18 @@ export function moveCard(state: GameState, from: number, to: number, id: string)
   s.hands[to].push(card);
   s.kept[to].push(card);
   return { state: s, events: [{ type: 'cardMoved', from, to, card }] };
+}
+
+/** Before throwing: puts one card at the bottom of the pack and takes the top one. */
+export function swapForTop(state: GameState, player: number, id: string): StepResult {
+  if (state.phase !== 'discard' || discardNeed(state, player) === 0) fail('cards are swapped before the throw');
+  if (state.deck.length === 0) fail('no cards left in the pack');
+  const from = state.hands[player].find((c) => c.id === id) ?? fail(`${id} is not in hand`);
+  const s = clone(state);
+  const to = s.deck.shift()!;
+  s.deck.push(from);
+  s.hands[player] = [...s.hands[player].filter((c) => c.id !== id), to];
+  return { state: s, events: [{ type: 'cardSwapped', player, from, to }] };
 }
 
 /**

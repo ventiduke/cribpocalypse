@@ -11,9 +11,9 @@ import {
   pendingPlayers, setRules,
 } from '../engine/game';
 import { seedRng } from '../engine/rng';
-import { DELIVERY } from './delivery';
+import { DELIVERY, discardAugment, keepOffered, offerCards } from './delivery';
 import { handlerFor, rulesFor } from './effects';
-import { ALL_AUGMENT_IDS, augmentDef, isHouseRule, windowsOf } from './registry';
+import { QUICK_IDS, augmentDef, isHouseRule, windowsOf } from './registry';
 import {
   ActiveEffect, AugmentConfig, AugmentDef, AugmentState, HeldAugment, Match, MatchAction, MatchEvent, MatchStep, WindowId,
 } from './types';
@@ -21,7 +21,9 @@ import {
 export const DEFAULT_AUGMENT_CONFIG: AugmentConfig = {
   enabled: true,
   delivery: 'sharedDeck',
-  pool: ALL_AUGMENT_IDS,
+  pool: QUICK_IDS,
+  decks: [],
+  offerSize: 3,
   copies: 4,
   ruleCopies: 2,
   ruleLimit: 3,
@@ -33,15 +35,25 @@ export const DEFAULT_AUGMENT_CONFIG: AugmentConfig = {
 
 export const NO_AUGMENTS: AugmentConfig = { ...DEFAULT_AUGMENT_CONFIG, enabled: false, pool: [] };
 
+/** What a match holds for players' own decks, before any are dealt. */
+export const emptyPiles = (players: number): Pick<AugmentState, 'decks' | 'discards' | 'offers' | 'keepAll' | 'peeks'> => ({
+  decks: Array.from({ length: players }, () => []),
+  discards: Array.from({ length: players }, () => []),
+  offers: Array.from({ length: players }, () => []),
+  keepAll: new Array<boolean>(players).fill(false),
+  peeks: [],
+});
+
 export function createMatch(config: Partial<GameConfig> = {}, augments: Partial<AugmentConfig> = {}): Match {
   const game = createGame(config);
   const augConfig: AugmentConfig = { ...DEFAULT_AUGMENT_CONFIG, ...augments };
-  for (const id of augConfig.pool) augmentDef(id); // fail early on an unknown id
+  for (const id of [...augConfig.pool, ...augConfig.decks.flat()]) augmentDef(id); // fail early on an unknown id
   const aug: AugmentState = {
     config: augConfig,
     rng: seedRng(game.config.seed ^ 0xa06),
     deck: [],
     discard: [],
+    ...emptyPiles(game.config.players),
     hands: Array.from({ length: game.config.players }, () => []),
     active: [],
     rules: [],
@@ -63,6 +75,11 @@ function cloneAug(aug: AugmentState): AugmentState {
     ...aug,
     deck: [...aug.deck],
     discard: [...aug.discard],
+    decks: aug.decks.map((d) => [...d]),
+    discards: aug.discards.map((d) => [...d]),
+    offers: aug.offers.map((o) => [...o]),
+    keepAll: [...aug.keepAll],
+    peeks: [...aug.peeks],
     hands: aug.hands.map((h) => [...h]),
     active: [...aug.active],
     rules: [...aug.rules],
@@ -74,19 +91,27 @@ function cloneAug(aug: AugmentState): AugmentState {
 export function hooksFor(aug: AugmentState): Hooks | undefined {
   if (aug.active.length === 0) return undefined;
   return {
-    modifyScore(_state, award) {
+    modifyScore(state, award) {
       let items = award.items;
       for (const effect of aug.active) {
         const def = augmentDef(effect.id);
         const modify = handlerFor(def).modifyScore;
-        if (modify) items = modify(def, effect, { ...award, items });
+        if (modify) {
+          items = modify(def, effect, { ...award, items }, state.config)
+            .map((item) => (item.augment === def.id && item.by === undefined ? { ...item, by: effect.player } : item));
+        }
       }
       return items;
     },
   };
 }
 
-// ---------------------------------------------------------------- the hand limit
+// ---------------------------------------------------------------- choosing from a deck, and the hand limit
+
+/** The cards this player must choose one of before doing anything else. Empty when there is no choice to make. */
+export function offerFor(match: Match, player: number): HeldAugment[] {
+  return match.aug.offers[player] ?? [];
+}
 
 /**
  * How many augments this player must drop before doing anything else. They are
@@ -96,6 +121,7 @@ export function hooksFor(aug: AugmentState): Hooks | undefined {
 export function dropNeed(match: Match, player: number): number {
   const { config, hands } = match.aug;
   if (!config.enabled || config.handLimit === null || match.game.phase !== 'discard') return 0;
+  if (offerFor(match, player).length > 0) return 0; // the choice comes first
   return Math.max(0, hands[player].length - config.handLimit);
 }
 
@@ -125,7 +151,9 @@ export function openWindows(game: GameState, player: number): WindowId[] {
 /** True unless something about the game stops this augment: its own terms, or being in force already. */
 function allowed(match: Match, player: number, def: AugmentDef): boolean {
   if (isHouseRule(def)) return !match.aug.rules.some((rule) => rule.id === def.id);
-  const canPlay = handlerFor(def).canPlay;
+  const { canPlay, draft } = handlerFor(def);
+  if (draft && match.aug.config.delivery !== 'ownDecks') return false;
+  if (draft === 'keepAll' && match.aug.keepAll[player]) return false;
   return !canPlay || canPlay(match.game, player, def, match.aug.active);
 }
 
@@ -140,7 +168,7 @@ export function playWindow(match: Match, player: number, held: HeldAugment): Win
   if (dropNeed(match, player) > 0) return null;
   const def = augmentDef(held.id);
   if (!allowed(match, player, def)) return null;
-  const open = openWindows(match.game, player);
+  const open = offerFor(match, player).length > 0 ? ['draft'] : openWindows(match.game, player);
   return windowsOf(def).find((w) => open.includes(w)) ?? null;
 }
 
@@ -202,6 +230,15 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
   }
   if (aug.pending) fail(`waiting for player ${aug.pending.player} to give a card`);
 
+  if (action.type === 'choose') {
+    if (!offerFor(match, action.player).some((held) => held.uid === action.uid)) fail('that card is not on offer');
+    keepOffered(aug, action.player, [action.uid], events);
+    return { match: { game: match.game, aug }, events };
+  }
+  if ('player' in action && action.type !== 'augment' && offerFor(match, action.player).length > 0) {
+    fail(`player ${action.player} must choose a card to keep first`);
+  }
+
   if (action.type === 'drop') {
     const need = dropNeed(match, action.player);
     if (need === 0) fail(`player ${action.player} has nothing to drop`);
@@ -209,7 +246,7 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
     for (const uid of action.uids) {
       const held = aug.hands[action.player].find((h) => h.uid === uid) ?? fail('that augment is not in hand');
       aug.hands[action.player] = aug.hands[action.player].filter((h) => h.uid !== uid);
-      aug.discard.push(held.id);
+      discardAugment(aug, action.player, held.id);
       events.push({ type: 'augmentDropped', player: action.player, uid, id: held.id });
     }
     return { match: { game: match.game, aug }, events };
@@ -221,7 +258,7 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
     const window = playWindow(match, action.player, held) ?? fail(`${held.id} cannot be played now`);
     const def = augmentDef(held.id);
     aug.hands[action.player] = aug.hands[action.player].filter((h) => h.uid !== held.uid);
-    if (!isHouseRule(def)) aug.discard.push(held.id);
+    if (!isHouseRule(def)) discardAugment(aug, action.player, held.id);
     events.push({ type: 'augmentPlayed', player: action.player, uid: held.uid, id: held.id, window });
     if (def.duration === 'thisRound') {
       const effect: ActiveEffect = { uid: held.uid, id: held.id, player: action.player };
@@ -233,7 +270,7 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
       if (rulesFull(aug)) {
         const out = aug.rules.find((rule) => rule.uid === action.replace) ?? fail('choose a House Rule to replace');
         aug.rules = aug.rules.filter((rule) => rule !== out);
-        aug.discard.push(out.id);
+        discardAugment(aug, out.player, out.id);
         events.push({ type: 'ruleEnded', id: out.id });
       }
       aug.rules.push({ uid: held.uid, id: held.id, player: action.player });
@@ -244,12 +281,18 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
       game = changed.state;
       events.push(...changed.events);
     }
-    const onPlay = handlerFor(def).onPlay;
+    const { onPlay, draft } = handlerFor(def);
+    if (draft === 'keepAll') aug.keepAll[action.player] = true;
+    if (draft === 'redraw') offerCards(aug, action.player, events);
     if (onPlay) {
-      const result = onPlay({ game, player: action.player, def, window, hooks: hooksFor(aug) ?? {} });
+      const result = onPlay({ game, player: action.player, def, window, hooks: hooksFor(aug) ?? {}, card: action.card });
       game = result.game;
       events.push(...result.events);
       if (result.pending) aug.pending = result.pending;
+      if (result.peek) {
+        aug.peeks.push({ player: action.player, of: result.peek.of, card: result.peek.card.id });
+        events.push({ type: 'peeked', player: action.player, ...result.peek });
+      }
     }
     return { match: { game, aug }, events };
   }
@@ -271,6 +314,10 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
       .map((e) => (e.player === action.player && e.playsLeft !== undefined ? { ...e, playsLeft: e.playsLeft - 1 } : e))
       .filter((e) => e.playsLeft === undefined || e.playsLeft > 0);
   }
+  // One that pays a single time is over once it has paid.
+  const paid = step.events.flatMap((e) => (e.type === 'score' ? e.items : []));
+  aug.active = aug.active.filter((e) => (
+    augmentDef(e.id).effect.once !== true || !paid.some((item) => item.augment === e.id && item.by === e.player)));
   const next: Match = { game: step.state, aug };
   for (const event of step.events) {
     events.push(event);
@@ -281,6 +328,7 @@ export function applyMatchAction(match: Match, action: MatchAction): MatchStep {
       aug.active = [];
       aug.passed = { key: '', players: [] };
       aug.pending = null;
+      aug.peeks = [];
     }
     DELIVERY[aug.config.delivery].onEvent(event, next, events);
   }

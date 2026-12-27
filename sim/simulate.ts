@@ -47,6 +47,8 @@ export interface SimOptions {
   target?: number;
   /** Leave out for vanilla cribbage. */
   augments?: Partial<AugmentConfig>;
+  /** Each seat's own deck, for a game by its seed. Leave out for the shared one. */
+  decks?: (seed: number) => string[][];
 }
 
 export function simulate(options: SimOptions): { summary: Summary; results: GameResult[] } {
@@ -54,7 +56,9 @@ export function simulate(options: SimOptions): { summary: Summary; results: Game
   const config = { players, target: options.target ?? 121 };
   const results: GameResult[] = [];
   for (let i = 0; i < options.games; i++) {
-    results.push(playGame({ ...config, seed: options.seed + i }, options.levels, options.augments));
+    const seed = options.seed + i;
+    const own = options.decks ? { delivery: 'ownDecks' as const, decks: options.decks(seed) } : {};
+    results.push(playGame({ ...config, seed }, options.levels, options.decks ? { ...options.augments, ...own } : options.augments));
   }
   return { results, summary: { ...summarize(results, players), levels: options.levels } };
 }

@@ -19,7 +19,7 @@ THEME BRIEF
   four suits | 12 pictures: one for every jack, queen and king]
 - Aces: [no pictures | 1 picture used for all four | 4 pictures]
 - Suit symbols: [the standard ones | 4 shapes of your own]
-- Power-up pictures: [none | all 19]
+- Power-up pictures: [none | all 33]
 
 HOW THE GAME USES A THEME
 The layout is fixed. A theme supplies colours, fills, fonts and pictures.
@@ -269,46 +269,77 @@ THE PICTURES
    for pop-up surfaces that ordinary text stays readable on. If you make it,
    use it in panel-fill in the JSON; otherwise make panel-fill a gradient.
 
-9. Power-up pictures, only if the brief asks for them: 19 pictures, one for
+9. Power-up pictures, only if the brief asks for them: 33 pictures, one for
    each power-up, named as below. Each is square (1:1), at least 512x512.
    - One bold emblem or object, centred, filling about 70% of the image, on
      a plain dark background in the tones of aug-card-fill from the JSON.
    - It is shown as small as 30 pixels wide, and never larger than 132: a
      strong silhouette and two or three colours, no fine detail, no scene.
-   - The 19 must be told apart at a glance: a different silhouette for each.
+   - The 33 must be told apart at a glance: a different silhouette for each.
    - The subjects below are suggestions. Keep the idea, and draw it in the
      theme's world.
    augment-aces-high-or-low.png (aces count as 1 or 11): a seesaw with a small
      ball at one end and a large one at the other.
    augment-all-reds.png (a hand of red cards pays): a red rose in full bloom.
+   augment-bad-neighbour.png (the opponent's crib scores less):
+     a hand reaching over a garden fence to pick an
+     apple.
    augment-captain.png (the crib changes hands): a captain's hat.
    augment-courtesy-flush.png (three cards of a suit in a row pay): a hand
      raising a top hat.
+   augment-crib-note.png (your crib scores more):
+     a small folded note with a wax seal.
    augment-double-down.png (your pegging points are doubled): two pegs
      side by side, one behind the other.
    augment-double-tap.png (the next card scores double): one blank card
      with two ripples spreading from where it was tapped.
    augment-double-trouble.png (everyone's pegging points are doubled): two
      crossed lightning bolts.
+   augment-face-value.png (a face card cut as the starter pays):
+     a round coin with a plain face in
+     profile.
    augment-finders-keepers.png (keep a card back from the crib): a magpie
      holding something shiny.
    augment-flush-with-points.png (flushes pay more): a fan of five blank
      cards, all one colour.
    augment-her-ears.png (a queen that matches the starter pays): a pair of
      large drop earrings.
+   augment-keen-interest.png (keep all three cards next round):
+     a magnifying glass.
+   augment-last-word.png (your next go pays more):
+     an old bell on a counter.
+   augment-low-ball.png (a low card cut as the starter pays):
+     a ball rolling along the ground.
+   augment-lucky-fifteen.png (your next fifteen pays more):
+     a horseshoe.
+   augment-matching-socks.png (your next pair pays more):
+     two striped socks on a line.
    augment-mitosis.png (a second starter card is cut): a cell dividing
      into two.
    augment-photo-finish.png (rounds are counted out before anyone wins):
      a chequered flag caught in a camera flash.
+   augment-rainy-day.png (a poor hand scores more):
+     an open umbrella.
    augment-recut.png (a new starter card is cut): a pack of cards cut in
      two, the top half lifted.
+   augment-second-thoughts.png (swap a card for the top of the pack):
+     two curved arrows round
+     one blank card.
    augment-shoot-the-moon.png (a worthless hand pays): an arrow flying at
      a crescent moon.
    augment-skip-the-line.png (play two cards in a row): a figure leaping
      over a rope barrier.
+   augment-small-change.png (one point now):
+     three small coins in a stack.
+   augment-sneak-peek.png (see a card in the other hand):
+     an eye at a keyhole.
+   augment-stepping-stones.png (your next run pays more):
+     three flat stones across a stream.
    augment-sticky-fingers.png (take a card from the opponent): a hand
      pinching one card out of a fan.
    augment-suit-up.png (one card of each suit pays): a jacket and tie.
+   augment-the-burner.png (swap the three cards on offer):
+     three blank cards on fire.
    augment-the-turn.png (swap the hidden card of the crib): one card caught
      half way through turning over.
    augment-twinsies.png (cards that match the starter pay): two identical

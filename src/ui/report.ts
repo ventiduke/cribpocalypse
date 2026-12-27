@@ -31,6 +31,8 @@ export function gameReport(
     // For the boards: what each seat counted, and who sat in the other one.
     seats: session.stats.map((p) => ({ hands: p.handsCounted, cribs: p.cribsCounted, best: p.bestHand })),
     ...(rival ? { rival } : {}),
+    // So that games with players' own decks can be told from quick ones.
+    ...(session.aug.config.delivery === 'ownDecks' ? { decks: true } : {}),
   };
   return {
     build: BUILD,

@@ -1,0 +1,17 @@
+{
+  "id": "sneak-peek",
+  "name": "Sneak Peek",
+  "text": "Play on your turn in pegging. See one card in your opponent's hand, picked at random.",
+  "summary": "One card in the other hand is seen.",
+  "window": "pegging",
+  "duration": "instant",
+  "effect": {
+    "handler": "peek"
+  },
+  "rarity": "common",
+  "worth": 0.6,
+  "tags": [
+    "base",
+    "cards"
+  ]
+}

@@ -8,7 +8,8 @@ site plus a Firebase project.
 - `npm run dev`: local server.
 - `npm run check`: types, tests, build. Run it before every merge. The built site is committed.
 - `npm test`: tests only.
-- `npm run sim -- --games 2000 --augments`: AI against AI, for balance. `--pool a,b` picks augments.
+- `npm run sim -- --games 2000 --augments`: AI against AI, for balance. `--pool a,b` picks augments,
+  `--decks first,black-tie` gives each side its own deck.
 - `npm run theme:art -- <id> <folder>`: gets a theme's pictures ready.
 - `python scripts/gemini.py run <id>`: makes a theme's pictures from `art/<id>/prompts.json`. Costs money, stops at the agreed limits.
 
@@ -19,6 +20,7 @@ site plus a Firebase project.
 | `src/engine/` | Cribbage rules. Pure: no screen, no clock, no `Math.random`. Knows no augment by name |
 | `src/augments/` | Augments: what they do, when, and how players get them |
 | `data/augments/` | One JSON file per augment. Numbers live here, not in code |
+| `data/decks.json` | How decks are built, the first deck, the computer's decks |
 | `src/ai/` | Computer players. They see only what a player could see |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/online/`, `src/ui/table.ts` | Two phones. Both replay the same list of moves |

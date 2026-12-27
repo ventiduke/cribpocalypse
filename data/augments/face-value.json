@@ -1,0 +1,23 @@
+{
+  "id": "face-value",
+  "name": "Face Value",
+  "text": "Play after the cut, if the starter is a jack, queen or king. Peg 3 points.",
+  "summary": "A face card was cut: 3 points.",
+  "window": "afterCut",
+  "duration": "instant",
+  "effect": {
+    "handler": "starterPays",
+    "ranks": [
+      11,
+      12,
+      13
+    ],
+    "points": 3
+  },
+  "rarity": "common",
+  "worth": 1.6,
+  "tags": [
+    "base",
+    "cards"
+  ]
+}

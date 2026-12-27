@@ -588,6 +588,56 @@ button.card:disabled { opacity: 1; }
 .pick-card.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.5); transform: translateY(-3px); }
 .pick-card:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
 
+.pick-note { width: 100%; text-align: left; font-size: 0.8rem; color: var(--muted); }
+
+/* The deck builder. What is in the deck stays in view while the cards scroll. */
+.home.decks { place-items: start center; align-content: start; padding: 0 12px 24px; }
+.decks-head {
+  position: sticky; top: 0; z-index: 5; width: 100%; max-width: 1000px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px; border-radius: 0 0 16px 16px;
+  background: var(--panel); border: 1px solid var(--panel-line); border-top: 0;
+}
+.decks-head .btn { min-height: 44px; padding: 0 14px; font-size: 0.9rem; white-space: nowrap; }
+.decks-head .segmented button { min-height: 38px; padding: 0 12px; white-space: nowrap; }
+.deck-count { margin: 0; color: var(--warn); white-space: nowrap; }
+.deck-count b { font-family: var(--font-display); font-size: 1.4rem; }
+.deck-count.ready { color: var(--good); }
+.decks-tools { display: flex; gap: 8px; margin-left: auto; }
+.decks-body { width: 100%; max-width: 1000px; display: grid; gap: 14px; padding-top: 10px; }
+.decks-body h2 { margin: 0 0 6px; font-family: inherit; font-weight: 700; text-align: left; }
+.decks-body h2 span { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.deck-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) 48px; border-radius: 12px; overflow: hidden;
+  background: var(--aug-card-fill); color: var(--aug-card-text); border: 1.5px solid rgb(var(--aug-rgb) / 0.3);
+}
+.deck-card.in { border-color: var(--accent); }
+.deck-add {
+  display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; min-height: 88px; padding: 8px 10px;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.deck-add:has(.aug-art) { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+.deck-add .aug-art { grid-row: 1 / span 2; width: 38px; }
+.deck-add:disabled { cursor: default; }
+.deck-add b { font-size: 0.92rem; line-height: 1.15; }
+.deck-add small { font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--aug); }
+.deck-add span:not(.aug-art) { grid-column: 1 / -1; font-size: 0.78rem; line-height: 1.3; }
+.deck-copies { display: grid; grid-template-rows: 1fr 1fr; place-items: center; background: rgb(var(--shade-rgb) / 0.3); }
+.deck-copies b { font-family: var(--font-display); font-size: 1.3rem; order: -1; }
+.deck-card:not(.in) .deck-copies b { color: var(--aug-muted); }
+.deck-copies button { width: 100%; height: 100%; min-height: 44px; border: 0; background: none; color: inherit; font-size: 1.4rem; cursor: pointer; }
+.deck-copies button:disabled { opacity: 0.25; cursor: default; }
+.deck-add:focus-visible, .deck-copies button:focus-visible { outline: 2px solid var(--bright); outline-offset: -3px; border-radius: 10px; }
+
+/* The way there, on the title screen. */
+.deck-link {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--panel-line); background: rgb(var(--shade-rgb) / 0.28); color: var(--text); font: inherit;
+}
+.deck-link span { flex: 1; font-size: 0.8rem; color: var(--muted); }
+.deck-link em { font-style: normal; font-size: 0.85rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.deck-link:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+
 .rule-sheet ul { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
 .rule-sheet li {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-radius: 12px;
@@ -1012,6 +1062,9 @@ button.card:disabled { opacity: 1; }
   .home-pips, .home h1, .tagline { grid-column: 1; }
   .home-fields { grid-column: 2; grid-row: 1 / span 4; padding: 12px; gap: 8px; }
   .home-practice { grid-column: 1; grid-row: 4; gap: 4px; }
+  /* The way to the deck takes the tagline's place, so that New game stays in view. */
+  .deck-link { grid-column: 1; grid-row: 3; }
+  .home:has(.deck-link) .tagline { display: none; }
   .home-actions { grid-row: 5; }
   .practice-card { padding: 7px 10px; }
   .practice-card span { display: none; }

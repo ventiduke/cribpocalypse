@@ -3,12 +3,12 @@
 
 import { Card, SUITS, cardValue, rankLabel } from '../engine/cards';
 import {
-  Award, GameEvent, GameState, Hooks, cribOwnerOf, discardNeed, drawExtraStarter, grantPlayAgain,
-  keepExtraCards, moveCard, pegBonus, redrawStarter, takeCrib, teamOf,
+  Award, GameConfig, GameEvent, GameState, Hooks, cribOwnerOf, discardNeed, drawExtraStarter, grantPlayAgain,
+  keepExtraCards, moveCard, pegBonus, redrawStarter, startersFor, swapForTop, takeCrib, teamOf,
 } from '../engine/game';
 import { nextInt } from '../engine/rng';
 import { STANDARD_RULES, TableRules } from '../engine/rules';
-import { ScoreItem, totalOf } from '../engine/scoring';
+import { ScoreItem, ScoreKind, scoreCardsTotal, totalOf } from '../engine/scoring';
 import { ActiveEffect, AugmentDef, PendingChoice, WindowId } from './types';
 
 export interface PlayContext {
@@ -17,6 +17,8 @@ export interface PlayContext {
   def: AugmentDef;
   window: WindowId;
   hooks: Hooks;
+  /** The playing card the player chose for it to act on. */
+  card?: string;
 }
 
 export interface PlayResult {
@@ -24,15 +26,21 @@ export interface PlayResult {
   events: GameEvent[];
   /** A choice the player now has to make. */
   pending?: PendingChoice;
+  /** A card seen in someone else's hand. */
+  peek?: { of: number; card: Card };
 }
 
 export interface EffectHandler {
+  /** Acts on the player's own deck, so it is only of use when they have one. The delivery module does the work. */
+  draft?: 'keepAll' | 'redraw';
+  /** The player must say which of their playing cards it acts on. */
+  needsCard?: boolean;
   /** Whether the augment can be played at all right now. Left out, it always can in its window. */
   canPlay?(game: GameState, player: number, def: AugmentDef, active: readonly ActiveEffect[]): boolean;
   /** Runs once when the augment is played. Returns the new game state and what happened. */
   onPlay?(ctx: PlayContext): PlayResult;
   /** Rewrites a score while the effect is active. */
-  modifyScore?(def: AugmentDef, effect: ActiveEffect, award: Award): ScoreItem[];
+  modifyScore?(def: AugmentDef, effect: ActiveEffect, award: Award, config: GameConfig): ScoreItem[];
 }
 
 function augmentItem(def: AugmentDef, points: number, label = def.name, cards: Card[] = []): ScoreItem {
@@ -80,6 +88,9 @@ export function twinPoints(card: Card): number {
 export function hasAllSuits(cards: readonly Card[]): boolean {
   return SUITS.every((suit) => cards.some((card) => card.suit === suit));
 }
+
+/** The kinds of pegging score a nextPeg effect pays on. */
+export const pegKinds = (def: AugmentDef) => (def.effect.kinds ?? []) as ScoreKind[];
 
 export const HANDLERS: Record<string, EffectHandler> = {
   /**
@@ -241,6 +252,95 @@ export const HANDLERS: Record<string, EffectHandler> = {
       ];
     },
   },
+
+  /** Pegs points at once. Params: points. */
+  pegNow: {
+    onPlay(ctx) {
+      const item = augmentItem(ctx.def, Number(ctx.def.effect.points ?? 1));
+      const result = pegBonus(ctx.game, ctx.player, [{ ...item, by: ctx.player }]);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /**
+   * The player's next pegging score of a kind pays more. With `once` the match
+   * ends the effect when it has paid. Params: kinds, points, once.
+   */
+  nextPeg: {
+    modifyScore(def, effect, award) {
+      if (award.source !== 'pegging' || award.player !== effect.player) return award.items;
+      const made = award.items.find((item) => pegKinds(def).includes(item.kind));
+      return made ? [...award.items, augmentItem(def, Number(def.effect.points ?? 1), def.name, made.cards)] : award.items;
+    },
+  },
+
+  /** Pegs points if the starter is one of some ranks. Params: ranks, points. */
+  starterPays: {
+    canPlay: (game, _player, def) => game.starter !== null && (def.effect.ranks as number[]).includes(game.starter.rank),
+    onPlay(ctx) {
+      const item = augmentItem(ctx.def, Number(ctx.def.effect.points ?? 2), ctx.def.name, [ctx.game.starter!]);
+      const result = pegBonus(ctx.game, ctx.player, [{ ...item, by: ctx.player }]);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /** A hand worth little scores more. Params: most, the highest score that counts as little; points. */
+  poorHand: {
+    canPlay: (game, player, def) => game.kept[player].length > 0
+      && scoreCardsTotal(game.kept[player], startersFor(game, player), false, game.rules) <= Number(def.effect.most ?? 4),
+    modifyScore(def, effect, award) {
+      if (award.source !== 'hand' || award.player !== effect.player) return award.items;
+      const own = totalOf(award.items.filter((item) => item.kind !== 'augment'));
+      return own <= Number(def.effect.most ?? 4) ? [...award.items, augmentItem(def, Number(def.effect.points ?? 2))] : award.items;
+    },
+  },
+
+  /** The crib scores more for its owner, or less when it is someone else's. Params: whose (mine or theirs), points. */
+  cribPoints: {
+    canPlay: (game, player, def) =>
+      (teamOf(game.config, cribOwnerOf(game)) === teamOf(game.config, player)) === (def.effect.whose === 'mine'),
+    modifyScore(def, effect, award, config) {
+      if (award.source !== 'crib') return award.items;
+      const mine = teamOf(config, award.player) === teamOf(config, effect.player);
+      if (mine !== (def.effect.whose === 'mine')) return award.items;
+      const points = Number(def.effect.points ?? 1);
+      if (mine) return [...award.items, augmentItem(def, points)];
+      // A crib cannot be worth less than nothing.
+      const less = Math.min(points, totalOf(award.items));
+      return less > 0 ? [...award.items, augmentItem(def, -less)] : award.items;
+    },
+  },
+
+  /** Shows the player one random card in an opponent's hand. */
+  peek: {
+    canPlay: (game, player) => opponentsOf(game, player).some((seat) => game.hands[seat].length > 0),
+    onPlay(ctx) {
+      const seats = opponentsOf(ctx.game, ctx.player).filter((seat) => ctx.game.hands[seat].length > 0);
+      let rng = ctx.game.rng;
+      let pick: number;
+      [pick, rng] = nextInt(rng, seats.length);
+      const of = seats[pick];
+      [pick, rng] = nextInt(rng, ctx.game.hands[of].length);
+      return { game: { ...ctx.game, rng }, events: [], peek: { of, card: ctx.game.hands[of][pick] } };
+    },
+  },
+
+  /** Swaps one of the player's cards for the top of the pack, before they throw. */
+  swapForTop: {
+    needsCard: true,
+    canPlay: (game, player) => game.phase === 'discard' && discardNeed(game, player) > 0 && game.deck.length > 0,
+    onPlay(ctx) {
+      if (ctx.card === undefined) throw new Error('Illegal action: choose a card to swap');
+      const result = swapForTop(ctx.game, ctx.player, ctx.card);
+      return { game: result.state, events: result.events };
+    },
+  },
+
+  /** The player keeps every card they are offered next round. */
+  keepAllNext: { draft: 'keepAll' },
+
+  /** The cards on offer are swapped for new ones. */
+  redrawOffer: { draft: 'redraw' },
 
   /** A hand holding every suit pays a fixed amount. The starter is not part of it. Params: points. */
   allSuits: {

@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AI_LEVELS, AiLevel } from '../../ai';
-import { ActiveEffect, AugmentDef, HeldAugment, augmentDef, isHouseRule } from '../../augments';
+import { ActiveEffect, AugmentDef, HeldAugment, WindowId, augmentDef, isHouseRule } from '../../augments';
 import { Card, cardText } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
 import { cssUrl, useArt } from '../look';
@@ -287,6 +287,9 @@ export const LEVEL_OPTIONS = AI_LEVELS.map((l) => [l, LEVEL_NAMES[l]] as const);
 const SPEED_OPTIONS = [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] as const;
 const ON_OFF = [['on', 'On'], ['off', 'Off']] as const;
 
+/** Each player's own deck, one shared pile, or plain cribbage. */
+const AUGMENT_OPTIONS = [['decks', 'My deck'], ['quick', 'Quick'], ['off', 'Off']] as const;
+
 export function SettingsFields({ settings, onChange, newGame, online }: {
   settings: Settings; onChange: (patch: Partial<Settings>) => void;
   /** At a table with another player: the AI's level does not apply. */
@@ -311,8 +314,8 @@ export function SettingsFields({ settings, onChange, newGame, online }: {
   if (!newGame) return <>{!online && level}{comfort}</>;
   return (
     <>
-      <Segmented label="Augments" value={settings.augments ? 'on' : 'off'} options={ON_OFF}
-        onChange={(v) => onChange({ augments: v === 'on' })} />
+      <Segmented label="Augments" value={!settings.augments ? 'off' : settings.decks ? 'decks' : 'quick'} options={AUGMENT_OPTIONS}
+        onChange={(v) => onChange({ augments: v !== 'off', decks: v === 'decks' })} />
       {level}
       <ThemeField look={settings.look} onChange={(look) => onChange({ look })} />
       <details className="more-settings">
@@ -402,7 +405,8 @@ export function LogDrawer({ log, onClose }: { log: LogEntry[]; onClose: () => vo
 
 // ------------------------------------------------------------ augments
 
-const WINDOW_TEXT: Record<string, string> = {
+const WINDOW_TEXT: Record<WindowId, string> = {
+  draft: 'While choosing which card to keep',
   roundStart: 'At the start of a round',
   discard: 'Before you throw to the crib',
   beforeCut: 'Before the cut',
@@ -413,7 +417,8 @@ const WINDOW_TEXT: Record<string, string> = {
   roundEnd: 'At the end of a round',
 };
 
-const WINDOW_SHORT: Record<string, string> = {
+const WINDOW_SHORT: Record<WindowId, string> = {
+  draft: 'while choosing',
   roundStart: 'round start',
   discard: 'before throw',
   beforeCut: 'before cut',
@@ -497,7 +502,7 @@ export function AugmentSheet({ held, playable, onPlay, onClose }: {
  * Choosing among augments: which to drop, when there are too many to hold. The
  * player's cards stay in view underneath, since they bear on the choice.
  */
-export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onCancel }: {
+export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onCancel, note, children }: {
   title: string; hint: string; held: readonly HeldAugment[];
   /** How many must be picked. */
   pick: number;
@@ -507,6 +512,10 @@ export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onC
   onPick: (uids: number[]) => void;
   /** Backs out, where the choice is not forced. */
   onCancel?: () => void;
+  /** A line under the cards. */
+  note?: string;
+  /** Other things that can be done instead of picking. */
+  children?: ReactNode;
 }) {
   const [picked, setPicked] = useState<number[]>([]);
   const toggle = (uid: number) => setPicked((cur) => (
@@ -518,6 +527,7 @@ export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onC
           <h2>{title}</h2>
           <p>{hint}</p>
           {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel</button>}
+          {children}
           <button type="button" className="btn primary" disabled={picked.length !== pick} onClick={() => onPick(picked)}>{label}</button>
         </div>
         <div className="pick-row">
@@ -535,6 +545,7 @@ export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onC
             );
           })}
         </div>
+        {note && <p className="pick-note">{note}</p>}
       </div>
     </div>
   );

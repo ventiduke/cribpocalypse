@@ -8,7 +8,8 @@ import { RngState } from '../engine/rng';
 
 /** The moments at which a held augment can be played. */
 export const WINDOWS = [
-  'roundStart', 'discard', 'beforeCut', 'afterCut', 'pegging', 'handCount', 'cribCount', 'roundEnd',
+  // While choosing which card to keep from one's own deck.
+  'draft', 'roundStart', 'discard', 'beforeCut', 'afterCut', 'pegging', 'handCount', 'cribCount', 'roundEnd',
 ] as const;
 export type WindowId = (typeof WINDOWS)[number];
 
@@ -60,13 +61,18 @@ export interface PendingChoice {
   taken: Card;
 }
 
-export type DeliveryModel = 'sharedDeck';
+/** sharedDeck: one pile for everyone. ownDecks: each player brings a deck, draws three a round and keeps one. */
+export type DeliveryModel = 'sharedDeck' | 'ownDecks';
 
 export interface AugmentConfig {
   enabled: boolean;
   delivery: DeliveryModel;
   /** Augment ids in play. */
   pool: string[];
+  /** Each seat's deck, as a list of ids. Only with ownDecks. */
+  decks: string[][];
+  /** Cards offered to each player at the start of a round, of which they keep one. Only with ownDecks. */
+  offerSize: number;
   /** Copies of each augment in the shared deck. */
   copies: number;
   /** Copies of each House Rule in it. */
@@ -92,6 +98,15 @@ export interface AugmentState {
   /** Draw pile, top first. */
   deck: string[];
   discard: string[];
+  /** With ownDecks: each seat's draw pile, top first, and what they have used. */
+  decks: string[][];
+  discards: string[][];
+  /** The cards each seat is choosing among: empty when there is nothing to choose. Hidden from the others. */
+  offers: HeldAugment[][];
+  /** Seats that keep everything they are offered next round. */
+  keepAll: boolean[];
+  /** Cards seen this round in someone else's hand: who looked, whose hand, and the card. */
+  peeks: { player: number; of: number; card: string }[];
   /** Held augments by seat. Hidden from the other players. */
   hands: HeldAugment[][];
   /** Effects in force for the current round, in the order they were played. */
@@ -114,7 +129,10 @@ export interface Match {
 export type MatchAction =
   | Action
   /** `replace` is the House Rule that makes way, when a new one is played with the table full. */
-  | { type: 'augment'; player: number; uid: number; replace?: number }
+  /** `card` is the playing card an augment acts on, for one that needs it. */
+  | { type: 'augment'; player: number; uid: number; replace?: number; card?: string }
+  /** Keeps one of the cards on offer. The rest are discarded. */
+  | { type: 'choose'; player: number; uid: number }
   | { type: 'pass'; player: number }
   /** Answers a pending choice: hands over one card. */
   | { type: 'give'; player: number; card: string }
@@ -124,6 +142,10 @@ export type MatchAction =
 export type MatchEvent =
   | GameEvent
   | { type: 'augmentDrawn'; player: number; uid: number; id: string; reason: 'round' | 'zeroHand' }
+  /** Cards from a player's own deck are waiting for them to choose. Only that player sees which. */
+  | { type: 'augmentsOffered'; player: number; count: number }
+  /** `player` saw a card in the hand of `of`. Only they know which. */
+  | { type: 'peeked'; player: number; of: number; card: Card }
   | { type: 'augmentPlayed'; player: number; uid: number; id: string; window: WindowId }
   /** An augment was dropped unplayed to get down to the limit. Only its player knows which. */
   | { type: 'augmentDropped'; player: number; uid: number; id: string }

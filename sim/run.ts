@@ -11,12 +11,13 @@
 //   --augments       play with augments (shared deck, every augment in the pool)
 //   --pool a,b       augment ids to use; implies --augments
 //   --rules a,b      House Rules in force from the first deal; implies --augments
+//   --decks a,b      each seat plays its own deck: first, peg-leg, crib-baron, black-tie or random
 //   --json FILE      also write one row per game as JSON
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AI_LEVELS, AiLevel } from '../src/ai';
-import { ALL_AUGMENT_IDS, AUGMENTS, isHouseRule } from '../src/augments';
+import { ALL_AUGMENT_IDS, AUGMENTS, HOUSE_DECKS, QUICK_IDS, STARTER_DECK, fillDeck, isHouseRule } from '../src/augments';
 import { simulate } from './simulate';
 
 function arg(name: string, fallback: string): string {
@@ -40,22 +41,33 @@ for (const id of pool) {
 }
 const rules = arg('rules', '').split(',').filter(Boolean);
 for (const id of rules) if (!AUGMENTS[id] || !isHouseRule(AUGMENTS[id])) throw new Error(`"${id}" is not a House Rule.`);
-const withAugments = process.argv.includes('--augments') || pool.length > 0 || rules.length > 0;
+const withAugments = process.argv.includes('--augments') || pool.length > 0 || rules.length > 0 || process.argv.includes('--decks');
 const augments = withAugments ? {
   enabled: true, startRules: rules,
   // Rules alone: play with those and nothing else in the pack.
-  pool: pool.length || (rules.length && !process.argv.includes('--augments')) ? pool : ALL_AUGMENT_IDS,
+  pool: pool.length || (rules.length && !process.argv.includes('--augments')) ? pool : QUICK_IDS,
 } : undefined;
 
+const slug = (name: string) => name.toLowerCase().replace(/ /g, '-');
+const deckNames = arg('decks', '').split(',').filter(Boolean);
+const deckFor = (name: string, seat: number, seed: number): string[] => {
+  if (name === 'random') return fillDeck([], seed * 7 + seat);
+  const deck = name === 'first' ? STARTER_DECK : HOUSE_DECKS.find((d) => slug(d.name) === name);
+  if (!deck) throw new Error(`Unknown deck "${name}". Use first, random, ${HOUSE_DECKS.map((d) => slug(d.name)).join(', ')}.`);
+  return deck.cards;
+};
+const decks = deckNames.length > 0
+  ? (at: number) => levels.map((_level, seat) => deckFor(deckNames[seat] ?? deckNames[0], seat, at)) : undefined;
+
 const started = Date.now();
-const { summary, results } = simulate({ games, seed, levels, players, augments });
+const { summary, results } = simulate({ games, seed, levels, players, augments, decks });
 const seconds = (Date.now() - started) / 1000;
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const num = (x: number) => x.toFixed(2);
 
 console.log(`\n${games} games, ${players} players, seeds ${seed}..${seed + games - 1} (${seconds.toFixed(1)}s)`);
-console.log(withAugments ? `Augments: ${augments!.pool.join(', ')} (shared deck)\n` : 'Vanilla cribbage, no augments\n');
+console.log(withAugments ? decks ? `Decks: ${deckNames.join(' against ')}\n` : `Augments: ${augments!.pool.join(', ')} (shared deck)\n` : 'Vanilla cribbage, no augments\n');
 if (players === 4) {
   console.log(`Team 0 (seats 0 and 2: ${levels[0]}, ${levels[2]})  wins ${pct(summary.winRate[0])}`);
   console.log(`Team 1 (seats 1 and 3: ${levels[1]}, ${levels[3]})  wins ${pct(summary.winRate[1])}`);

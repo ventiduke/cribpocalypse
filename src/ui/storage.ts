@@ -1,6 +1,6 @@
 import { DEFAULT_THEME, Look, cleanLook, lookOf } from '../theme';
 import { AiLevel } from '../ai';
-import { DEFAULT_AUGMENT_CONFIG } from '../augments';
+import { AUGMENTS, DEFAULT_AUGMENT_CONFIG, STARTER_DECK, canAdd, deckReady, emptyPiles } from '../augments';
 import { STANDARD_RULES } from '../engine/rules';
 import { tableClosed } from '../online';
 import { Session } from './session';
@@ -15,6 +15,8 @@ export interface Settings {
   hints: boolean;
   /** Play with augment cards. Takes effect from the next new game. */
   augments: boolean;
+  /** With augments: play with a deck of your own, rather than from one shared pile. */
+  decks: boolean;
   /** Count down while you decide on an augment, and carry on when it runs out. */
   augmentTimer: boolean;
   /** Send an anonymous record of each finished game, for balance numbers. */
@@ -27,7 +29,7 @@ export interface Settings {
 export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fast: 7 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, augmentTimer: true, shareStats: true,
+  level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
   look: lookOf(DEFAULT_THEME),
 };
 
@@ -40,9 +42,9 @@ export interface AppState {
 
 const KEY = 'cribpocalypse:v2';
 /** Bumped when a saved game from an older build can no longer be resumed. Settings carry over. */
-const VERSION = 5;
+const VERSION = 6;
 /** Older saves whose games can be brought up to date and carried on. */
-const READABLE = [4, VERSION];
+const READABLE = [4, 5, VERSION];
 
 export function loadApp(): AppState {
   try {
@@ -66,6 +68,8 @@ export function loadApp(): AppState {
         session.game.rules ??= STANDARD_RULES;
         session.game.hiddenCrib ??= null;
         session.aug.rules ??= [];
+        // Or before players had decks of their own.
+        session.aug = { ...emptyPiles(session.game.config.players), ...session.aug };
         session.aug.config = { ...DEFAULT_AUGMENT_CONFIG, ...session.aug.config };
       }
       return { settings, session };
@@ -82,6 +86,42 @@ export function saveApp(state: AppState): void {
   } catch {
     // Storage can be full or blocked; the game still works without saving.
   }
+}
+
+/** How many decks a player can keep. */
+export const DECK_SLOTS = 3;
+
+/** The player's own decks, and which one they play with. A deck may be half built. */
+export interface SavedDecks {
+  active: number;
+  decks: string[][];
+}
+
+const DECKS_KEY = 'cribpocalypse:decks:v1';
+
+export function loadDecks(): SavedDecks {
+  let saved: Partial<SavedDecks> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(DECKS_KEY) ?? '{}') as Partial<SavedDecks>;
+  } catch { /* Start again with the first deck. */ }
+  const lists = Array.isArray(saved.decks) ? saved.decks : [STARTER_DECK.cards];
+  // Built up card by card, so one that has left the game, or is now limited, drops out.
+  const decks = Array.from({ length: DECK_SLOTS }, (_, i) => (
+    (Array.isArray(lists[i]) ? lists[i] : []).reduce<string[]>((deck, id) => (id in AUGMENTS && canAdd(deck, id) ? [...deck, id] : deck), [])));
+  const active = Number(saved.active);
+  return { active: Number.isInteger(active) && active >= 0 && active < DECK_SLOTS ? active : 0, decks };
+}
+
+export function saveDecks(decks: SavedDecks): void {
+  try {
+    localStorage.setItem(DECKS_KEY, JSON.stringify(decks));
+  } catch { /* As for games. */ }
+}
+
+/** The deck to play with now: the chosen one if it is finished, or the first deck. */
+export function playDeck(): string[] {
+  const { active, decks } = loadDecks();
+  return deckReady(decks[active]) ? decks[active] : STARTER_DECK.cards;
 }
 
 /** Best practice scores on this device. */

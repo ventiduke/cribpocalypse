@@ -82,6 +82,10 @@ agrees, try giving 2 points to whoever plays one.
 - Two phones: each player's deck is stored with the table. That needs new Firebase rules, which are
   published by hand in the console.
 
+*Built 2026-12-27. The numbers below were the first idea; the ones in use are in `data/augments/`.
+Harder conditions pay more, so that no base card is simply better than another. Two phones needed no
+new Firebase rules: each deck is sent as one of the table's first moves.*
+
 **Base cards** (aim for 1 to 2 points each; the present cards are mostly worth 2.5 to 4):
 
 | Card | Effect |

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { chooseMatchAction } from '../src/ai';
-import { MatchAction, createMatch, nextMatchAuto, pendingInMatch } from '../src/augments';
+import { MatchAction, createMatch, nextMatchAuto, pendingInMatch, HOUSE_DECKS, STARTER_DECK, encodeDeck } from '../src/augments';
 import type { RoomMove } from '../src/cloud';
 import { cutterOf } from '../src/engine/game';
 import { RngState, seedRng } from '../src/engine/rng';
@@ -12,7 +12,7 @@ import {
 } from '../src/online';
 import { closedTables, openTableOf, withEnded, withTable } from '../src/ui/storage';
 import { cutForDealAction, matchOf } from '../src/ui/session';
-import { Table, TableState, defaultMove, nextMove, openTable, owing, reduceTable } from '../src/ui/table';
+import { Table, TableState, defaultMove, nextMove, openTable, owing, reduceTable, setupOwed, tableReady } from '../src/ui/table';
 
 describe('table codes', () => {
   test('a code is four table letters', () => {
@@ -51,6 +51,10 @@ describe('moves as text', () => {
     { type: 'pass', player: 0 },
     { type: 'give', player: 1, card: '5C' },
     { type: 'drop', player: 1, uids: [4, 9] },
+    { type: 'choose', player: 1, uid: 31 },
+    { type: 'augment', player: 0, uid: 8, card: '7H' },
+    { type: 'setup', player: 0, deck: null },
+    { type: 'setup', player: 1, deck: encodeDeck(STARTER_DECK.cards) },
     { type: 'augment', player: 1, uid: 7, replace: 3 },
     { type: 'play', player: 0, card: 'AD', high: true },
     { type: 'showCrib' },
@@ -86,7 +90,8 @@ describe('moves as text', () => {
 
 /** The table's list of moves, as the database keeps it: numbered, append-only. */
 class Log {
-  moves: RoomMove[] = [];
+  // The player who opened the table has said this is a quick game.
+  moves: RoomMove[] = [{ n: 0, seat: 0, action: encodeAction({ type: 'setup', player: 0, deck: null }), at: 999 }];
   /** The server's clock. A test that cares about time moves it on. */
   now = 0;
   write(n: number, seat: number, action: string): 'ok' | 'taken' {
@@ -122,8 +127,7 @@ function choose(state: TableState, rng: RngState): [MatchAction | null, RngState
   return chooseMatchAction(match, t.me, 'medium', rng);
 }
 
-function playGame(seed: number, augments = true) {
-  const log = new Log();
+function playGame(seed: number, augments = true, log = new Log()) {
   let devices = [openTable(table(0, seed, augments)), openTable(table(1, seed, augments))];
   let rngs = [seedRng(seed + 1), seedRng(seed + 2)];
   let refused = 0;
@@ -164,6 +168,70 @@ describe('two devices at a table', () => {
     expect(refused).toBeGreaterThan(0);
   });
 
+  test.each([1, 2, 3])('each brings a deck of their own, seed %i', (seed) => {
+    const log = new Log();
+    log.moves = [];
+    const decks = [STARTER_DECK.cards, HOUSE_DECKS[2].cards];
+    decks.forEach((deck, player) => log.write(player, player, encodeAction({ type: 'setup', player, deck: encodeDeck(deck) })));
+    const { devices } = playGame(seed, true, log);
+    const [a, b] = devices.map((d) => d.session);
+    expect(a.game.phase).toBe('gameOver');
+    expect(b.game).toEqual(a.game);
+    expect(b.aug).toEqual(a.aug);
+    expect(a.aug.config.delivery).toBe('ownDecks');
+    expect(a.aug.config.decks.map((d) => [...d].sort())).toEqual(decks.map((d) => [...d].sort()));
+    // The decks stay for a rematch.
+    log.write(log.moves.length, 1, encodeAction({ type: 'newGame', seed: 77 }));
+    expect(catchUp(devices[0], log).session.aug.config.decks).toEqual(a.aug.config.decks);
+  });
+
+  test('nothing is played until it is settled what is brought to the table', () => {
+    const log = new Log();
+    log.moves = [];
+    const good = encodeDeck(STARTER_DECK.cards);
+    const at = () => catchUp(openTable(table(1, 5)), log);
+    const [cut] = cutForDealAction(openTable(table(0, 5)).session, 4);
+    expect(setupOwed(at())).toBe(0);
+    // Too early: a cut, and the other player speaking first. Neither counts.
+    log.write(0, 1, encodeAction(cut));
+    log.write(1, 1, encodeAction({ type: 'setup', player: 1, deck: null }));
+    expect(setupOwed(at())).toBe(0);
+    expect(at().session.game.phase).toBe('cutForDeal');
+    log.write(2, 0, encodeAction({ type: 'setup', player: 0, deck: good }));
+    expect(setupOwed(at())).toBe(1);
+    expect(tableReady(at())).toBe(false);
+    // Too few cards, or too many of one: not a deck.
+    log.write(3, 1, encodeAction({ type: 'setup', player: 1, deck: encodeDeck(STARTER_DECK.cards.slice(1)) }));
+    log.write(4, 1, encodeAction({ type: 'setup', player: 1, deck: encodeDeck(new Array(9).fill('captain')) }));
+    expect(setupOwed(at())).toBe(1);
+    log.write(5, 1, encodeAction({ type: 'setup', player: 1, deck: good }));
+    expect(tableReady(at())).toBe(true);
+    // Once settled it cannot be changed.
+    log.write(6, 0, encodeAction({ type: 'setup', player: 0, deck: null }));
+    expect(at().own).toBe(true);
+    log.write(7, 0, encodeAction(cut));
+    expect(at().session.game.phase).not.toBe('cutForDeal');
+  });
+
+  test('decks that arrive while a phone waits at the table are taken in at once', () => {
+    const log = new Log();
+    log.moves = [];
+    const deck = encodeDeck(STARTER_DECK.cards);
+    let d = reduceTable(openTable(table(1, 9)), { type: 'moves', moves: [], now: 1 });
+    log.write(0, 0, encodeAction({ type: 'setup', player: 0, deck }));
+    d = reduceTable(d, { type: 'moves', moves: log.moves, now: 2 });
+    expect(setupOwed(d)).toBe(1);
+    log.write(1, 1, encodeAction({ type: 'setup', player: 1, deck }));
+    d = reduceTable(d, { type: 'moves', moves: log.moves, now: 3 });
+    expect(tableReady(d)).toBe(true);
+    expect(d.session.aug.config.delivery).toBe('ownDecks');
+    // From here on moves wait to be shown, as always.
+    const [cut] = cutForDealAction(d.session, 4);
+    log.write(2, 0, encodeAction(cut));
+    d = reduceTable(d, { type: 'moves', moves: log.moves, now: 4 });
+    expect(nextMove(d)?.action).toEqual(cut);
+  });
+
   test('plain cribbage works the same way', () => {
     const { devices } = playGame(11, false);
     expect(devices[1].session.game).toEqual(devices[0].session.game);
@@ -186,22 +254,22 @@ describe('two devices at a table', () => {
 
   test('moves are shown one at a time once the table is live', () => {
     const log = new Log();
-    let d = reduceTable(openTable(table(1, 9)), { type: 'moves', moves: [], now: 1 });
+    let d = reduceTable(openTable(table(1, 9)), { type: 'moves', moves: log.moves, now: 1 });
     expect(d.live).toBe(true);
     const [cut] = cutForDealAction(openTable(table(0, 9)).session, 4);
-    log.write(0, 0, encodeAction(cut));
-    log.write(1, 0, encodeAction({ type: 'deal' }));
+    log.write(1, 0, encodeAction(cut));
+    log.write(2, 0, encodeAction({ type: 'deal' }));
     d = reduceTable(d, { type: 'moves', moves: log.moves, now: 2 });
-    expect(d.shown).toBe(0);
+    expect(d.shown).toBe(1);
     expect(nextMove(d)?.action).toEqual(cut);
     d = reduceTable(d, { type: 'advance', now: 3 });
     expect(d.session.game.phase).not.toBe('cutForDeal');
-    expect(d.shown).toBe(1);
-    expect(d.session.startedAt).toBe(1000);
+    expect(d.shown).toBe(2);
+    expect(d.session.startedAt).toBe(1001);
     // The same moves read again change nothing; a gap is not taken.
     expect(reduceTable(d, { type: 'moves', moves: log.moves, now: 4 })).toBe(d);
-    const gap = reduceTable(d, { type: 'moves', moves: [...log.moves, { n: 5, seat: 0, action: '{"type":"count"}', at: 0 }], now: 4 });
-    expect(gap.moves).toHaveLength(2);
+    const gap = reduceTable(d, { type: 'moves', moves: [...log.moves, { n: 6, seat: 0, action: '{"type":"count"}', at: 0 }], now: 4 });
+    expect(gap.moves).toHaveLength(3);
   });
 
   test('a move that cannot be read, or that is not the seat\'s to make, is skipped by both', () => {
@@ -209,20 +277,20 @@ describe('two devices at a table', () => {
     const log = new Log();
     const start = openTable(table(0, seed));
     const [cut] = cutForDealAction(start.session, 4);
-    log.write(0, 0, 'garbage');
-    log.write(1, 1, encodeAction(cut));
-    log.write(2, 0, encodeAction({ type: 'deal' }));
+    log.write(1, 0, 'garbage');
+    log.write(2, 1, encodeAction(cut));
+    log.write(3, 0, encodeAction({ type: 'deal' }));
     let a = catchUp(start, log);
     let b = catchUp(openTable(table(1, seed)), log);
     expect(a.session.game.phase).toBe('discard');
     // Seat 1 tries to throw seat 0's cards, and to cut before anyone has thrown.
     const cards = a.session.game.hands[0].slice(0, 2).map((c) => c.id);
-    log.write(3, 1, encodeAction({ type: 'discard', player: 0, cards }));
-    log.write(4, 1, encodeAction({ type: 'cut', index: 2 }));
-    log.write(5, 0, encodeAction({ type: 'newGame', seed: 99 }));
+    log.write(4, 1, encodeAction({ type: 'discard', player: 0, cards }));
+    log.write(5, 1, encodeAction({ type: 'cut', index: 2 }));
+    log.write(6, 0, encodeAction({ type: 'newGame', seed: 99 }));
     a = catchUp(a, log);
     b = catchUp(b, log);
-    expect(a.shown).toBe(6);
+    expect(a.shown).toBe(7);
     expect(a.session.game.hands[0]).toHaveLength(6);
     expect(a.session.game.config.seed).toBe(seed);
     expect(b.session.game).toEqual(a.session.game);
@@ -257,24 +325,24 @@ describe('two devices at a table', () => {
     const seed = 12;
     const log = new Log();
     const [cut] = cutForDealAction(openTable(table(0, seed)).session, 4);
-    log.write(0, 0, encodeAction(cut));
-    log.write(1, 0, encodeAction({ type: 'deal' }));
+    log.write(1, 0, encodeAction(cut));
+    log.write(2, 0, encodeAction({ type: 'deal' }));
     let a = catchUp(openTable(table(0, seed)), log);
     let b = catchUp(openTable(table(1, seed)), log);
     expect(a.ended).toBeNull();
     const cards = a.session.game.hands[0].slice(0, 2).map((c) => c.id);
-    log.write(2, 0, encodeAction({ type: 'discard', player: 0, cards }));
-    log.write(3, 1, encodeAction({ type: 'end' }));
-    log.write(4, 0, encodeAction({ type: 'discard', player: 0, cards }));
+    log.write(3, 0, encodeAction({ type: 'discard', player: 0, cards }));
+    log.write(4, 1, encodeAction({ type: 'end' }));
+    log.write(5, 0, encodeAction({ type: 'discard', player: 0, cards }));
     // Known as soon as it is read, even with a move still to show.
     b = reduceTable(b, { type: 'moves', moves: log.moves, now: 1 });
     expect(b.ended).toBe(1);
-    expect(b.shown).toBe(2);
-    expect(b.moves).toHaveLength(4);
+    expect(b.shown).toBe(3);
+    expect(b.moves).toHaveLength(5);
     a = catchUp(a, log);
     b = catchUp(b, log);
     expect(a.ended).toBe(1);
-    expect(a.shown).toBe(4);
+    expect(a.shown).toBe(5);
     expect(a.session.game.phase).toBe('discard');
     expect(b.session.game).toEqual(a.session.game);
     // A device coming back finds the table ended.
@@ -296,9 +364,9 @@ describe('a turn timer', () => {
     const log = new Log();
     log.now = T0 - 5 * SECOND;
     const [cut] = cutForDealAction(openTable(table(0, seed)).session, 4);
-    log.write(0, 0, encodeAction(cut));
+    log.write(1, 0, encodeAction(cut));
     log.now = T0;
-    log.write(1, 0, encodeAction({ type: 'deal' }));
+    log.write(2, 0, encodeAction({ type: 'deal' }));
     const both = () => [0, 1].map((me) => catchUp(openTable(table(me, seed, true, timer)), log));
     return { log, both };
   }
@@ -319,13 +387,13 @@ describe('a turn timer', () => {
     expect(a.owedSince).toEqual([T0, T0]);
     // One player throwing does not give the other more time.
     log.now = T0 + 10 * SECOND;
-    log.write(2, 0, encodeAction(defaultMove(a.session, 0)!));
+    log.write(3, 0, encodeAction(defaultMove(a.session, 0)!));
     [a] = both();
     expect(owing(a.session)).toEqual([1]);
     expect(a.owedSince).toEqual([0, T0]);
     // A new decision starts a new clock.
     log.now = T0 + 20 * SECOND;
-    log.write(3, 1, encodeAction(defaultMove(a.session, 1)!));
+    log.write(4, 1, encodeAction(defaultMove(a.session, 1)!));
     [a] = both();
     const next = owing(a.session);
     expect(next).toHaveLength(1);
@@ -337,34 +405,34 @@ describe('a turn timer', () => {
     const { log, both } = dealt();
     // A second too soon: skipped by both, and the clock does not restart.
     log.now = T0 + 29 * SECOND;
-    log.write(2, 0, encodeAction({ type: 'timeout' }));
+    log.write(3, 0, encodeAction({ type: 'timeout' }));
     let [a, b] = both();
-    expect(a.shown).toBe(3);
+    expect(a.shown).toBe(4);
     expect(owing(a.session)).toEqual([0, 1]);
     expect(a.owedSince).toEqual([T0, T0]);
     expect(a.timedOut).toBeNull();
     // On time: the game throws for the other player.
     log.now = T0 + 30 * SECOND;
-    log.write(3, 0, encodeAction({ type: 'timeout' }));
+    log.write(4, 0, encodeAction({ type: 'timeout' }));
     [a, b] = both();
     expect(owing(a.session)).toEqual([0]);
     expect(a.session.game.hands[1]).toHaveLength(4);
-    expect(a.timedOut).toEqual({ seat: 1, move: 3 });
+    expect(a.timedOut).toEqual({ seat: 1, move: 4 });
     expect(b.session.game).toEqual(a.session.game);
     expect(b.timedOut).toEqual(a.timedOut);
     // It is the other player's move that is made, never the writer's own.
     log.now = T0 + 90 * SECOND;
-    log.write(4, 1, encodeAction({ type: 'timeout' }));
+    log.write(5, 1, encodeAction({ type: 'timeout' }));
     [a, b] = both();
     expect(owing(a.session)).not.toContain(0);
-    expect(a.timedOut).toEqual({ seat: 0, move: 4 });
+    expect(a.timedOut).toEqual({ seat: 0, move: 5 });
     expect(b.session.game).toEqual(a.session.game);
   });
 
   test('a time-out means nothing at a table without a timer, or when nobody is waited for', () => {
     const { log, both } = dealt(12, 0);
     log.now = T0 + 3600 * SECOND;
-    log.write(2, 0, encodeAction({ type: 'timeout' }));
+    log.write(3, 0, encodeAction({ type: 'timeout' }));
     const [a] = both();
     expect(owing(a.session)).toEqual([0, 1]);
     expect(a.timedOut).toBeNull();
@@ -394,7 +462,7 @@ describe('a turn timer', () => {
       } else {
         expect(owing(a.session)).toEqual([1]);
         // The game would never play an augment for them.
-        expect(['discard', 'play', 'pass', 'give', 'cut', 'drop', 'hiddenCard']).toContain(defaultMove(a.session, 1)!.type);
+        expect(['discard', 'play', 'pass', 'give', 'cut', 'drop', 'hiddenCard', 'choose']).toContain(defaultMove(a.session, 1)!.type);
         log.now = a.owedSince[1] + 30 * SECOND;
         action = { type: 'timeout' };
         forced++;
