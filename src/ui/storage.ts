@@ -149,6 +149,24 @@ export function saveBest(best: PracticeBest): void {
   }
 }
 
+const LEARNED_KEY = 'cribpocalypse:learned:v1';
+
+/** The lessons finished on this device, by id. */
+export function loadLearned(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(LEARNED_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLearned(id: string): void {
+  try {
+    localStorage.setItem(LEARNED_KEY, JSON.stringify([...new Set([...loadLearned(), id])]));
+  } catch { /* The lesson can be played again. */ }
+}
+
 export function randomSeed(): number {
   const fromUrl = new URLSearchParams(location.search).get('seed');
   if (fromUrl && Number.isFinite(Number(fromUrl))) return Number(fromUrl);

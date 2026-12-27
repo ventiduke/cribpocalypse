@@ -5,6 +5,7 @@ import { houseDeck } from '../augments';
 import { Collection } from './components/Collection';
 import { Decks } from './components/Decks';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
+import { Lesson } from './components/Lesson';
 import { Lobby } from './components/Lobby';
 import { Notes } from './components/Notes';
 import { Stats } from './components/Stats';
@@ -20,7 +21,7 @@ import {
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'decks' | 'collection' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | Drill;
+type Screen = 'home' | 'decks' | 'collection' | 'game' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
@@ -62,6 +63,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>(firstScreen);
   const [table, setTable] = useState<Table | null>(null);
   const [best, setBest] = useState(loadBest);
+  const [lesson, setLesson] = useState('');
 
   useEffect(() => saveApp(state), [state]);
   const look = state.settings.look;
@@ -126,6 +128,9 @@ export function App() {
     return <DiscardTrainer sound={state.settings.sound} best={best.discard} onBest={onDiscardBest} onExit={goHome} />;
   }
 
+  if (screen === 'lesson') {
+    return <Lesson key={lesson} id={lesson} settings={state.settings} onSettings={onSettings} onLesson={setLesson} onExit={goHome} />;
+  }
   if (screen === 'decks') return <Decks onExit={goHome} />;
   if (screen === 'collection') {
     return <Collection look={look} sound={state.settings.sound} onLook={(chosen) => onSettings({ look: chosen })} onExit={goHome} />;
@@ -141,6 +146,7 @@ export function App() {
     return (
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
         onNew={newGame} onContinue={() => setScreen('game')} onPractice={setScreen}
+        learning={lesson !== ''} onLesson={(id) => { setLesson(id); setScreen('lesson'); }}
         onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
         onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} />
     );

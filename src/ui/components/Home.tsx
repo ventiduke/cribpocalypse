@@ -3,12 +3,13 @@ import { DECK_SIZE, deckReady } from '../../augments';
 import { parseCard } from '../../engine/cards';
 import { Session } from '../session';
 import { BUILD } from '../build';
-import { PracticeBest, Settings, loadDecks, loadNotesReader } from '../storage';
+import { PracticeBest, Settings, loadDecks, loadLearned, loadNotesReader } from '../storage';
 import { install, useUpdates } from '../update';
 import { CardView } from './Card';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import { AUGMENT_OPTIONS, LEVEL_OPTIONS, Segmented, SettingsFields, Sheet } from './panels';
+import { LESSONS } from '../lessons';
 import { DRILL_NAMES, Drill } from './Practice';
 
 const DRILL_BLURB: Record<Drill, string> = {
@@ -24,6 +25,9 @@ interface Props {
   onNew: () => void;
   onContinue: () => void;
   onPractice: (drill: Drill) => void;
+  onLesson: (id: string) => void;
+  /** Opens with the lessons showing, on coming back from one. */
+  learning: boolean;
   onStats: () => void;
   /** Opens the playtest notes. Only offered on a device that has been allowed to read them. */
   onNotes: () => void;
@@ -35,16 +39,18 @@ interface Props {
 type Open = 'play' | 'learn' | 'settings' | 'feedback' | null;
 
 /** The title screen: the four places to go are a hand of cards, drawn in the theme in use. */
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onStats, onNotes, onFriend, onDecks, onCollection }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver' ? saved : null;
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(learning ? 'learn' : null);
   const [friend, setFriend] = useState(false);
   const { installable, byHand } = useUpdates();
   const [mine] = useState(loadDecks);
+  const [learned] = useState(loadLearned);
+  const taught = LESSONS.filter((lesson) => learned.includes(lesson.id)).length;
   const ready = deckReady(mine.decks[mine.active]);
   const close = () => setOpen(null);
   const hand: { card: string; name: string; say: string; go: () => void }[] = [
-    { card: 'JC', name: 'Learn', say: 'practice games', go: () => setOpen('learn') },
+    { card: 'JC', name: 'Learn', say: taught === 0 ? 'new? start here' : taught < LESSONS.length ? `${taught} of ${LESSONS.length} lessons` : 'lessons and drills', go: () => setOpen('learn') },
     { card: 'KD', name: 'Play', say: 'computer or a friend', go: () => setOpen('play') },
     { card: 'AS', name: 'Deck', say: ready ? `${DECK_SIZE} cards, ready` : 'build your own', go: onDecks },
     { card: 'QH', name: 'Collection', say: 'themes and boards', go: onCollection },
@@ -93,6 +99,19 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
       {open === 'learn' && (
         <Sheet label="Learn" className="learn-sheet" onClose={close}>
           <SheetHead title="Learn" onClose={close} />
+          <div className="lesson-grid">
+            {LESSONS.map((lesson, i) => {
+              const known = learned.includes(lesson.id);
+              return (
+                <button key={lesson.id} type="button" className={`practice-card ${known ? 'known' : ''} ${i === LESSONS.findIndex((l) => !learned.includes(l.id)) ? 'next' : ''}`}
+                  onClick={() => onLesson(lesson.id)}>
+                  <b>{i + 1}. {lesson.name}</b>
+                  <span>{lesson.blurb}</span>
+                  {known && <em aria-label="Done">✓</em>}
+                </button>
+              );
+            })}
+          </div>
           <div className="practice-row">
             {(['count', 'discard'] as const).map((drill) => (
               <button key={drill} type="button" className="practice-card" onClick={() => onPractice(drill)}>

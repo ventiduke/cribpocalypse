@@ -1,0 +1,60 @@
+// A lesson: the real table, with someone saying what to do. What happens is in
+// data/lessons.json and src/ui/lessons.ts.
+
+import { useEffect, useMemo, useReducer } from 'react';
+import { LESSONS, holding, progressOf, reduceLesson, sayOf, startLesson, stepOf } from '../lessons';
+import { sfx } from '../sound';
+import { Settings, randomSeed, saveLearned } from '../storage';
+import { Coach, GameScreen } from './GameScreen';
+import { Sheet } from './panels';
+
+interface Props {
+  id: string;
+  settings: Settings;
+  onSettings: (patch: Partial<Settings>) => void;
+  /** Goes on to another lesson. */
+  onLesson: (id: string) => void;
+  onExit: () => void;
+}
+
+export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
+  const [state, dispatch] = useReducer(reduceLesson, id, (lesson) => startLesson(lesson, randomSeed()));
+  const { lesson, session, wrong, done } = state;
+  const step = stepOf(state);
+  const at = LESSONS.indexOf(lesson);
+  const following = LESSONS[at + 1];
+
+  useEffect(() => { if (done) { saveLearned(lesson.id); sfx.win(); } }, [done, lesson]);
+  useEffect(() => { if (wrong > 0) sfx.wrong(); }, [wrong]);
+  // Lets automated browser tests read the lesson.
+  useEffect(() => { (window as unknown as { __lesson?: unknown }).__lesson = state; }, [state]);
+
+  const coach = useMemo<Coach>(() => ({
+    say: sayOf(state),
+    hint: wrong > 0,
+    title: `Lesson ${at + 1}: ${lesson.name}`,
+    progress: progressOf(state),
+    hold: holding(state),
+    buttons: done ? [] : step.guess ? step.guess.map((value) => ({ label: String(value), onClick: () => dispatch({ type: 'guess', value }) }))
+      : step.next ? [{ label: step.next, onClick: () => dispatch({ type: 'next' }) }] : [],
+    find: !done && step.find ? step.cards ?? 2 : 0,
+    onFind: (cards) => dispatch({ type: 'find', cards }),
+  }), [state, wrong, done, step, at, lesson]);
+
+  return (
+    <>
+      <GameScreen coach={coach} session={session} settings={settings} dispatch={dispatch}
+        onSettings={onSettings} onNewGame={onExit} onHome={onExit} />
+      {done && (
+        <Sheet label="Lesson done" className="lesson-done">
+          <h2>{lesson.name}: done</h2>
+          <p>{lesson.done}</p>
+          <div className="row">
+            <button type="button" className="btn" onClick={onExit}>Title screen</button>
+            {following && <button type="button" className="btn primary" onClick={() => onLesson(following.id)}>Next: {following.name}</button>}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
