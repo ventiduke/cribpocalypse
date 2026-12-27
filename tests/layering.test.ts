@@ -10,7 +10,7 @@ const ALLOWED: Record<string, string[]> = {
   practice: ['practice', 'engine', 'ai'],
   cloud: ['cloud'],
   stats: ['stats', 'engine', 'augments'],
-  online: ['online', 'engine', 'augments'],
+  online: ['online', 'engine', 'augments', 'big'],
   theme: ['theme'],
   progress: ['progress'],
   big: ['big', 'engine', 'augments'],

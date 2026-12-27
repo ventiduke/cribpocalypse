@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CloudError, RoomInfo, Rooms, classify, rooms } from '../../cloud';
+import { CloudError, RoomInfo, Rooms, classify, rooms, tables } from '../../cloud';
+import { encodeDeck } from '../../augments';
+import { cardsOwned } from '../progress';
 import {
   CODE_LENGTH, NAME_LIMIT, TABLE_LIFE_MS, TURN_TIMERS, cleanCode, cleanName, cleanTimer, isCode, tableClosed, tableCode,
 } from '../../online';
 import { BUILD } from '../build';
 import {
-  Settings, closedTables, loadName, loadTables, openTableOf, randomSeed, saveName, saveTables, withEnded,
+  Settings, closedTables, loadName, loadTables, openDeck, openTableOf, playDeck, randomSeed, saveName, saveTables, withEnded, withTable,
 } from '../storage';
 import { Table } from '../table';
 import { FullscreenButton } from './Fullscreen';
@@ -24,11 +26,14 @@ const TIMER_LABEL = (seconds: number) => (seconds === 0 ? 'Off' : seconds < 60 ?
 
 /** The database turned a table down because of its timer: its rules are older than the game. */
 class TimerRefused extends Error {}
+/** Or does not know big tables at all. */
+class BigRefused extends Error {}
 
 function explain(error: unknown): string {
   if (error instanceof TimerRefused) {
     return 'The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.';
   }
+  if (error instanceof BigRefused) return 'The table service does not know big tables yet: its rules need updating. Tables for two work as before.';
   return error instanceof CloudError && error.failure === 'offline'
     ? 'Could not reach the table service. Check your connection and try again.'
     : 'The table service said no. Try again in a moment.';
@@ -40,11 +45,13 @@ interface Props {
   /** A code from a shared link, to fill in. */
   code: string;
   onSeated: (table: Table) => void;
+  /** Sits down at a big table, to wait for the others. */
+  onBig: (code: string) => void;
   onExit: () => void;
 }
 
 /** Where two players find each other: one opens a table and shares its code, the other types it in. */
-export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: Props) {
+export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onExit }: Props) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(() => cleanCode(given));
   const [busy, setBusy] = useState('');
@@ -69,7 +76,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: P
       try {
         const service = await rooms();
         for (const code of old) {
-          const result = await service.remove(code);
+          const result = await service.remove(code) === 'gone' && await (await tables()).remove(code) === 'gone' ? 'gone' : 'kept';
           // One the database will not let go is tried again next time, for a few days, then forgotten.
           const stale = loadTables().some((t) => t.code === code && tableClosed(t.at, Date.now() - 3 * TABLE_LIFE_MS));
           if (result === 'gone' || stale) saveTables(loadTables().filter((t) => t.code !== code));
@@ -91,6 +98,45 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: P
       if (alive.current) setBusy('');
     }
   }, []);
+
+  const big = settings.players > 2;
+  /** The deck this player brings, for a table of this kind. */
+  const deckFor = (kind: string) => (kind === 'decks' ? encodeDeck(playDeck(cardsOwned(settings.openAll)))
+    : kind === 'open' ? encodeDeck(settings.openAll ? playDeck(cardsOwned(true)) : openDeck()) : '');
+  const openBig = () => run('Opening a table…', async () => {
+    saveName(name);
+    const service = await tables();
+    const kind = !settings.augments ? 'off' : !settings.decks ? 'quick' : settings.allCards ? 'open' : 'decks';
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const fresh = tableCode();
+      try {
+        if (await service.create(fresh, {
+          name: cleanName(name), deck: deckFor(kind), size: settings.players, level: settings.level, kind, seed: randomSeed(), build: BUILD,
+        }) === 'taken') continue;
+      } catch (e) {
+        throw classify(e).failure === 'denied' ? new BigRefused() : e;
+      }
+      saveTables(withTable(loadTables(), fresh, Date.now()));
+      if (alive.current) onBig(fresh);
+      return;
+    }
+    throw new Error('no free code');
+  });
+  /** Sits down at a big table with this code. False if there is none. */
+  const joinBig = async (wanted: string): Promise<boolean> => {
+    const service = await tables();
+    // Rules older than big tables refuse to look: then there are none.
+    const table = await service.find(wanted).catch((e: unknown) => { if (classify(e).failure === 'denied') return null; throw e; });
+    if (!table) return false;
+    if (tableClosed(table.createdAt, Date.now())) setError(`Table ${wanted} has closed. Open a new one.`);
+    else if (!table.uids.includes(service.uid) && table.build !== BUILD) setError('Your phones have different versions of the game. Reload it on each, then open a new table.');
+    else if (!table.uids.includes(service.uid) && await service.join(wanted, cleanName(name), deckFor(table.kind)) === 'full') setError('That table is full, or its game has begun.');
+    else {
+      saveTables(withTable(loadTables(), wanted, table.createdAt || Date.now()));
+      if (alive.current) onBig(wanted);
+    }
+    return true;
+  };
 
   const open = () => run('Opening a table…', async (service) => {
     saveName(name);
@@ -122,7 +168,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: P
     const room = await service.find(wanted);
     if (!alive.current) return;
     if (!room) {
-      setError(`No table has the code ${wanted}.`);
+      if (!await joinBig(wanted)) setError(`No table has the code ${wanted}.`);
       return;
     }
     if (tableClosed(room.createdAt, Date.now())) {
@@ -197,12 +243,12 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: P
       <FullscreenButton className="home-fullscreen" />
       <div className="home-card">
         <div className="lobby-lead">
-          <h1>Play a friend</h1>
+          <h1>{big ? 'Play with friends' : 'Play a friend'}</h1>
           {hosting ? (
             <p className="tagline">Your table is open. Give your friend this code, or send them the link.</p>
           ) : (
             <>
-              <p className="tagline">Two phones, one game. One of you opens a table, the other joins with its code.</p>
+              <p className="tagline">{big ? `A table of ${settings.players}. One of you opens it, the others join with its code. The computer takes any empty seats.` : 'Two phones, one game. One of you opens a table, the other joins with its code.'}</p>
               <div className="home-fields">
                 <label className="field-label" htmlFor="lobby-name">Your name (optional)</label>
                 <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
@@ -227,7 +273,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: P
             </>
           ) : (
             <>
-              <div className="home-fields">
+              {!big && <div className="home-fields">
                 <span className="field-label" id="lobby-timer">Turn timer for a table you open</span>
                 <div className="segmented" role="radiogroup" aria-labelledby="lobby-timer">
                   {TURN_TIMERS.map((seconds) => (
@@ -239,9 +285,9 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onExit }: P
                   {timer === 0 ? 'Take as long as you like over each decision.'
                     : `Each decision has ${timerText(timer)}. When time runs out, the game plays a sensible card for that player.`}
                 </span>
-              </div>
+              </div>}
               <div className="home-actions">
-                <button type="button" className="btn primary" disabled={busy !== ''} onClick={open}>Open a table</button>
+                <button type="button" className="btn primary" disabled={busy !== ''} onClick={big ? openBig : open}>{big ? `Open a table of ${settings.players}` : 'Open a table'}</button>
               </div>
               <form className="home-fields join" onSubmit={(e) => { e.preventDefault(); if (isCode(code)) join(code); }}>
                 <label className="field-label" htmlFor="lobby-code">Join with a code</label>

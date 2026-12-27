@@ -331,9 +331,11 @@ export function TableOver({ code, why, scores, round, onHome }: {
   );
 }
 
-export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table, onEnd, fixedLevel }: {
+export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, table, onEnd, fixedLevel, onLeave }: {
   /** The computer's level was settled when the game began. */
   fixedLevel?: boolean;
+  /** At a big table with others: gets up for good, and the computer plays on. */
+  onLeave?: () => void;
   /** Ends the game for both players. Only at a shared table that is still open. */
   onEnd?: () => void;
   /** The code of the table, when playing another person. */
@@ -350,9 +352,13 @@ export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, t
       {table !== undefined && onEnd && (
         <p className="muted small">Title screen keeps your seat: come back with Play a friend. End game stops it for both of you.</p>
       )}
+      {onLeave && <p className="muted small">Title screen keeps your seat: come back with Friends. If you leave, the computer plays on for you.</p>}
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>Title screen</button>
         <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
+        {onLeave && (ending
+          ? <button type="button" className="btn danger" onClick={onLeave}>Leave the table?</button>
+          : <button type="button" className="btn" onClick={() => setEnding(true)}>Leave</button>)}
         {onEnd && (ending
           ? <button type="button" className="btn danger" onClick={onEnd}>End it for both of you?</button>
           : <button type="button" className="btn" onClick={() => setEnding(true)}>End game</button>)}

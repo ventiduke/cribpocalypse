@@ -189,5 +189,80 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
       }
     }
+
+    // Big tables: 3 to 8 seats. Whoever opens one is the first in its lists;
+    // others add themselves to the end while there is room, until the game
+    // begins (move 0). Then nothing about the table changes, and it is a list
+    // of numbered moves, as for two phones. It lasts a day.
+    // Keep in step with src/cloud/tables.ts.
+    match /tables/{table} {
+      function closed(data) {
+        return request.time > data.createdAt + duration.value(1, 'd');
+      }
+      function begun() {
+        return exists(/databases/$(database)/documents/tables/$(table)/moves/0);
+      }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && table.matches('^[BCDFGHJKLMNPQRSTVWXZ]{4}$')
+        && request.resource.data.keys().hasOnly([
+          'v', 'uids', 'names', 'decks', 'size', 'level', 'kind', 'seed', 'build', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+          'v', 'uids', 'names', 'decks', 'size', 'level', 'kind', 'seed', 'build', 'createdAt'])
+        && request.resource.data.v == 1
+        && request.resource.data.uids == [request.auth.uid]
+        && request.resource.data.names is list && request.resource.data.names.size() == 1
+        && text(request.resource.data.names[0], 0, 20)
+        && request.resource.data.decks is list && request.resource.data.decks.size() == 1
+        && text(request.resource.data.decks[0], 0, 100)
+        && request.resource.data.size is int
+        && request.resource.data.size >= 3 && request.resource.data.size <= 8
+        && request.resource.data.level in ['easy', 'medium', 'hard']
+        && request.resource.data.kind in ['decks', 'open', 'quick', 'off']
+        && request.resource.data.seed is int
+        && request.resource.data.seed >= 0 && request.resource.data.seed <= 2147483646
+        && text(request.resource.data.build, 0, 40)
+        && request.resource.data.createdAt == request.time;
+      // Sitting down: only as yourself, only at the end, only before the game begins.
+      allow update: if request.auth != null
+        && !closed(resource.data)
+        && !(request.auth.uid in resource.data.uids)
+        && resource.data.uids.size() < resource.data.size
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uids', 'names', 'decks'])
+        && request.resource.data.uids == resource.data.uids.concat([request.auth.uid])
+        && request.resource.data.names == resource.data.names.concat([request.resource.data.names[resource.data.names.size()]])
+        && text(request.resource.data.names[resource.data.names.size()], 0, 20)
+        && request.resource.data.decks == resource.data.decks.concat([request.resource.data.decks[resource.data.decks.size()]])
+        && text(request.resource.data.decks[resource.data.decks.size()], 0, 100)
+        && !begun();
+      allow delete: if request.auth != null && request.auth.uid in resource.data.uids && closed(resource.data);
+
+      // Only those who sit at the table may read or add moves: each the next
+      // number, under their own seat, and never changed.
+      match /moves/{move} {
+        function data() {
+          return get(/databases/$(database)/documents/tables/$(table)).data;
+        }
+        allow read: if request.auth != null && request.auth.uid in data().uids;
+        allow delete: if request.auth != null && request.auth.uid in data().uids && closed(data());
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['n', 'seat', 'uid', 'action', 'createdAt'])
+          && request.resource.data.keys().hasAll(['n', 'seat', 'uid', 'action', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && !closed(data())
+          && request.resource.data.seat is int
+          && request.resource.data.seat >= 0 && request.resource.data.seat < data().uids.size()
+          && data().uids[request.resource.data.seat] == request.auth.uid
+          && request.resource.data.n is int
+          && request.resource.data.n >= 0 && request.resource.data.n < 9000
+          && move == string(request.resource.data.n)
+          // Whoever opened the table begins the game.
+          && (request.resource.data.n == 0
+            ? request.resource.data.seat == 0
+            : exists(/databases/$(database)/documents/tables/$(table)/moves/$(string(request.resource.data.n - 1))))
+          && text(request.resource.data.action, 2, 400)
+          && request.resource.data.createdAt == request.time;
+      }
+    }
   }
 }

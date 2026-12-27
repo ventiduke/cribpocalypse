@@ -1070,6 +1070,13 @@ button.card:disabled { opacity: 1; }
 .counted p .aug, .counted p .aug b { color: var(--aug); }
 .round-foot { width: 100%; align-items: center; }
 .round-foot .btn { min-width: 52px; }
+/* Who is sitting at a big table, before it starts. */
+.seat-list { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.seat-list li {
+  padding: 7px 12px; border-radius: 10px; border: 1px dashed rgb(var(--light-rgb) / 0.25); color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem;
+}
+.seat-list li.taken { border-style: solid; border-color: var(--accent); color: var(--bright); font-weight: 700; }
 .title-continue { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* ------------------------------------------------------------ practice drills */

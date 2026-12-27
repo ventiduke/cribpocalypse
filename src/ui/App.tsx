@@ -5,6 +5,7 @@ import { houseDeck } from '../augments';
 import { createBig } from '../big';
 import { BigGameSaved, computerNames, loadBig, soloConfig } from './big';
 import { BigSolo } from './components/BigGame';
+import { BigTableGame } from './components/BigTableGame';
 import { Collection } from './components/Collection';
 import { Decks } from './components/Decks';
 import { DiscardTrainer, Drill, SpeedCount } from './components/Practice';
@@ -27,7 +28,7 @@ import {
 } from './storage';
 import { Table } from './table';
 
-type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'big' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
+type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'big' | 'bigtable' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
@@ -142,6 +143,12 @@ export function App() {
     setTable(seated);
     setScreen('table');
   }, []);
+  const [bigCode, setBigCode] = useState('');
+  const sitBig = useCallback((code: string) => {
+    if (location.search.includes('join=')) history.replaceState(null, '', location.pathname);
+    setBigCode(code);
+    setScreen('bigtable');
+  }, []);
   const onCountBest = useCallback((score: number) => setBest((b) => (score > b.count ? { ...b, count: score } : b)), []);
   const onDiscardBest = useCallback((score: number) => setBest((b) => (score > b.discard ? { ...b, discard: score } : b)), []);
   useEffect(() => {
@@ -168,11 +175,12 @@ export function App() {
   }
   if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
   if (screen === 'notes') return <Notes onExit={goHome} />;
-  if (screen === 'lobby') return <Lobby settings={state.settings} onSettings={onSettings} code={joinCode()} onSeated={sit} onExit={goHome} />;
+  if (screen === 'lobby') return <Lobby settings={state.settings} onSettings={onSettings} code={joinCode()} onSeated={sit} onBig={sitBig} onExit={goHome} />;
   if (screen === 'table' && table) {
     return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
   }
 
+  if (screen === 'bigtable') return <BigTableGame key={bigCode} code={bigCode} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
   if (screen === 'big' && big) {
     return <BigSolo key={big.id} start={big} settings={state.settings} onSettings={onSettings} onNewGame={newBig} onHome={goHome} />;
   }

@@ -157,6 +157,10 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
   shows as "Player" and four characters of their id until they save a name under "You". The
   name and practice bests are one document in `players`, which only that device may write.
   Scores come from the browser and are not checked, so the boards are for friends.
+- **Big tables with friends.** Play, Friends, then 3 to 8 players opens a table in `tables`. Friends join with the code
+  until whoever opened it starts; the computer takes the empty seats. Every phone replays the same moves, computer
+  players included (`src/ui/bigTable.ts`). Someone who keeps the table waiting a minute can be played for, and can
+  come back. **This needs the `tables` block of `firestore.rules` published in the Firebase console.**
 - **Two phones.** "Play a friend" opens a table (a document in `rooms`) with a four-letter code.
   Both phones replay the same numbered list of moves from the same seed; the rules in
   `firestore.rules` make that list append-only and readable only by the table's two players.
