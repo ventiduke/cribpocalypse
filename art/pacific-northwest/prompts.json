@@ -1,49 +1,106 @@
 {
-  "style": "STYLE: a modern ink illustration: confident dark blue-black brush-pen lines, flat washes of only four muted colours, thin contour lines like a hiking map, lots of quiet empty paper. Colours: ink #1d2b33, evergreen #2f5a4c, fog blue #a9bcc2, salmon red #c0533a, paper #f0ece1. RULES: no text, letters, numbers, card ranks, suit symbols, logos, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners or margin.",
+  "style": "STYLE: a simple black ink watercolour painting, in the spirit of Japanese and Chinese ink wash: one soft round brush, black ink thinned with water to a few clear greys, wet edges that bleed and fade, a few confident dry-brush strokes, and a great deal of untouched warm white paper #f4f1e8 with a faint paper grain. Restrained: few strokes, no outlines filled in, no hatching, no colour except where the picture asks for one. RULES: no people, faces, footprints, sasquatch, creatures in clothes, buildings, boats or roads. No text, letters, numbers, card ranks, suit symbols, seals, stamps, signatures or watermarks anywhere. The picture fills the whole image edge to edge: no border, frame, card outline, rounded corners, deckled edge or margin.",
   "pictures": [
     {
-      "name": "face-K",
-      "prompt": "The king of a pack of playing cards, as a huge, gentle, shaggy brown sasquatch, with a kind face, a small crown woven from fir twigs, a red-and-black checked scarf, holding a tin camping mug in one hand, the other arm hanging at his side.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body.",
+      "name": "face-QS",
+      "prompt": "Mount Rainier in Washington, seen from the north-west: a broad massive dome with a wide rounded top, heavy white glaciers left as bare paper between dark rock ribs, rising out of mist, a low dark line of fir tops across the bottom. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most.",
       "aspect": "3:4"
     },
     {
-      "name": "face-Q",
-      "prompt": "The queen of a pack of playing cards, as a lighthouse keeper: a calm woman with silver-streaked dark hair in a loose bun, a yellow-ochre raincoat with a high collar, a thin crown of small fir cones, holding up one glowing lantern, the other hand in her coat pocket.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "name": "face-QH",
+      "prompt": "Mount Baker in Washington: a wide, very white, softly rounded volcano with a slightly tilted flat-topped summit and a lower dark craggy shoulder peak on one side, mist at its foot, a few dark firs across the bottom. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
       "aspect": "3:4",
       "match": [
-        "face-K"
+        "face-QS"
       ]
     },
     {
-      "name": "face-J",
-      "prompt": "The jack of a pack of playing cards, as a young hiker: a cheerful young person with a salmon-red knitted hat, round glasses, an evergreen jacket and the straps of a big backpack, holding a walking stick in one hand, the other hand on a strap.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The figure stands, waist up, in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. An invented character, not anyone real. Exactly two arms and two hands, both plainly joined to the body. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "name": "face-QD",
+      "prompt": "Glacier Peak in Washington: a rugged, broken, remote summit with several sharp uneven shoulders and streaks of glacier, standing beyond two lower dark ridges with mist between them. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
       "aspect": "3:4",
       "match": [
-        "face-K"
+        "face-QS"
       ]
     },
     {
-      "name": "face-A",
-      "prompt": "The ace of a pack of playing cards: no people or animals. One bold emblem: one snow-topped mountain with three fir trees in front, its reflection in a still lake below.  A single upright picture, NOT mirrored like a real court card. Plain pale paper #f0ece1 background with at most a faint paper grain. The top left corner, 40% of the width by 40% of the height, is empty plain background: nothing in it. The emblem sits in the middle of the width, in the lower two thirds, large. It is shown very small, so: a strong silhouette, a few large shapes, no fine detail. Match the attached picture exactly in drawing style, line weight, colours, background and size of figure: it is from the same pack of cards.",
+      "name": "face-QC",
+      "prompt": "Mount Hood in Oregon: a steep, sharp, lonely pyramid peak with one crooked pointed top, dark rock ribs and white snow, mist round its base, a dark fringe of firs across the bottom. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
       "aspect": "3:4",
       "match": [
-        "face-K"
+        "face-QS"
       ]
     },
     {
-      "name": "table",
-      "prompt": "Only a bare material: thick pale watercolour paper seen flat from directly above, washed very lightly with fog blue-grey, #d3dcde to #e2e8e8, crossed by a few very faint, thin contour lines like a hiking map, only slightly darker than the paper. No mountains, trees, writing, objects, border or vignette. Light, quiet and even everywhere, nothing darker than #c0cccf. Dark text is laid over all of it.",
-      "aspect": "1:1"
+      "name": "face-JS",
+      "prompt": "Tall old fir trees standing in thick fog: three dark near trunks and crowns, and paler and paler ones behind. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-JH",
+      "prompt": "A tall sea stack with a few wind-bent firs on top, standing in flat misty sea, one soft pale vermilion #b03c24 wash of sun low behind it, with its broken reflection. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-JD",
+      "prompt": "A thin tall waterfall dropping between two dark wet cliffs into mist, a few ferns as quick strokes. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-JC",
+      "prompt": "A still mountain lake at dawn: a dark line of firs on the far shore and its soft reflection, a few round stones near the front. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-AS",
+      "prompt": "One single old fir tree, alone, painted in a dozen strokes, dark and leaning slightly. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-AH",
+      "prompt": "One single vine maple leaf (Acer circinatum), nearly round like an open fan, with nine short pointed toothed lobes spreading evenly from the stem, not a sugar maple and not the leaf on the flag of Canada, large, painted in transparent vermilion red #b03c24 with wet blooming edges and fine black ink veins. The only colour in the picture. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-AD",
+      "prompt": "One single leaping salmon, seen from the side, curved, painted in a few wet black and grey strokes, with a small splash of ink drops. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
+    },
+    {
+      "name": "face-AC",
+      "prompt": "One single sword fern frond, curved, painted in quick black strokes from dark to pale. Upright picture. The top left corner, a third of the width by a third of the height, is empty untouched paper. The subject sits in the lower two thirds, large and bold: it is shown very small, so a strong clear shape matters most. Match the attached picture exactly in brushwork, ink, paper colour and restraint: it is from the same set.",
+      "aspect": "3:4",
+      "match": [
+        "face-QS"
+      ]
     },
     {
       "name": "home",
-      "prompt": "The title-screen background of a card game: a foggy north-west coast at dawn in ink and pale wash. The whole middle column and centre are very pale, calm, empty fog, #e3e9ea. Only towards the edges is there interest: lower left, dark fir trees on a rocky shore; lower right, a small lighthouse on a sea stack; faint layered mountain ridges left and right fading into the fog. No people or animals. High key, mostly pale.",
-      "aspect": "1:1"
-    },
-    {
-      "name": "card-back",
-      "prompt": "The back of a playing card, filling the whole image with one bold symmetrical pattern that looks the same turned upside down: a round fir-tree cross-section with bold growth rings in the centre in paper and salmon red, on evergreen, with thin paper-coloured contour lines flowing out to the four corners and one simple fir tree above and one upside down below. Big simple flat shapes: it is shown as small as a thumbnail.",
-      "aspect": "3:4"
+      "prompt": "The title-screen background of a card game: a wide misty north-west landscape. The whole middle column and the centre are bare pale paper and fog, almost empty. Only towards the edges is there interest: lower left, dark fir trees fading upward into fog; lower right, lower fir tops and still water; far off and pale, left of the centre and high, the faint snow dome of Mount Rainier in the lightest grey wash. High key, mostly paper. Match the attached picture exactly in brushwork, ink and paper colour.",
+      "aspect": "1:1",
+      "match": [
+        "face-QS"
+      ]
     }
   ]
 }

@@ -40,3 +40,6 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | The computer uses every augment, and a quick game deals from all its cards, whatever is unlocked. Locks are only for decks and looks | Locked cards are met in play before they are earned |
 | 2026-12-27 | A friend's table can unlock all cards. Each player keeps one extra deck for such tables. It travels with the deck message | No change to the database rules |
 | 2026-12-27 | Locks are not enforced between two phones | Online play is for friends, as before |
+| 2026-12-27 | Planets and Universe: realistic pictures of space, a different one on each ace, jack, queen and king. No people | Designer. The astronauts and the robot were cartoons |
+| 2026-12-27 | Pacific Northwest: real contour maps of Rainier, Baker, Glacier Peak and Hood on the kings, black ink painting elsewhere. No people, no Bigfoot | Designer. Heights are the US Geological Survey's, public domain, drawn by `scripts/peaks.py` |
+| 2026-12-27 | Themes have no sounds of their own. A moving effect each is welcome | Designer: sounds make adding a theme too much work, effects are easy to build |
