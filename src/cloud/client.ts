@@ -24,8 +24,8 @@ export interface CloudClient {
    * device's `uid` and the server's time as `createdAt`.
    */
   create(collection: string, id: string, data: Record<string, unknown>): Promise<void>;
-  /** The newest documents of a collection, newest first. `createdAt` comes back in milliseconds. */
-  latest(collection: string, most: number): Promise<Record<string, unknown>[]>;
+  /** The newest documents of a collection, newest first, or only those since a time. `createdAt` is in milliseconds. */
+  latest(collection: string, most: number, since?: number): Promise<Record<string, unknown>[]>;
   /** This device's anonymous id. */
   uid: string;
 }
@@ -78,10 +78,13 @@ async function connect(): Promise<CloudClient> {
   const db = store.getFirestore(app);
   return {
     uid: user.uid,
-    async latest(collection, most) {
+    async latest(collection, most, since) {
       try {
         const found = await store.getDocs(store.query(
-          store.collection(db, collection), store.orderBy('createdAt', 'desc'), store.limit(most),
+          store.collection(db, collection),
+          // The server's times are finer than a millisecond, so the last one known may come again. None is missed.
+          ...(since === undefined ? [] : [store.where('createdAt', '>=', store.Timestamp.fromMillis(since))]),
+          store.orderBy('createdAt', 'desc'), store.limit(most),
         ));
         return found.docs.map((doc) => {
           const data = doc.data() as Record<string, unknown>;

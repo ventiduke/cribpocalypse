@@ -150,7 +150,7 @@ The project's settings are in `src/cloud/config.ts`; they identify the project a
   console under `feedback`.
 - **Game records.** Each finished game adds one record to `games` (scores, rounds, and what every
   augment was worth), unless the player turns off "Share stats". "Stats and boards" on the title
-  screen reads the latest 500 and summarises them under its Balance tab. The counting lives in
+  screen reads the latest ones and summarises them under its Balance tab. The counting lives in
   `src/stats/` and is the same code `npm run sim` uses.
 - **Boards.** The same page works the leaderboards and each player's own numbers out of those
   500 records, grouped by device; a game at a shared table counts for both players. A player

@@ -380,7 +380,7 @@ function You({ totals, best, me, share, named, pending, onName }: {
         </>
       )}
       <p className="muted small">
-        From the games this device has shared, among the latest 500 recorded, and games friends reported
+        From the games this device has shared, among the latest recorded, and games friends reported
         from a table you sat at.
       </p>
     </>
