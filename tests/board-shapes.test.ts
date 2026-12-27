@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { BOARDS, BoardShape, DEFAULT_BOARD, THEMES, boardProblems, holeOf, trackSpots, walk } from '../src/theme';
+import { BOARDS, BoardShape, DEFAULT_BOARD, THEMES, boardProblems, holeOf, pictureOf, trackSpots, walk } from '../src/theme';
 
 const plank = BOARDS.get(DEFAULT_BOARD)!;
 
@@ -10,6 +11,12 @@ describe('board shapes', () => {
 
   test('every theme names a board there is', () => {
     for (const theme of THEMES.values()) if (theme.board) expect(BOARDS.has(theme.board['board-shape']), theme.id).toBe(true);
+  });
+
+  test('every finished board has its picture', () => {
+    const pictures = [...BOARDS.values()].map(pictureOf).filter((path) => path !== null);
+    expect(pictures.length).toBeGreaterThan(0);
+    expect(pictures.filter((path) => !existsSync(`public/${path}`))).toEqual([]);
   });
 
   test('a track runs evenly from the two starting holes to the finish', () => {

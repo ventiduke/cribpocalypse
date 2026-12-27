@@ -1,0 +1,25 @@
+{
+  "style": "",
+  "pictures": [
+    {
+      "name": "oak",
+      "aspect": "9:16",
+      "prompt": "The surface of one wide piece of reclaimed white oak from a whiskey barrel, sanded and oiled to a warm honey brown, fine straight grain running from top to bottom, silvery ray flecks, a few faint grey-blue iron stains. Photographed straight down by a flatbed scanner: perfectly flat, evenly lit, no shadows, no vignette, fills the whole frame edge to edge. No holes, nails, knots larger than a coin, cracks, objects, text, logos, watermarks or borders."
+    },
+    {
+      "name": "walnut",
+      "aspect": "9:16",
+      "prompt": "The surface of one wide board of oiled American black walnut, rich chocolate brown with a long, graceful cathedral grain figure running from top to bottom and a subtle satin glow in the grain. Photographed straight down by a flatbed scanner: perfectly flat, evenly lit, no shadows, no vignette, fills the whole frame edge to edge. No holes, nails, knots larger than a coin, cracks, objects, text, logos, watermarks or borders."
+    },
+    {
+      "name": "cat-relief",
+      "aspect": "9:16",
+      "prompt": "A grayscale height map (depth map) for carving a stone relief: pure white is the highest point, pure black is the flat background, smooth continuous gradients in between, no lighting, no shadows, no texture, no outlines. The subject: one elegant seated cat facing the viewer, in the style of 1920s Egyptian-revival art deco: tall upright ears, long slim neck, a broad stepped deco collar with fan-shaped rays, sleek stylised body narrowing to neat front paws, the tail curled round the feet. Behind the head a simple sun disc with a few wide deco rays, at low height. Perfectly symmetrical, centred, filling most of the tall frame with a small black margin all round. Bold simple shapes that read at a very small size. No text."
+    },
+    {
+      "name": "brand",
+      "aspect": "1:1",
+      "prompt": "A branding-iron stamp design: solid black shapes on a pure white background, only two tones, no grey, bold thick shapes with clear gaps, readable at a very small size. A cut-crystal whiskey tumbler, half full, in front of two crossed cigars, inside one plain ring. No letters, numbers or text of any kind."
+    }
+  ]
+}

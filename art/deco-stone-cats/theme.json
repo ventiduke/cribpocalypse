@@ -60,6 +60,7 @@
     "font-card": "'Trebuchet MS', 'Segoe UI', sans-serif"
   },
   "board": {
+    "board-shape": "cat-stone",
     "board-wood-1": "#2f383b",
     "board-wood-2": "#22292b",
     "board-wood-3": "#22292b",

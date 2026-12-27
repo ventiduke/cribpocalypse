@@ -1,0 +1,523 @@
+"""Makes the finished picture of a board: painted here, then cut, drilled and lit in Blender.
+
+    python scripts/board.py <id> ... [--quick]
+
+Reads data/boards/<id>.json (the shape) and art/boards/ (wood, stone and carvings), and writes
+public/themes/boards/<id>.webp. The holes come from the same numbers the game uses, so the pegs
+always fit. How each board looks is a function of its own below. Free: Blender runs on this computer.
+Needs Blender 5 (or its path in BLENDER), Pillow and numpy.
+"""
+
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+S = 8  # dots painted for each unit of the board
+OUT = 3  # dots in the finished picture for each unit
+
+
+# ---------------------------------------------------------------- the painting
+
+def paint(board, look, folder):
+    import numpy as np
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+    art = ROOT / "art" / "boards"
+    size = (board["w"] * S, board["h"] * S)
+    up = lambda pts: [(x * S, y * S) for x, y in pts]
+
+    class Sheet:
+        """The surface: its colour, and how rough, how metallic, how high and how bright it is."""
+
+        def __init__(self, base, rough):
+            self.colour = base.convert("RGB").resize(size)
+            self.rough, self.metal, self.high, self.glow = (Image.new("L", size, v) for v in (rough, 0, 128, 0))
+
+        def lay(self, mask, colour=None, rough=None, metal=None, high=None, glow=None):
+            if colour is not None:
+                self.colour.paste(colour if isinstance(colour, Image.Image) else Image.new("RGB", size, colour), (0, 0), mask)
+            for sheet, value in ((self.rough, rough), (self.metal, metal), (self.high, high), (self.glow, glow)):
+                if value is not None:
+                    sheet.paste(value, (0, 0, *size), mask)
+
+    def blank():
+        m = Image.new("L", size, 0)
+        return m, ImageDraw.Draw(m)
+
+    def line(pts, wide, ends=True):
+        m, d = blank()
+        p = up(pts)
+        d.line(p, fill=255, width=max(1, round(wide * S)), joint="curve")
+        if ends:
+            for x, y in (p[0], p[-1]):
+                r = wide * S / 2
+                d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+        return m
+
+    def poly(pts):
+        m, d = blank()
+        d.polygon(up(pts), fill=255)
+        return m
+
+    def picture(name, box=size, turn=False):
+        p = Image.open(name if os.path.isabs(str(name)) else art / f"{name}.jpg").convert("RGB")
+        if turn:
+            p = p.transpose(Image.Transpose.ROTATE_90)
+        k = max(box[0] / p.width, box[1] / p.height)
+        p = p.resize((math.ceil(p.width * k), math.ceil(p.height * k)), Image.LANCZOS)
+        x, y = (p.width - box[0]) // 2, (p.height - box[1]) // 2
+        return p.crop((x, y, x + box[0], y + box[1]))
+
+    def tone(p, gain, tint=(1, 1, 1), gamma=1.0):
+        a = (np.asarray(p, float) / 255) ** gamma * gain * np.array(tint)
+        return Image.fromarray((a.clip(0, 1) * 255).astype("uint8"))
+
+    def edge_dark(mask, wide, strength):
+        """How near the edge of a shape each place is, from 0 inside to `strength` at the edge."""
+        soft = np.asarray(mask.filter(ImageFilter.GaussianBlur(wide * S)), float) / 255
+        return ((1 - soft) * 2).clip(0, 1) * strength
+
+    def scorch(sheet, amount, colour):
+        a = np.asarray(sheet.colour, float)
+        k = amount[..., None]
+        sheet.colour = Image.fromarray((a * (1 - k) + np.array(colour, float) * k).clip(0, 255).astype("uint8"))
+
+    def suit(kind, x, y, r):
+        """A suit's shape, r units from its middle to its top."""
+        m, d = blank()
+        P = lambda *q: [((x + a * r) * S, (y + b * r) * S) for a, b in q]
+        def ball(cx, cy, cr):
+            d.ellipse(((x + (cx - cr) * r) * S, (y + (cy - cr) * r) * S, (x + (cx + cr) * r) * S, (y + (cy + cr) * r) * S), fill=255)
+        stem = P((0, 0.1), (0.32, 1), (-0.32, 1))
+        if kind == "D":
+            d.polygon(P((0, -1), (0.72, 0), (0, 1), (-0.72, 0)), fill=255)
+        if kind == "C":
+            for q in ((0, -0.5, 0.45), (-0.5, 0.18, 0.45), (0.5, 0.18, 0.45)):
+                ball(*q)
+            d.polygon(stem, fill=255)
+        if kind in "HS":
+            v = 1 if kind == "H" else -1
+            pts = []
+            for i in range(200):
+                t = i / 200 * 2 * math.pi
+                pts.append((16 * math.sin(t) ** 3 / 17.5, -v * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17.5 + (-0.1 if v > 0 else -0.12)))
+            d.polygon(P(*pts), fill=255)
+            if kind == "S":
+                d.polygon(stem, fill=255)
+        return m
+
+    whole = poly(board["rings"][0])
+    track = board["track"]
+    street = 2 * (board["lane"] + board["hole"])
+    kit = dict(locals())
+    sheet, extra = LOOKS[look](kit)
+    for name in ("colour", "rough", "metal", "high", "glow"):
+        im = getattr(sheet, name)
+        if name == "high":
+            im = im.filter(ImageFilter.GaussianBlur(1.6))
+        im.save(folder / f"{name}.png")
+    return extra
+
+
+def rings_of(k, wide=0.55):
+    """A fine ring round every fifth hole, so a score can be read without counting."""
+    m, d = k["blank"]()
+    for row in k["board"]["holes"]:
+        for n, (x, y) in enumerate(row[2:], 1):
+            if n % 5 == 0:
+                r = (k["board"]["hole"] + 0.75 + wide) * S
+                d.ellipse((x * S - r, y * S - r, x * S + r, y * S + r), fill=255)
+    return m
+
+
+def walnut(k):
+    """The classic: oiled walnut, maple lines either side of the track, the four suits let into the wood."""
+    s = k["Sheet"](k["tone"](k["picture"]("walnut"), 1.45, (1.08, 0.98, 0.86)), 95)
+    maple = k["tone"](k["picture"]("oak"), 1.25, (1.0, 1.02, 1.12), 0.72)
+    cherry = k["tone"](k["picture"]("oak"), 1.0, (1.0, 0.42, 0.24))
+    wide = k["street"]
+    outer, inner = k["line"](k["track"], wide + 5.6), k["line"](k["track"], wide + 3.6)
+    s.lay(outer, maple, 85, high=136)
+    s.lay(inner, k["tone"](k["picture"]("walnut"), 0.95, (1.08, 0.95, 0.82)), 95, high=122)
+    for kind, x, y in (("S", 67, 142), ("H", 67, 228), ("C", 117, 121), ("D", 117, 214)):
+        s.lay(k["suit"](kind, x, y, 9.5), cherry if kind in "HD" else maple, 80, high=138)
+    s.lay(rings_of(k), maple, 85)
+    for a, b in k["board"]["lines"]:
+        s.lay(k["line"]([a, b], 1.1, False), maple, 85, high=136)
+    k["scorch"](s, k["edge_dark"](k["whole"], 5, 0.45), (28, 14, 6))
+    return s, {"round": 2.2, "thick": 14}
+
+
+def oak(k):
+    """A stave from a whiskey barrel: charred edges, iron bands, and the club's mark burned in."""
+    Image, ImageFilter, np = k["Image"], k["ImageFilter"], k["np"]
+    s = k["Sheet"](k["tone"](k["picture"]("oak"), 0.92, (0.97, 0.86, 0.72), 1.1), 130)
+    k["scorch"](s, k["edge_dark"](k["whole"], 7, 0.95), (22, 12, 7))
+    burnt = (38, 19, 10)
+    wide = k["street"]
+    # One burned line each side of the track.
+    rim = k["ImageChops"].subtract(k["line"](k["track"], wide + 4.4), k["line"](k["track"], wide + 3.0))
+    s.lay(rim, burnt, 200, high=96)
+    s.lay(rings_of(k), (240, 190, 100), 90, 60)
+    for a, b in k["board"]["lines"]:
+        s.lay(k["line"]([a, b], 1.0, False), burnt, 200, high=96)
+    side = 52 * S
+    mark = Image.open(k["art"] / "brand.jpg").convert("L").resize((side, side), Image.LANCZOS).point(lambda v: 255 - v)
+    m = Image.new("L", k["size"], 0)
+    m.paste(mark, (round(92 * S - side / 2), round(92 * S - side / 2)))
+    halo = m.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.4))
+    s.lay(halo, (92, 48, 22))
+    s.lay(m, burnt, 215, high=84)
+    return s, {"round": 1.6, "thick": 14, "bands": [[5, 26], [348, 369]]}
+
+
+def stone(k):
+    """Black stone, stepped like a 1920s tower, gold let into it, and a cat carved in the middle."""
+    Image, ImageDraw, np = k["Image"], k["ImageDraw"], k["np"]
+    base = ROOT / "art" / "deco-stone-cats" / "board-art.jpg"
+    s = k["Sheet"](k["tone"](k["picture"](base, turn=True), 1.35, (1.0, 1.02, 1.04)), 120)
+    gold = (232, 178, 74)
+    wide = k["street"]
+    # Two gold lines follow the window; the outside edge has one.
+    def frame(ring, off, w):
+        xs = [p[0] for p in ring]; ys = [p[1] for p in ring]
+        x0, y0, x1, y1 = min(xs) - off, min(ys) - off, max(xs) + off, max(ys) + off
+        return k["line"]([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0), (x1, y0)], w)
+    s.lay(frame(k["board"]["rings"][1], 1.7, 1.5), gold, 70, 255, 140)
+    steps = [(30, 34), (30, 24), (52, 24), (52, 14), (74, 14), (74, 4), (110, 4), (110, 14), (132, 14), (132, 24), (154, 24), (154, 34)]
+    inset = [(5.6, 368.4), (5.6, 36.6), (32.6, 36.6), (32.6, 26.6), (54.6, 26.6), (54.6, 16.6), (76.6, 16.6), (76.6, 6.6)]
+    inset = inset + [(184 - x, y) for x, y in reversed(inset)]
+    s.lay(k["line"](inset + inset[:2], 1.1), gold, 70, 255, 140)
+    # A fan of rays on the crest.
+    for i in range(-3, 4):
+        a = math.radians(i * 17)
+        s.lay(k["line"]([(92 + 7 * math.sin(a), 36.5 - 7 * math.cos(a)), (92 + (24 - abs(i) * 2.2) * math.sin(a), 36.5 - (24 - abs(i) * 2.2) * math.cos(a))], 1.9 - abs(i) * 0.15, False), gold, 70, 255, 140)
+    s.lay(k["line"]([(92 + 4 * math.cos(math.radians(t)), 36.5 + 4 * math.sin(math.radians(t))) for t in range(180, 361, 5)], 1.2, False), gold, 70, 255, 140)
+    s.lay(rings_of(k), (240, 192, 96), 90, 60)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), gold, 70, 255, 140)
+    # The carving: how high each place is, and what it is made of.
+    ring = k["board"]["rings"][1]
+    x0, y0, x1, y1 = min(p[0] for p in ring), min(p[1] for p in ring), max(p[0] for p in ring), max(p[1] for p in ring)
+    relief = Image.open(k["art"] / "cat-relief.jpg").convert("L")
+    relief = relief.crop((54, 54, 713, 1320))  # inside its black margin
+    q = (y1 - y0) / relief.height
+    cut = (x1 - x0) / q
+    left = (relief.width - cut) / 2
+    crop = lambda im: im.crop((round(left), 0, round(left + cut), relief.height)).resize((round((x1 - x0) * S), round((y1 - y0) * S)), Image.LANCZOS)
+    crop(relief).save(k["folder"] / "relief.png")
+    a = np.asarray(relief, float) / 255
+    lift = ((a - 0.36) / 0.12).clip(0, 1)  # the wall behind is darker than the cat
+    skin = Image.fromarray(np.stack([16 + a * 20 + lift * 52, 22 + a * 26 + lift * 66, 26 + a * 28 + lift * 66], -1).clip(0, 255).astype("uint8"))
+    metal = Image.new("L", relief.size, 0)
+    d = ImageDraw.Draw(metal)
+    # Traced on the relief: the collar, and the eyes.
+    d.polygon([(240, 441), (233, 462), (236, 481), (210, 508), (208, 543), (201, 553), (221, 592), (213, 607), (250, 634), (242, 657), (286, 671), (282, 698),
+               (379, 698), (374, 671), (418, 657), (411, 634), (447, 607), (439, 592), (460, 553), (452, 543), (451, 508), (424, 481), (427, 462), (421, 441),
+               (414, 441), (408, 470), (390, 492), (360, 507), (330, 513), (300, 507), (270, 490), (252, 468), (246, 441)], fill=255)
+    eye = [(247, 254), (262, 249), (278, 250), (290, 260), (299, 279), (275, 278), (258, 268)]
+    d.polygon(eye, fill=255)
+    d.polygon([(660 - x, y) for x, y in eye], fill=255)
+    skin.paste((236, 184, 82), (0, 0, *skin.size), metal)
+    crop(skin).save(k["folder"] / "relief-colour.png")
+    crop(metal).save(k["folder"] / "relief-metal.png")
+    k["scorch"](s, k["edge_dark"](k["whole"], 4, 0.25), (6, 8, 9))
+    return s, {"round": 1.0, "thick": 16, "relief": [x0, y0, x1, y1], "deep": 9}
+
+
+def resin(k):
+    """Dark glass, with one spiral channel of poured resin that turns from cyan to violet, and a lit core."""
+    Image, ImageFilter, np = k["Image"], k["ImageFilter"], k["np"]
+    base = ROOT / "art" / "quantum-resonance" / "board-art.jpg"
+    s = k["Sheet"](k["tone"](k["picture"](base), 1.1, (0.75, 0.7, 1.0)), 60)
+    silver = (150, 190, 215)
+    c = k["board"]["w"] / 2
+    ys, xs = np.mgrid[0:k["size"][1], 0:k["size"][0]] / S
+    far = np.hypot(xs - c, ys - c)
+    rng = np.random.default_rng(7)
+    # Clouds in the resin: a few sizes of soft noise.
+    cloud = np.zeros(far.shape)
+    for cells, weight in ((8, 0.5), (18, 0.3), (42, 0.2)):
+        n = Image.fromarray((rng.random((cells, cells)) * 255).astype("uint8")).resize(k["size"], Image.BICUBIC)
+        cloud += np.asarray(n, float) / 255 * weight
+    t = ((far - 18) / 78 + (cloud - 0.5) * 0.9).clip(0, 1)[..., None]
+    inner, mid, outer = np.array([190, 70, 235.]), np.array([70, 70, 215.]), np.array([20, 150, 190.])
+    hue = np.where(t < 0.5, inner + (mid - inner) * t * 2, mid + (outer - mid) * (t - 0.5) * 2)
+    pour = Image.fromarray((hue * (0.32 + cloud[..., None] * 0.75)).clip(0, 255).astype("uint8"))
+    path = k["track"] + [k["board"]["finish"]]
+    wide = k["street"]
+    s.lay(k["line"](path, wide + 5.2), silver, 60, 255, 150)
+    s.lay(k["line"](path, wide + 3.4), pour, 40, 0, 108, glow=70)
+    m, d = k["blank"]()
+    for n in range(240):  # flecks of light in the resin
+        p = path[rng.integers(len(path))]
+        x, y, r = p[0] + rng.normal(0, 4), p[1] + rng.normal(0, 4), rng.random() ** 3 * 0.5 + 0.1
+        d.ellipse(((x - r) * S, (y - r) * S, (x + r) * S, (y + r) * S), fill=200)
+    s.lay(k["ImageChops"].multiply(m, k["line"](path, wide + 3)), (225, 245, 255), glow=160)
+    s.lay(rings_of(k), (205, 240, 250), 60, 200, glow=60)
+    for a, b in k["board"]["lines"][:3]:
+        s.lay(k["line"]([a, b], 1.0, False), (205, 240, 250), 60, 255, glow=60)
+    s.lay(k["line"](k["board"]["rings"][0], 3.4), silver, 55, 255, 145)
+    return s, {"round": 1.6, "thick": 12}
+
+
+LOOKS = {"racetrack": walnut, "stave": oak, "cat-stone": stone, "spiral": resin}
+
+
+# ---------------------------------------------------------------- the workshop, inside Blender
+
+def build(folder, quick):
+    import bmesh
+    import bpy
+    from mathutils import Vector
+
+    folder = Path(folder)
+    board = json.loads((folder / "board.json").read_text())
+    W, H, look = board["w"], board["h"], board["look"]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    # Units: a hundredth of a board unit, so lights behave. y goes up here and down in the game.
+    U = 0.01
+    at = lambda x, y, z=0.0: Vector(((x - W / 2) * U, (H / 2 - y) * U, z * U))
+
+    def image_node(nodes, links, name, vector, data):
+        node = nodes.new("ShaderNodeTexImage")
+        node.image = bpy.data.images.load(str(folder / f"{name}.png"))
+        if data:
+            node.image.colorspace_settings.name = "Non-Color"
+        node.extension = "EXTEND"
+        links.new(vector, node.inputs["Vector"])
+        return node.outputs["Color"]
+
+    def material(name, box, sheets, bump=0.0, coat=0.0, dark=False):
+        """A surface from painted sheets, laid flat over `box` as seen from above."""
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        shade = nodes["Principled BSDF"]
+        where = nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+        low, high = at(box[0], box[3]), at(box[2], box[1])
+        fit = nodes.new("ShaderNodeVectorMath"); fit.operation = "SUBTRACT"
+        links.new(where, fit.inputs[0]); fit.inputs[1].default_value = (low.x, low.y, 0)
+        scale = nodes.new("ShaderNodeVectorMath"); scale.operation = "DIVIDE"
+        links.new(fit.outputs[0], scale.inputs[0]); scale.inputs[1].default_value = (high.x - low.x, high.y - low.y, 1)
+        uv = scale.outputs[0]
+        # Inside a hole it is dark, whatever the board is made of.
+        split = nodes.new("ShaderNodeSeparateXYZ"); links.new(where, split.inputs[0])
+        lit = nodes.new("ShaderNodeMapRange"); links.new(split.outputs["Z"], lit.inputs["Value"])
+        for socket, value in (("From Min", -1.6 * U), ("From Max", -0.45 * U), ("To Min", 0.03 if dark else 1), ("To Max", 1)):
+            lit.inputs[socket].default_value = value
+        shaded = nodes.new("ShaderNodeVectorMath"); shaded.operation = "MULTIPLY"
+        links.new(image_node(nodes, links, sheets["colour"], uv, False), shaded.inputs[0])
+        links.new(lit.outputs[0], shaded.inputs[1])
+        links.new(shaded.outputs[0], shade.inputs["Base Color"])
+        for key, socket in (("rough", "Roughness"), ("metal", "Metallic")):
+            if isinstance(sheets.get(key), str):
+                links.new(image_node(nodes, links, sheets[key], uv, True), shade.inputs[socket])
+            elif key in sheets:
+                shade.inputs[socket].default_value = sheets[key]
+        if "glow" in sheets:
+            links.new(shaded.outputs[0], shade.inputs["Emission Color"])
+            links.new(image_node(nodes, links, sheets["glow"], uv, True), shade.inputs["Emission Strength"])
+        if bump:
+            node = nodes.new("ShaderNodeBump")
+            node.inputs["Strength"].default_value = 1
+            node.inputs["Distance"].default_value = bump * U
+            links.new(image_node(nodes, links, sheets["high"], uv, True), node.inputs["Height"])
+            links.new(node.outputs["Normal"], shade.inputs["Normal"])
+        shade.inputs["Coat Weight"].default_value = coat
+        shade.inputs["Coat Roughness"].default_value = 0.12
+        return mat
+
+    def plain(name, colour, rough, metal=0.0, worn=False):
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        shade = mat.node_tree.nodes["Principled BSDF"]
+        shade.inputs["Base Color"].default_value = (*colour, 1)
+        shade.inputs["Roughness"].default_value = rough
+        shade.inputs["Metallic"].default_value = metal
+        if worn:  # hammered: soft dents that catch the light
+            nodes, links = mat.node_tree.nodes, mat.node_tree.links
+            noise, bump = nodes.new("ShaderNodeTexNoise"), nodes.new("ShaderNodeBump")
+            noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 14, 1
+            bump.inputs["Distance"].default_value = 0.006
+            links.new(nodes.new("ShaderNodeNewGeometry").outputs["Position"], noise.inputs["Vector"])
+            links.new(noise.outputs[0], bump.inputs["Height"])
+            links.new(bump.outputs[0], shade.inputs["Normal"])
+        return mat
+
+    def slab(name, rings, thick, bevel, mat, top=0.0):
+        """A flat piece cut to its rings: the first is the edge, the rest go right through it."""
+        curve = bpy.data.curves.new(name, "CURVE")
+        curve.dimensions, curve.fill_mode = "2D", "BOTH"
+        for ring in rings:
+            pts = [p for i, p in enumerate(ring) if i == 0 or math.dist(p, ring[i - 1]) > 0.05]
+            if math.dist(pts[0], pts[-1]) < 0.05:
+                pts = pts[:-1]
+            # Needless points along a straight edge can leave Blender's fill with a gap.
+            bend = lambda a, b, c: abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+            pts = [p for i, p in enumerate(pts) if bend(pts[i - 1], p, pts[(i + 1) % len(pts)]) > 1e-4]
+            line = curve.splines.new("POLY")
+            line.points.add(len(pts) - 1)
+            for spot, p in zip(line.points, pts):
+                v = at(*p)
+                spot.co = (v.x, v.y, 0, 1)
+            line.use_cyclic_u = True
+        curve.extrude = (thick / 2 - bevel) * U
+        curve.bevel_depth, curve.bevel_resolution, curve.offset = bevel * U, 3, -bevel * U
+        thing = bpy.data.objects.new(name, curve)
+        thing.location.z = (top - thick / 2) * U
+        curve.materials.append(mat)
+        scene.collection.objects.link(thing)
+        return thing
+
+    def drill(thing, holes, deep):
+        """Cuts every hole, with a small countersink at its mouth, as a drill would."""
+        verts, faces, n = [], [], 32
+        for x, y, r in holes:
+            first = len(verts)
+            for z, wide in ((0.1, r + 0.24), (-0.35, r), (-deep, r)):
+                verts += [tuple(at(x + wide * math.cos(i / n * 2 * math.pi), y - wide * math.sin(i / n * 2 * math.pi), z)) for i in range(n)]
+            for ring in (0, n):
+                faces += [(first + ring + i, first + ring + n + i, first + ring + n + (i + 1) % n, first + ring + (i + 1) % n) for i in range(n)]
+            faces += [tuple(first + i for i in range(n)), tuple(first + 2 * n + i for i in reversed(range(n)))]
+        mesh = bpy.data.meshes.new("drill")
+        mesh.from_pydata(verts, [], faces)
+        tool = bpy.data.objects.new("drill", mesh)
+        scene.collection.objects.link(tool)
+        tool.hide_render = True
+        # A cut needs a solid, with its faces joined, not a curve.
+        solid = bpy.data.meshes.new_from_object(thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        join = bmesh.new()
+        join.from_mesh(solid)
+        bmesh.ops.remove_doubles(join, verts=join.verts, dist=1e-5)
+        bmesh.ops.recalc_face_normals(join, faces=join.faces)
+        join.to_mesh(solid)
+        body = bpy.data.objects.new("body", solid)
+        body.location = thing.location
+        scene.collection.objects.link(body)
+        thing.hide_render = True
+        cut = body.modifiers.new("holes", "BOOLEAN")
+        cut.operation, cut.solver, cut.object = "DIFFERENCE", "EXACT", tool
+
+    holes = [(x, y, board["hole"]) for row in board["holes"] for x, y in row] + [(*board["finish"], board["hole"] * 1.45)]
+    glossy = board["id"] == "spiral"
+    face = material("face", (0, 0, W, H), dict(colour="colour", rough="rough", metal="metal", high="high", **({"glow": "glow"} if glossy else {})),
+                    bump=2.2, coat=0.55 if glossy else 0.18, dark=True)
+    drill(slab("board", board["rings"], look["thick"], 0.8, face), holes, look["thick"] - 1.5)
+    if "relief" in look:
+        import numpy as np
+        x0, y0, x1, y1 = look["relief"]
+        pic = bpy.data.images.load(str(folder / "relief.png"))
+        pic.colorspace_settings.name = "Non-Color"
+        pw, ph = pic.size
+        tall = np.array(pic.pixels[:]).reshape(ph, pw, 4)[..., 0]
+        nx, ny = (330, 810) if not quick else (165, 405)
+        grid = tall[np.linspace(0, ph - 1, ny).astype(int)][:, np.linspace(0, pw - 1, nx).astype(int)]
+        for _ in range(2):  # take the picture's fine noise off, or the stone looks sandy
+            p = np.pad(grid, 1, mode="edge")
+            grid = (p[1:-1, 1:-1] * 4 + p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 8
+        deep = look["deep"]
+        verts = [tuple(at(x0 - 0.5 + (x1 - x0 + 1) * i / (nx - 1), y1 + 0.5 - (y1 - y0 + 1) * j / (ny - 1), -deep + 1.0 + grid[j, i] * (deep + 1.5))) for j in range(ny) for i in range(nx)]
+        faces = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1)]
+        mesh = bpy.data.meshes.new("relief")
+        mesh.from_pydata(verts, [], faces)
+        mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
+        mesh.materials.append(material("carving", (x0, y0, x1, y1), dict(colour="relief-colour", metal="relief-metal", rough=0.42), coat=0.1))
+        scene.collection.objects.link(bpy.data.objects.new("relief", mesh))
+
+    if "bands" in look:
+        iron, rivet = plain("iron", (0.16, 0.145, 0.135), 0.38, 1.0, worn=True), plain("rivet", (0.36, 0.32, 0.28), 0.32, 1.0)
+        for y0, y1 in look["bands"]:
+            wide = lambda y: [f([p[0] for p in board["rings"][0] if abs(p[1] - y) < 2.5]) for f in (min, max)]
+            (a, b), (c, d) = wide(y0), wide(y1)
+            slab("band", [[(a - 1.6, y0), (b + 1.6, y0), (d + 1.6, y1), (c - 1.6, y1)]], 4, 0.5, iron, top=1.6)
+            for x in (a + 11, a + 24, b - 24, b - 11):
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=3.1 * U, location=at(x, (y0 + y1) / 2, 1.4))
+                bpy.context.object.scale.z = 0.5
+                bpy.ops.object.shade_smooth()
+                bpy.context.object.data.materials.append(rivet)
+
+    def lamp(where, size, power, colour):
+        data = bpy.data.lights.new("lamp", "AREA")
+        data.size, data.energy, data.color = size, power, colour
+        thing = bpy.data.objects.new("lamp", data)
+        thing.location = where
+        thing.rotation_euler = (-Vector(where)).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(thing)
+
+    lamp((-2.6, 2.6, 3.2), 0.9, 105, (1.0, 0.95, 0.88))  # upper left, as on the cards
+    lamp((3.0, -1.5, 3.0), 3.0, 26, (0.82, 0.9, 1.0))
+    lamp((0.3, 3.4, 1.4), 2.0, 22, (1, 1, 1))
+    world = bpy.data.worlds.new("w"); scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.52, 0.56, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.35
+
+    eye = bpy.data.cameras.new("eye")
+    eye.type, eye.ortho_scale = "ORTHO", max(W, H) * U
+    camera = bpy.data.objects.new("eye", eye)
+    camera.location.z = 5
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    scene.render.engine = "CYCLES"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "OPTIX"
+        prefs.get_devices()
+        for device in prefs.devices:
+            device.use = True
+        scene.cycles.device = "GPU"
+    except Exception as error:
+        print("no graphics card:", error)
+    scene.cycles.samples = 48 if quick else 160
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x, scene.render.resolution_y = W * OUT, H * OUT
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = str(folder / "render.png")
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    from PIL import Image
+
+    names = [a for a in sys.argv[1:] if not a.startswith("--")] or list(LOOKS)
+    quick = "--quick" in sys.argv
+    blender = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe")
+    out = ROOT / "public" / "themes" / "boards"
+    out.mkdir(parents=True, exist_ok=True)
+    def make(name):
+        got = subprocess.run(["npx", "tsx", "scripts/board-points.ts", name], cwd=ROOT, capture_output=True, text=True, shell=os.name == "nt")
+        if got.returncode:
+            raise SystemExit(f"{name}: {got.stderr}")
+        board = {"id": name, **json.loads(got.stdout)}
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            board["look"] = paint(board, name, folder)
+            (folder / "board.json").write_text(json.dumps(board))
+            run = subprocess.run([blender, "-b", "--factory-startup", "-P", __file__, "--", temp, "quick" if quick else "full"], capture_output=True, text=True)
+            if not (folder / "render.png").exists():
+                raise SystemExit(run.stdout[-3000:] + run.stderr[-3000:])
+            picture = Image.open(folder / "render.png")
+            picture.load()
+        picture.save(out / f"{name}.webp", quality=86, method=6)
+        print(f"{name}: {picture.width}x{picture.height}, {(out / f'{name}.webp').stat().st_size // 1024} KB")
+
+    # Two at a time: the painting is slow, and one graphics card can light two small pictures.
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(make, names))
+
+
+if "bpy" in sys.modules or "--" in sys.argv:
+    build(sys.argv[sys.argv.index("--") + 1], sys.argv[-1] == "quick")
+elif __name__ == "__main__":
+    main()

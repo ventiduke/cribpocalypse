@@ -68,8 +68,12 @@ five slots: `table` (page, panels, buttons, type), `cards`, `board`, `effects` a
   board's wood; holes, lines and pegs are drawn over it.
 - **Board shapes.** `board-shape` names a file in `data/boards`: an outline, and one line the pegs
   follow. The game spaces the holes along that line, so a board can be any shape the line fits in.
-  There is `plank`, and `bottle` for Cigars and Whiskey. `tests/board-shapes.test.ts` checks that
-  no holes touch and none are off the edge.
+  There is one for each theme, and a `plank`. `tests/board-shapes.test.ts` checks that no holes
+  touch and none are off the edge.
+- **Finished boards.** A board marked `"drawn": true` has a picture of the whole thing, holes and
+  all, in `public/themes/boards`. `python scripts/board.py <id>` makes it: it paints the surface
+  from `art/boards`, then cuts, drills and lights it in Blender, from the same numbers the pegs
+  use. It needs Blender 5, and a graphics card helps. Add `--quick` for a rough one.
 - **Augment pictures.** An augment can have a picture too, named `augment-<its id>` (the ids
   are the file names in `data/augments`). It is shown on the augment's chip, in its pop-up, in
   the play window and on the banner when it is played. An augment without one keeps its ✦, so a

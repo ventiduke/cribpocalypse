@@ -25,7 +25,7 @@ site plus a Firebase project.
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/online/`, `src/ui/table.ts` | Two phones. Both replay the same list of moves |
 | `src/theme/`, `data/themes/` | Looks and sounds as data |
-| `data/boards/` | Board shapes: an outline, and the line the pegs follow |
+| `data/boards/`, `art/boards/` | Board shapes: an outline, and the line the pegs follow. `python scripts/board.py <id>` makes the picture, in Blender |
 | `sim/` | The simulator |
 | `docs/plans/03-next-plan.md` | The current plan. 01 and 02 are the older ones |
 

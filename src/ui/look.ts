@@ -5,7 +5,7 @@
 // the components that draw them.
 
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_BOARD, DEFAULT_THEME, LookArt, ResolvedLook, THEMES, cleanLook, resolveLook } from '../theme';
+import { BOARDS, BOARD_BOX, DEFAULT_BOARD, DEFAULT_THEME, LookArt, ResolvedLook, THEMES, boxOf, cleanLook, pictureOf, resolveLook } from '../theme';
 import { setSoundSet } from './sound';
 
 /** Properties this module has set, so that one a later look does not set is taken away. */
@@ -51,6 +51,9 @@ export function applyLook(look: unknown): ResolvedLook {
   for (const [name, value] of Object.entries(resolved.vars)) root.style.setProperty(name, value);
   applied = Object.keys(resolved.vars);
   root.style.setProperty('color-scheme', resolved.scheme);
+  // How wide the board stands for its height, so that what is beside it can keep clear.
+  const board = BOARDS.get(resolved.art.shape) ?? BOARDS.get(DEFAULT_BOARD)!;
+  root.style.setProperty('--board-span', String(boxOf(board).w / BOARD_BOX.h));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved.browserBar);
   setSoundSet(resolved.sounds);
   applyFonts(resolved.fonts);
@@ -59,7 +62,7 @@ export function applyLook(look: unknown): ResolvedLook {
     art = resolved.art;
     // Fetch the pictures now, so a card does not turn up blank the first time it is dealt.
     const wanted = new Set([
-      ...Object.values(art.faces), ...Object.values(art.suits), ...Object.values(art.augments), ...(art.board ? [art.board] : []),
+      ...Object.values(art.faces), ...Object.values(art.suits), ...Object.values(art.augments), ...[art.board, pictureOf(board)].filter((src) => src !== null),
     ]);
     fetching.length = 0;
     for (const src of wanted) { const image = new Image(); image.src = src; fetching.push(image); }
