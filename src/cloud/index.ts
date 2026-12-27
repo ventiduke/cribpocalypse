@@ -6,6 +6,7 @@ import { FeedbackInput, StoredNote, feedbackDoc, newId, storedNote } from './fee
 import { GameReport, StoredGame, gameDoc, storedGame } from './games';
 import { FlushResult, OWN_ID, OutboxStore, deviceStore, enqueue, flush } from './outbox';
 import { Profile, StoredProfile, profileDoc, storedProfile } from './profiles';
+import { Shelf, catchUp, deviceShelf } from './shelf';
 
 export { FEEDBACK_KINDS, FEEDBACK_LIMITS, clip, feedbackDoc, newId, noteText, storedNote } from './feedback';
 export type { FeedbackInput, FeedbackKind, StoredNote } from './feedback';
@@ -20,6 +21,8 @@ export type { CloudClient, CloudFailure } from './client';
 export { MAX_AGE_MS, MAX_ITEMS, MAX_REFUSALS, OWN_ID, deviceStore, enqueue, flush } from './outbox';
 export { PROFILE_LIMITS, PROFILE_VERSION, profileDoc, storedProfile } from './profiles';
 export type { Profile, StoredProfile } from './profiles';
+export { FIRST_READ, MOST_KEPT, STALE_MS, catchUp } from './shelf';
+export type { Kept, Shelf } from './shelf';
 export type { OutboxItem, OutboxStore } from './outbox';
 
 let flushing: Promise<FlushResult> | null = null;
@@ -102,9 +105,9 @@ export interface GamesLoaded {
 }
 
 /** The most recent game records, newest first. Throws a CloudError when they cannot be read. */
-export async function loadGames(most = 500, connect: () => Promise<CloudClient> = cloudClient): Promise<GamesLoaded> {
+export async function loadGames(shelf: Shelf = deviceShelf, connect: () => Promise<CloudClient> = cloudClient): Promise<GamesLoaded> {
   const client = await connect();
-  const docs = await client.latest('games', most);
+  const docs = await catchUp(client, shelf, 'games', Date.now());
   return { uid: client.uid, games: docs.map(storedGame).filter((g): g is StoredGame => g !== null) };
 }
 
@@ -123,8 +126,8 @@ export async function saveProfile(
 }
 
 /** The profiles players have filed. Throws a CloudError when they cannot be read. */
-export async function loadPlayers(most = 500, connect: () => Promise<CloudClient> = cloudClient): Promise<StoredProfile[]> {
+export async function loadPlayers(shelf: Shelf = deviceShelf, connect: () => Promise<CloudClient> = cloudClient): Promise<StoredProfile[]> {
   const client = await connect();
-  const docs = await client.latest('players', most);
+  const docs = await catchUp(client, shelf, 'players', Date.now());
   return docs.map(storedProfile).filter((p): p is StoredProfile => p !== null);
 }

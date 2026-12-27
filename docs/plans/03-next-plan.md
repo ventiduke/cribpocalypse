@@ -269,11 +269,12 @@ The web game goes inside a real app with Capacitor. All its files are in the app
   vibration, saved progress. This is the main risk of this route, so submit a test version early.
 - **iPhone builds need a Mac** with Apple's Xcode, or a paid cloud build. This is true for Unity too.
 - **Google** asks new personal accounts for a closed test: 12 testers for 14 days in a row.
-- **Database reads.** The stats page now reads up to 1,000 records each time, so about 50 visits would use
-  up a free day. Fix it before launch.
+- **Database reads.** Done 2026-12-27. The stats page keeps what it has read on the phone and asks only for
+  what is new: up to 300 records on a first visit, then two or three. It reads all afresh every two weeks.
 - **Cheating.** Each phone now knows every card. That is fine for friends. Playing strangers needs a server
   that deals, which needs Firebase's pay-as-you-go plan. Purchases should be checked there too.
-- **Newer Node** is needed: Capacitor 9 asks for version 24, and this computer has 22.
+- **No newer Node is needed.** Capacitor 9 asks for version 24 and this computer has 22, but Capacitor 8 (8.7.2)
+  runs on 22. Android Studio, its Java 21 and the Android tools are already here.
 - This repo is public. Before the art grows, choose whether the art and the code should be private.
   Free GitHub Pages needs a public repo.
 

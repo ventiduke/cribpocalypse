@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import {
   CloudClient, CloudError, FEEDBACK_LIMITS, FeedbackInput, GAME_LIMITS, GameReport, MAX_AGE_MS, MAX_ITEMS,
   MAX_REFUSALS, OWN_ID, OutboxItem, OutboxStore, PROFILE_LIMITS, classify, clip, enqueue, feedbackDoc, flush, gameDoc,
-  loadGames, loadNotes, loadPlayers, newId, noteText, profileDoc, reportGame, saveProfile, sendFeedback, storedGame, storedNote, storedProfile,
+  FIRST_READ, Kept, MOST_KEPT, STALE_MS, Shelf, catchUp, loadGames, loadNotes, loadPlayers, newId, noteText, profileDoc, reportGame, saveProfile, sendFeedback, storedGame, storedNote, storedProfile,
 } from '../src/cloud';
 
 function memoryStore(items: OutboxItem[] = []): OutboxStore & { items: OutboxItem[] } {
@@ -14,6 +14,11 @@ function memoryStore(items: OutboxItem[] = []): OutboxStore & { items: OutboxIte
     save: (next: OutboxItem[]) => { store.items = next.map((item) => ({ ...item })); },
   };
   return store;
+}
+
+function memoryShelf(): Shelf & { kept: Map<string, Kept> } {
+  const kept = new Map<string, Kept>();
+  return { kept, load: async (name) => kept.get(name) ?? null, save: async (name, what) => { kept.set(name, what); } };
 }
 
 /** A server that takes what it is given, unless told to fail. */
@@ -255,7 +260,7 @@ describe('game records', () => {
     const server = fakeServer();
     await reportGame('game-1', report(), store, server.connect);
     await reportGame('game-2', report({ seed: 78, won: false }), store, server.connect);
-    const loaded = await loadGames(500, server.connect);
+    const loaded = await loadGames(memoryShelf(), server.connect);
     expect(loaded.uid).toBe('device-1');
     expect(loaded.games.map((g) => [g.id, g.seed, g.won])).toEqual([['game-2', 78, false], ['game-1', 77, true]]);
     expect(loaded.games[0].data).toEqual({ rounds: [1, 2, 3], points: [] });
@@ -304,7 +309,7 @@ describe('player profiles', () => {
     const store = memoryStore();
     const server = fakeServer();
     await saveProfile({ name: 'Sam', count: 10, discard: 4 }, store, server.connect);
-    expect(await loadPlayers(500, server.connect)).toEqual([{ uid: 'device-1', name: 'Sam', count: 10, discard: 4 }]);
+    expect(await loadPlayers(memoryShelf(), server.connect)).toEqual([{ uid: 'device-1', name: 'Sam', count: 10, discard: 4 }]);
 
     expect(storedProfile({ v: 2, id: 'a' })).toBeNull();
     expect(storedProfile({ v: 1 })).toBeNull();
@@ -313,5 +318,73 @@ describe('player profiles', () => {
       .toEqual({ uid: 'real', name: '', count: 0, discard: PROFILE_LIMITS.score });
     expect(storedProfile({ v: 1, id: 'a', name: `  ${'n'.repeat(60)}`, count: 3.6, discard: -1 }))
       .toMatchObject({ name: 'n'.repeat(PROFILE_LIMITS.name), count: 4, discard: 0 });
+  });
+});
+
+describe('a shared list is read once', () => {
+  /** A list of documents, counting each one it hands out, as the database's allowance does. */
+  function counted(size: number) {
+    const docs = Array.from({ length: size }, (_, i) => ({ id: `d${i}`, createdAt: 1000 + i * 10, n: 0 }));
+    const list = {
+      docs, reads: 0,
+      client: {
+        uid: 'me', create: async () => undefined,
+        latest: async (_name: string, most: number, since = 0) => {
+          const found = docs.filter((d) => d.createdAt >= since).sort((a, b) => b.createdAt - a.createdAt).slice(0, most);
+          list.reads += found.length;
+          return found.map((d) => ({ ...d }));
+        },
+      } satisfies CloudClient,
+    };
+    return list;
+  }
+
+  test('a second visit reads only what is new', async () => {
+    const list = counted(400);
+    const shelf = memoryShelf();
+    expect(await catchUp(list.client, shelf, 'games', 5000)).toHaveLength(FIRST_READ);
+    expect(list.reads).toBe(FIRST_READ);
+    list.reads = 0;
+    list.docs.push({ id: 'new', createdAt: 99999, n: 0 });
+    const docs = await catchUp(list.client, shelf, 'games', 6000);
+    expect(docs).toHaveLength(FIRST_READ + 1);
+    expect(docs[0].id).toBe('new');
+    expect(list.reads).toBe(2); // the new one, and the last one known
+  });
+
+  test('a rewritten document takes the place of the old one', async () => {
+    const list = counted(5);
+    const shelf = memoryShelf();
+    await catchUp(list.client, shelf, 'players', 5000);
+    Object.assign(list.docs[1], { createdAt: 8000, n: 7 });
+    const docs = await catchUp(list.client, shelf, 'players', 6000);
+    expect(docs).toHaveLength(5);
+    expect(docs[0]).toMatchObject({ id: 'd1', n: 7 });
+  });
+
+  test('after two weeks, or with a clock put back, it is read afresh, so deleted ones go', async () => {
+    const list = counted(5);
+    const shelf = memoryShelf();
+    await catchUp(list.client, shelf, 'games', 5000);
+    list.docs.splice(0, 2);
+    expect(await catchUp(list.client, shelf, 'games', 6000)).toHaveLength(5);
+    expect(await catchUp(list.client, shelf, 'games', 5000 + STALE_MS)).toHaveLength(3);
+    list.docs.pop();
+    expect(await catchUp(list.client, shelf, 'games', 10)).toHaveLength(2);
+  });
+
+  test('more new ones than one question can bring leaves no gap', async () => {
+    const list = counted(10);
+    const shelf = memoryShelf();
+    await catchUp(list.client, shelf, 'games', 5000);
+    for (let i = 0; i < MOST_KEPT + 20; i++) list.docs.push({ id: `n${i}`, createdAt: 50000 + i, n: 0 });
+    const docs = await catchUp(list.client, shelf, 'games', 6000);
+    expect(docs).toHaveLength(MOST_KEPT);
+    expect(docs.every((d) => String(d.id).startsWith('n'))).toBe(true);
+  });
+
+  test('a device that cannot keep anything still gets the list', async () => {
+    const broken: Shelf = { load: async () => { throw new Error('blocked'); }, save: async () => { throw new Error('blocked'); } };
+    expect(await catchUp(counted(3).client, broken, 'games', 5000)).toHaveLength(3);
   });
 });

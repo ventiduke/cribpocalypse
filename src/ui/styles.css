@@ -360,7 +360,7 @@ button.card:disabled { opacity: 1; }
 .overlay {
   position: fixed; inset: 0; z-index: 100;
   display: grid; place-items: center;
-  padding: 12px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: rgb(var(--scrim-rgb) / 0.6);
   animation: fade 0.2s ease;
 }
@@ -471,7 +471,8 @@ button.card:disabled { opacity: 1; }
 
 .drawer-overlay { place-items: stretch end; padding: 0; }
 .drawer {
-  width: min(360px, 88vw); height: 100%;
+  width: calc(min(360px, 88vw) + env(safe-area-inset-right)); height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
   display: grid; grid-template-rows: auto minmax(0, 1fr);
   background: var(--panel); border-left: 1px solid var(--panel-line);
   animation: slide 0.22s ease;
