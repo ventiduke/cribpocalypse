@@ -48,6 +48,8 @@ const whereabouts = (m: Match, seat: number) => [
   ...m.aug.rules.filter((r) => r.player === seat).map((r) => r.id),
 ].sort();
 
+const ALL = new Set(ALL_AUGMENT_IDS);
+
 describe('building a deck', () => {
   test('the decks that come with the game are proper ones', () => {
     for (const deck of [STARTER_DECK, ...HOUSE_DECKS]) expect(deckReady(deck.cards), deck.name).toBe(true);
@@ -105,14 +107,14 @@ describe('saved decks', () => {
     expect(loadDecks().decks[0]).toEqual(STARTER_DECK.cards);
     saveDecks({ active: 1, decks: [HOUSE_DECKS[0].cards, ['captain'], HOUSE_DECKS[1].cards] });
     expect(loadDecks().decks[1]).toEqual(['captain']);
-    expect(playDeck()).toEqual(STARTER_DECK.cards);
+    expect(playDeck(ALL)).toEqual(STARTER_DECK.cards);
     saveDecks({ active: 2, decks: loadDecks().decks });
-    expect(playDeck()).toEqual(HOUSE_DECKS[1].cards);
+    expect(playDeck(ALL)).toEqual(HOUSE_DECKS[1].cards);
   });
   test('cards that have gone, or are over the limit, drop out', () => {
     store();
     saveDecks({ active: 0, decks: [['captain', 'captain', 'gone', 'recut']] });
-    expect(loadDecks()).toEqual({ active: 0, decks: [['captain', 'recut'], [], []] });
+    expect(loadDecks()).toEqual({ active: 0, decks: [['captain', 'recut'], [], [], HOUSE_DECKS[1].cards] });
   });
 });
 

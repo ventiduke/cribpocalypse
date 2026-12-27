@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { DECK_SIZE, deckReady } from '../../augments';
+import { DECK_SIZE } from '../../augments';
 import { parseCard } from '../../engine/cards';
 import { Session } from '../session';
 import { BUILD } from '../build';
-import { PracticeBest, Settings, loadDecks, loadLearned, loadNotesReader } from '../storage';
+import { PracticeBest, Settings, deckPlays, loadDecks, loadLearned, loadNotesReader } from '../storage';
 import { install, useUpdates } from '../update';
 import { CardView } from './Card';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import { AUGMENT_OPTIONS, LEVEL_OPTIONS, Segmented, SettingsFields, Sheet } from './panels';
 import { LESSONS } from '../lessons';
+import { cardsOwned } from '../progress';
+import { RewardsButton } from './Rewards';
 import { DRILL_NAMES, Drill } from './Practice';
 
 const DRILL_BLURB: Record<Drill, string> = {
@@ -34,12 +36,13 @@ interface Props {
   onFriend: () => void;
   onDecks: () => void;
   onCollection: () => void;
+  onRewards: () => void;
 }
 
 type Open = 'play' | 'learn' | 'settings' | 'feedback' | null;
 
 /** The title screen: the four places to go are a hand of cards, drawn in the theme in use. */
-export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection }: Props) {
+export function Home({ settings, saved, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection, onRewards }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver' ? saved : null;
   const [open, setOpen] = useState<Open>(learning ? 'learn' : null);
   const [friend, setFriend] = useState(false);
@@ -47,7 +50,8 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
   const [mine] = useState(loadDecks);
   const [learned] = useState(loadLearned);
   const taught = LESSONS.filter((lesson) => learned.includes(lesson.id)).length;
-  const ready = deckReady(mine.decks[mine.active]);
+  const deck = mine.decks[mine.active];
+  const ready = deckPlays(deck, cardsOwned(settings.openAll));
   const close = () => setOpen(null);
   const hand: { card: string; name: string; say: string; go: () => void }[] = [
     { card: 'JC', name: 'Learn', say: taught === 0 ? 'new? start here' : taught < LESSONS.length ? `${taught} of ${LESSONS.length} lessons` : 'lessons and drills', go: () => setOpen('learn') },
@@ -57,6 +61,7 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
   ];
   return (
     <main className="home title">
+      <RewardsButton onClick={onRewards} />
       <div className="home-corner">
         <button type="button" className="icon-btn" onClick={() => setOpen('settings')} aria-label="Settings">⚙{'\uFE0E'}</button>
         <FullscreenButton />
@@ -87,7 +92,7 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
             {settings.augments && settings.decks ? (
               <button type="button" className="deck-link" onClick={onDecks}>
                 <b>Deck {mine.active + 1}</b>
-                <span>{ready ? `${DECK_SIZE} cards` : `${mine.decks[mine.active].length} of ${DECK_SIZE}: the First deck is used until it is full`}</span>
+                <span>{ready ? `${DECK_SIZE} cards` : deck.length < DECK_SIZE ? `${deck.length} of ${DECK_SIZE}: the First deck is used until it is full` : 'It has locked cards, so the First deck is used'}</span>
                 <em>Change ›</em>
               </button>
             ) : <p className="muted small">{settings.augments ? 'Both players draw from one shared pile.' : 'Plain cribbage, no augments.'}</p>}
@@ -127,6 +132,8 @@ export function Home({ settings, saved, best, onSettings, onNew, onContinue, onP
         <Sheet label="Settings" className="menu" onClose={close}>
           <SheetHead title="Settings" onClose={close} />
           <SettingsFields settings={settings} onChange={onSettings} online />
+          <Segmented label="Unlock everything" value={settings.openAll ? 'on' : 'off'} options={[['on', 'On'], ['off', 'Off']] as const}
+            onChange={(v) => onSettings({ openAll: v === 'on' })} />
           <p className="home-links row">
             <button type="button" className="link" onClick={onStats}>Stats and boards</button>
             <button type="button" className="link" onClick={() => setOpen('feedback')}>Send feedback</button>

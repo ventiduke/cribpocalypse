@@ -54,6 +54,7 @@ describe('moves as text', () => {
     { type: 'choose', player: 1, uid: 31 },
     { type: 'augment', player: 0, uid: 8, card: '7H' },
     { type: 'setup', player: 0, deck: null },
+    { type: 'setup', player: 0, deck: encodeDeck(STARTER_DECK.cards), open: true },
     { type: 'setup', player: 1, deck: encodeDeck(STARTER_DECK.cards) },
     { type: 'augment', player: 1, uid: 7, replace: 3 },
     { type: 'play', player: 0, card: 'AD', high: true },
@@ -211,6 +212,20 @@ describe('two devices at a table', () => {
     expect(at().own).toBe(true);
     log.write(7, 0, encodeAction(cut));
     expect(at().session.game.phase).not.toBe('cutForDeal');
+  });
+
+  test('only whoever opened the table can unlock all cards at it', () => {
+    const deck = encodeDeck(STARTER_DECK.cards);
+    const seen = (open: boolean[]) => {
+      const log = new Log();
+      log.moves = [];
+      open.forEach((on, player) => log.write(player, player, encodeAction({ type: 'setup', player, deck, ...(on ? { open: true as const } : {}) })));
+      return reduceTable(openTable(table(1, 9)), { type: 'moves', moves: log.moves, now: 1 }).open;
+    };
+    expect(seen([true])).toBe(true);
+    expect(seen([true, false])).toBe(true);
+    expect(seen([false])).toBe(false);
+    expect(seen([false, true])).toBe(false);
   });
 
   test('decks that arrive while a phone waits at the table are taken in at once', () => {

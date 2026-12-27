@@ -1,0 +1,107 @@
+// The track of rewards, what earns points, and the line that says what a game
+// or lesson has just earned.
+
+import { useEffect, useRef, useState } from 'react';
+import { Earned, FEATS, Step, TRACK, stepsReached, towards } from '../../progress';
+import { lookOf } from '../../theme';
+import { sharedPicture } from '../look';
+import { loadProgress, rewardText, saveProgress } from '../progress';
+import { Scene } from './Scene';
+import { AugmentArt } from './panels';
+
+function RewardArt({ step }: { step: Step }) {
+  const { kind, id } = step.reward;
+  if (kind === 'augment') return <span className="reward-art"><AugmentArt id={id} /></span>;
+  return <span className="reward-art"><Scene look={lookOf(id)} show={kind === 'theme' ? 'whole' : kind} /></span>;
+}
+
+const Pin = ({ name }: { name: 'star' | 'lock' | 'chest' }) => <img className="pin" src={sharedPicture(name)} alt="" />;
+
+/** Points and new rewards, on the game over screen and at the end of a lesson. */
+export function EarnedLine({ earned }: { earned: Earned }) {
+  return (
+    <div className="earned" role="status">
+      <p>
+        <Pin name="star" /><b>+{earned.points}</b>
+        <span>{earned.lines.map((line) => `${line.text} ${line.points}`).join(' · ')}</span>
+      </p>
+      {earned.steps.length > 0 && (
+        <ul>
+          {earned.steps.map((step) => {
+            const { name, kind } = rewardText(step);
+            return <li key={step.number}><RewardArt step={step} /><span><small>New {kind.toLowerCase()}</small><b>{name}</b></span></li>;
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The way to the rewards, on the title screen: the step being worked towards, and how near it is. */
+export function RewardsButton({ onClick }: { onClick: () => void }) {
+  const [{ points, seen }] = useState(loadProgress);
+  const next = towards(points);
+  const fresh = stepsReached(points) - seen;
+  return (
+    <button type="button" className="rewards-button" onClick={onClick}>
+      <Pin name={fresh > 0 ? 'chest' : 'star'} />
+      <span>
+        <b>{fresh > 0 ? `${fresh} new` : 'Rewards'}</b>
+        <i><i style={{ width: next ? `${(next.done / next.of) * 100}%` : '100%' }} /></i>
+      </span>
+    </button>
+  );
+}
+
+export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => void }) {
+  const [progress] = useState(loadProgress);
+  const { points, feats } = progress;
+  const reached = stepsReached(points);
+  const next = towards(points);
+  // Looking at them is what makes them no longer new.
+  useEffect(() => { if (progress.seen < reached) saveProgress({ ...progress, seen: reached }); }, [progress, reached]);
+  const row = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const at = list?.children[Math.max(0, reached - 1)] as HTMLElement | undefined;
+    if (list && at) list.scrollLeft = at.offsetLeft - list.offsetLeft - 12;
+  }, [reached]);
+  return (
+    <main className="home decks rewards">
+      <header className="decks-head">
+        <button type="button" className="btn" onClick={onExit}>‹ Done</button>
+        <p className="rewards-points"><Pin name="star" /><b>{points}</b> points</p>
+        <div className="rewards-next">
+          {next ? <><span>{next.of - next.done} more for step {next.step.number}</span><i><i style={{ width: `${(next.done / next.of) * 100}%` }} /></i></>
+            : <span>Every reward is yours.</span>}
+        </div>
+      </header>
+      <div className="decks-body">
+        {openAll && <p className="muted small">Everything is unlocked on this device, for testing. To play for it like a new player, turn that off in Settings.</p>}
+        <ol className="track" ref={row} aria-label="The track">
+          {TRACK.map((step) => {
+            const { name, kind } = rewardText(step);
+            const mine = step.number <= reached;
+            return (
+              <li key={step.number} className={mine ? 'mine' : step === next?.step ? 'next' : ''}>
+                <small>{step.number} · {kind}</small>
+                <RewardArt step={step} />
+                <b>{name}</b>
+                {mine ? <em aria-label="Yours">✓</em> : <span className="track-at">{step.at} points</span>}
+              </li>
+            );
+          })}
+        </ol>
+        <section aria-label="First times">
+          <h2 className="field-label">First times <span>· each pays once. Every finished game pays too, and a win pays more</span></h2>
+          <ul className="feats">
+            {FEATS.map((feat) => {
+              const did = feats.includes(feat.id);
+              return <li key={feat.id} className={did ? 'mine' : ''}><b>{feat.name}</b><span>{feat.text}</span><em>{did ? '✓' : `+${feat.points}`}</em></li>;
+            })}
+          </ul>
+        </section>
+      </div>
+    </main>
+  );
+}

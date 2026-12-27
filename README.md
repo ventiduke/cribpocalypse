@@ -13,6 +13,7 @@ Cribbage for two to four players, where augment cards bend the rules. A web prot
   augment is a JSON file in `data/augments`; deck rules and the computer's decks are in `data/decks.json`.
   You play them from a dock under your hand, against a short clock.
 - You cut for the deal, and for the starter, by tapping a card in a face-down spread.
+- A track of 40 rewards, augments and looks, earned by playing (`data/progress.json`).
 - Seven short lessons on the real table, and two practice drills: Speed count and Discard trainer.
 - A headless simulator that runs the same rules, for balance numbers.
 - A feedback form (title screen, in-game menu, game-over sheet) that files playtest notes in a

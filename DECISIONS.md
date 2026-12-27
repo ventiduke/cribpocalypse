@@ -35,3 +35,8 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | Sideways, a playable augment is only lit in the list, not offered again as a button | It was on screen twice. Tapping it shows what it does, then plays it |
 | 2026-12-27 | One set of augment pictures is shared by every theme, drawn as gold pins. A theme may have its own, as Quantum Resonance does | $0.33 for all, instead of about that much again for each theme |
 | 2026-12-27 | A lesson is data: fixed cards, and steps that each wait for one thing to be done. A wrong move changes nothing and shows a hint | The words can be changed without code. A test plays every lesson and checks each score it mentions |
+| 2026-12-27 | Whoever played before the track existed keeps everything, through a setting, "Unlock everything". New players start with it off | Nobody loses a deck or a theme they use, and the designer can turn it off to play as a new player |
+| 2026-12-27 | The track takes 30 to 60 games. A lost game always pays, and the first one always gives a reward | Guesses, to be tuned by playtest. A test holds them |
+| 2026-12-27 | The computer uses every augment, and a quick game deals from all its cards, whatever is unlocked. Locks are only for decks and looks | Locked cards are met in play before they are earned |
+| 2026-12-27 | A friend's table can unlock all cards. Each player keeps one extra deck for such tables. It travels with the deck message | No change to the database rules |
+| 2026-12-27 | Locks are not enforced between two phones | Online play is for friends, as before |

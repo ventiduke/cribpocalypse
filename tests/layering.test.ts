@@ -12,6 +12,7 @@ const ALLOWED: Record<string, string[]> = {
   stats: ['stats', 'engine', 'augments'],
   online: ['online', 'engine', 'augments'],
   theme: ['theme'],
+  progress: ['progress'],
 };
 
 function files(dir: string): string[] {
@@ -33,7 +34,7 @@ test.each(Object.keys(ALLOWED))('src/%s only imports from the layers below it', 
       checked++;
       if (spec.startsWith('./')) continue;
       // Augment definitions are data, not code.
-      if (layer === 'augments' && spec.startsWith('../../data/')) continue;
+      if (['augments', 'progress'].includes(layer) && spec.startsWith('../../data/')) continue;
       const target = spec.match(/^\.\.\/(\w+)/)?.[1];
       expect(
         target && ALLOWED[layer].includes(target),

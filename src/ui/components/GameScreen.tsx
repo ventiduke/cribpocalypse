@@ -1,3 +1,4 @@
+import { Earned } from '../../progress';
 import { WheelEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   HeldAugment, MatchAction, augmentDef, blockingWindow, dropNeed, handlerFor, isHouseRule, nextMatchAuto, offerFor, pendingInMatch,
@@ -108,6 +109,8 @@ export interface Coach {
 interface Props {
   net?: TableLink;
   coach?: Coach;
+  /** What this game has earned, once it is over. */
+  earned?: Earned;
   session: Session;
   settings: Settings;
   dispatch: (action: SessionAction) => void;
@@ -116,7 +119,7 @@ interface Props {
   onHome: () => void;
 }
 
-export function GameScreen({ net, coach, session, settings, dispatch, onSettings, onNewGame, onHome }: Props) {
+export function GameScreen({ net, coach, earned, session, settings, dispatch, onSettings, onNewGame, onHome }: Props) {
   const { game, counting, me } = session;
   const them = 1 - me;
   const speed = SPEED_FACTOR[settings.speed];
@@ -681,7 +684,7 @@ export function GameScreen({ net, coach, session, settings, dispatch, onSettings
           onNext={() => (waiting?.action?.type === 'nextRound' ? advance?.() : engine({ type: 'nextRound' }))} />
       )}
       {phase === 'gameOver' && !counting && !showFeedback && !coach && (
-        <GameOver me={me} game={game} stats={session.stats} augments={augmentsOn} onHome={onHome}
+        <GameOver me={me} earned={earned} game={game} stats={session.stats} augments={augmentsOn} onHome={onHome}
           left={!stopped ? undefined : net?.closed ? 'This table has closed.' : `${net?.ended === me ? 'You' : otherName} left the table.`}
           again={!net ? 'Play again' : waiting?.action?.type === 'newGame' ? 'Join the rematch' : net.busy ? 'Asking…' : 'Rematch'}
           onAgain={() => (waiting?.action?.type === 'newGame' ? advance?.() : onNewGame())}

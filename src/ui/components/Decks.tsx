@@ -3,7 +3,10 @@ import {
   ALL_AUGMENT_IDS, AugmentDef, DECK_HOUSE_RULES, DECK_SIZE, STARTER_DECK, augmentDef, canAdd, copiesAllowed, countOf,
   deckReady, fillDeck, isBase, isHouseRule,
 } from '../../augments';
-import { loadDecks, randomSeed, saveDecks } from '../storage';
+import { stepFor } from '../../progress';
+import { sharedPicture } from '../look';
+import { cardsOwned } from '../progress';
+import { DECK_SLOTS, OPEN_SLOT, loadDecks, randomSeed, saveDecks } from '../storage';
 import { AugmentArt, windowsShort } from './panels';
 
 const GROUPS: { name: string; has: (def: AugmentDef) => boolean }[] = [
@@ -20,32 +23,41 @@ const without = (deck: readonly string[], id: string) => {
 };
 
 /** Building a deck: tap a card to put one in, and the minus to take one out. Saved as it goes. */
-export function Decks({ onExit }: { onExit: () => void }) {
+export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => void }) {
   const [saved, setSaved] = useState(loadDecks);
   useEffect(() => saveDecks(saved), [saved]);
   const [emptying, setEmptying] = useState(false);
   useEffect(() => setEmptying(false), [saved]);
-  const deck = saved.decks[saved.active];
-  const change = (cards: string[]) => setSaved((s) => ({ ...s, decks: s.decks.map((d, i) => (i === s.active ? cards : d)) }));
+  /** Looking at the deck for tables where all cards are unlocked. It is never the one in use elsewhere. */
+  const [open, setOpen] = useState(false);
+  const [mine] = useState(() => cardsOwned(openAll));
+  const owned = (id: string) => open || mine.has(id);
+  const slot = open ? OPEN_SLOT : saved.active;
+  const deck = saved.decks[slot];
+  const barred = deck.filter((id) => !owned(id)).length;
+  const change = (cards: string[]) => setSaved((s) => ({ ...s, decks: s.decks.map((d, i) => (i === slot ? cards : d)) }));
   const groups = useMemo(() => GROUPS.map((group) => ({
     ...group, ids: ALL_AUGMENT_IDS.filter((id) => group.has(augmentDef(id))),
   })), []);
-  const ready = deckReady(deck);
+  const ready = deckReady(deck) && barred === 0;
   const rules = deck.filter((id) => isHouseRule(augmentDef(id))).length;
   return (
     <main className="home decks">
       <header className="decks-head">
         <button type="button" className="btn" onClick={onExit}>‹ Done</button>
         <div className="segmented" role="radiogroup" aria-label="Which deck">
-          {saved.decks.map((_d, i) => (
-            <button key={i} type="button" role="radio" aria-checked={saved.active === i} className={saved.active === i ? 'on' : ''}
-              onClick={() => setSaved((s) => ({ ...s, active: i }))}>Deck {i + 1}</button>
+          {Array.from({ length: DECK_SLOTS }, (_, i) => (
+            <button key={i} type="button" role="radio" aria-checked={slot === i} className={slot === i ? 'on' : ''}
+              onClick={() => { setOpen(false); setEmptying(false); setSaved((s) => ({ ...s, active: i })); }}>Deck {i + 1}</button>
           ))}
+          {!openAll && (
+            <button type="button" role="radio" aria-checked={open} className={open ? 'on' : ''} onClick={() => { setOpen(true); setEmptying(false); }}>All cards</button>
+          )}
         </div>
         <p className={`deck-count ${ready ? 'ready' : ''}`} role="status"><b>{deck.length}</b> of {DECK_SIZE}</p>
         <div className="decks-tools">
           {deck.length < DECK_SIZE && (
-            <button type="button" className="btn primary" onClick={() => change(fillDeck(deck, randomSeed()))}>Fill it for me</button>
+            <button type="button" className="btn primary" onClick={() => change(fillDeck(deck, randomSeed(), ALL_AUGMENT_IDS.filter(owned)))}>Fill it for me</button>
           )}
           {deck.length === 0
             ? <button type="button" className="btn" onClick={() => change(STARTER_DECK.cards)}>Use the First deck</button>
@@ -55,7 +67,11 @@ export function Decks({ onExit }: { onExit: () => void }) {
         </div>
       </header>
       <div className="decks-body">
-        <p className="muted small">Each round you draw three cards from your deck and keep one. Tap a card to add it.</p>
+        <p className="muted small">
+          {open ? 'This deck may use every card. It is for playing a friend, at a table where all cards are unlocked.'
+            : barred > 0 ? `This deck has ${barred} locked ${barred === 1 ? 'card' : 'cards'}, so the First deck is used until you take ${barred === 1 ? 'it' : 'them'} out.`
+            : 'Each round you draw three cards from your deck and keep one. Tap a card to add it.'}
+        </p>
         {groups.map((group) => (
           <section key={group.name} aria-label={group.name}>
             <h2 className="field-label">
@@ -65,19 +81,22 @@ export function Decks({ onExit }: { onExit: () => void }) {
               {group.ids.map((id) => {
                 const def = augmentDef(id);
                 const copies = countOf(deck, id);
+                const locked = !owned(id);
                 return (
-                  <div key={id} className={`deck-card rarity-${def.rarity} ${copies > 0 ? 'in' : ''}`}>
-                    <button type="button" className="deck-add" disabled={!canAdd(deck, id)} onClick={() => change([...deck, id])}
-                      aria-label={`Add ${def.name}. ${copies} in the deck. ${def.text}`}>
+                  <div key={id} className={`deck-card rarity-${def.rarity} ${copies > 0 ? 'in' : ''} ${locked ? 'locked' : ''}`}>
+                    <button type="button" className="deck-add" disabled={locked || !canAdd(deck, id)} onClick={() => change([...deck, id])}
+                      aria-label={`${locked ? 'Locked:' : 'Add'} ${def.name}. ${copies} in the deck. ${def.text}`}>
                       <AugmentArt id={id} />
                       <b>{def.name}</b>
                       <small>{windowsShort(def)}</small>
                       <span>{def.text}</span>
                     </button>
-                    <div className="deck-copies">
+                    {locked && copies === 0 ? (
+                      <div className="deck-lock"><img className="pin" src={sharedPicture('lock')} alt="" /><small>Step {stepFor(id)?.number}</small></div>
+                    ) : <div className="deck-copies">
                       <button type="button" disabled={copies === 0} onClick={() => change(without(deck, id))} aria-label={`Take out ${def.name}`}>−</button>
                       <b>{copies}</b>
-                    </div>
+                    </div>}
                   </div>
                 );
               })}

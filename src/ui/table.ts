@@ -43,6 +43,8 @@ export interface TableState {
    * with no augments, null until the player who opened the table has said.
    */
   own: boolean | null;
+  /** True if whoever opened the table said that all cards are unlocked at it. */
+  open: boolean;
   /** The decks brought so far, by seat. */
   decks: (string[] | null)[];
   /** Which game at this table this is: 0, then 1 after a rematch, and so on. */
@@ -100,7 +102,7 @@ function setUp(state: TableState, seat: number, text: string | null): Pick<Table
 
 export function openTable(table: Table): TableState {
   return {
-    table, session: tableSession(table, table.seed, 0, [null, null]), own: table.augments ? null : false, decks: [null, null], game: 0, moves: [], shown: 0, live: false, ended: null,
+    table, session: tableSession(table, table.seed, 0, [null, null]), own: table.augments ? null : false, open: false, decks: [null, null], game: 0, moves: [], shown: 0, live: false, ended: null,
     owedSince: [0, 0], timedOut: null,
   };
 }
@@ -161,7 +163,8 @@ function show(state: TableState, now: number): TableState {
     if (forced) timedOut = { seat: slow, move: state.shown };
   }
   if (action?.type === 'setup') {
-    return { ...state, ...setUp(state, move.seat, action.deck), shown: state.shown + 1, timedOut };
+    const open = setupOwed(state) === 0 && move.seat === 0 ? action.open === true : state.open;
+    return { ...state, ...setUp(state, move.seat, action.deck), open, shown: state.shown + 1, timedOut };
   }
   let applied = false;
   // A move its seat may not make is skipped: both devices judge it the same way.

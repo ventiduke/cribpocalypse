@@ -1,6 +1,6 @@
 import { DEFAULT_THEME, Look, cleanLook, lookOf } from '../theme';
 import { AiLevel } from '../ai';
-import { AUGMENTS, DEFAULT_AUGMENT_CONFIG, STARTER_DECK, canAdd, deckReady, emptyPiles } from '../augments';
+import { AUGMENTS, DEFAULT_AUGMENT_CONFIG, HOUSE_DECKS, STARTER_DECK, canAdd, deckReady, emptyPiles } from '../augments';
 import { STANDARD_RULES } from '../engine/rules';
 import { tableClosed } from '../online';
 import { Session } from './session';
@@ -23,6 +23,10 @@ export interface Settings {
   shareStats: boolean;
   /** Which theme fills each part of the look: table, cards, board, effects, sounds. */
   look: Look;
+  /** Everything is unlocked, whatever has been earned. For testing, and for those who had it all before there was a track. */
+  openAll: boolean;
+  /** At a table this player opens, every card may be used, unlocked or not. */
+  allCards: boolean;
 }
 
 /** Seconds allowed for an augment decision at each game speed. */
@@ -30,7 +34,7 @@ export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fa
 
 export const DEFAULT_SETTINGS: Settings = {
   level: 'medium', speed: 'normal', sound: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
-  look: lookOf(DEFAULT_THEME),
+  look: lookOf(DEFAULT_THEME), openAll: false, allCards: false,
 };
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };
@@ -52,6 +56,8 @@ export function loadApp(): AppState {
     if (raw) {
       const saved = JSON.parse(raw) as { v: number } & AppState;
       const settings = { ...DEFAULT_SETTINGS, ...saved.settings };
+      // Whoever played before there was a track had everything, and keeps it.
+      if (saved.settings && saved.settings.openAll === undefined) settings.openAll = true;
       // A look saved by an older build, or naming a theme since removed, still loads: see resolveLook.
       settings.look = cleanLook(saved.settings?.look, DEFAULT_THEME);
       const session = READABLE.includes(saved.v ?? 0) && saved.session?.game?.config && saved.session.aug ? saved.session : null;
@@ -90,8 +96,10 @@ export function saveApp(state: AppState): void {
 
 /** How many decks a player can keep. */
 export const DECK_SLOTS = 3;
+/** Where the one deck is kept that may hold any card, for tables where all cards are unlocked. */
+export const OPEN_SLOT = DECK_SLOTS;
 
-/** The player's own decks, and which one they play with. A deck may be half built. */
+/** The player's own decks, and which one they play with. A deck may be half built. The last is the one for `OPEN_SLOT`. */
 export interface SavedDecks {
   active: number;
   decks: string[][];
@@ -105,8 +113,9 @@ export function loadDecks(): SavedDecks {
     saved = JSON.parse(localStorage.getItem(DECKS_KEY) ?? '{}') as Partial<SavedDecks>;
   } catch { /* Start again with the first deck. */ }
   const lists = Array.isArray(saved.decks) ? saved.decks : [STARTER_DECK.cards];
+  lists[OPEN_SLOT] ??= HOUSE_DECKS[1].cards;
   // Built up card by card, so one that has left the game, or is now limited, drops out.
-  const decks = Array.from({ length: DECK_SLOTS }, (_, i) => (
+  const decks = Array.from({ length: OPEN_SLOT + 1 }, (_, i) => (
     (Array.isArray(lists[i]) ? lists[i] : []).reduce<string[]>((deck, id) => (id in AUGMENTS && canAdd(deck, id) ? [...deck, id] : deck), [])));
   const active = Number(saved.active);
   return { active: Number.isInteger(active) && active >= 0 && active < DECK_SLOTS ? active : 0, decks };
@@ -118,10 +127,19 @@ export function saveDecks(decks: SavedDecks): void {
   } catch { /* As for games. */ }
 }
 
-/** The deck to play with now: the chosen one if it is finished, or the first deck. */
-export function playDeck(): string[] {
+/** True for a deck that is finished, with only cards its player has. */
+export const deckPlays = (deck: readonly string[], owned: ReadonlySet<string>): boolean => deckReady(deck) && deck.every((id) => owned.has(id));
+
+/** The deck to play with now: the chosen one if it can be played, or the first deck. */
+export function playDeck(owned: ReadonlySet<string>): string[] {
   const { active, decks } = loadDecks();
-  return deckReady(decks[active]) ? decks[active] : STARTER_DECK.cards;
+  return deckPlays(decks[active], owned) ? decks[active] : STARTER_DECK.cards;
+}
+
+/** The deck for a table where all cards are unlocked. */
+export function openDeck(): string[] {
+  const deck = loadDecks().decks[OPEN_SLOT];
+  return deckReady(deck) ? deck : HOUSE_DECKS[1].cards;
 }
 
 /** Best practice scores on this device. */

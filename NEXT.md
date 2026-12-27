@@ -9,3 +9,5 @@ The plan is [docs/plans/03-next-plan.md](docs/plans/03-next-plan.md).
 5. Step 3: the new table. Layout B is built, with board shapes as data. Each theme has its own board, made in Blender after real ones. The menu is a hand of cards, and the Collection is where looks are chosen. Left to do: a check on phones with a camera notch.
 6. Step 4: themes. All twelve are in, 2026-12-27. Left: each theme's own sounds and one moving effect. All 33 augments have a picture: one set every theme shares, and one of its own for Quantum Resonance.
 7. Step 5: learning. Seven lessons on the real table, the last one about augments. Done 2026-12-27. Needs someone who has never played: can they finish a game alone afterwards?
+8. Step 6: progression. A track of 40 rewards, 15 first-time feats, locks in the Deck and the Collection. Done 2026-12-27. Needs a playtest: does it come too fast or too slow? The numbers are in `data/progress.json`. "Unlock everything" in Settings is for testing: take it out before the app stores.
+9. Next is step 7: the big table, 3 to 8 players.
