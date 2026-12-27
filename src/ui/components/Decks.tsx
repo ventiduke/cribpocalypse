@@ -4,7 +4,7 @@ import {
   deckReady, fillDeck, isBase, isHouseRule,
 } from '../../augments';
 import { loadDecks, randomSeed, saveDecks } from '../storage';
-import { AugmentArt, AugmentMark, windowsShort } from './panels';
+import { AugmentArt, windowsShort } from './panels';
 
 const GROUPS: { name: string; has: (def: AugmentDef) => boolean }[] = [
   { name: 'Base', has: isBase },
@@ -70,7 +70,7 @@ export function Decks({ onExit }: { onExit: () => void }) {
                     <button type="button" className="deck-add" disabled={!canAdd(deck, id)} onClick={() => change([...deck, id])}
                       aria-label={`Add ${def.name}. ${copies} in the deck. ${def.text}`}>
                       <AugmentArt id={id} />
-                      <b><AugmentMark id={id} />{def.name}</b>
+                      <b>{def.name}</b>
                       <small>{windowsShort(def)}</small>
                       <span>{def.text}</span>
                     </button>

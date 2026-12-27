@@ -3,7 +3,7 @@ import { AI_LEVELS, AiLevel } from '../../ai';
 import { ActiveEffect, AugmentDef, HeldAugment, WindowId, augmentDef, isHouseRule } from '../../augments';
 import { Card, cardText } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
-import { cssUrl, useArt } from '../look';
+import { cssUrl, sharedPicture, useArt } from '../look';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, nameOf, possessive } from '../session';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
@@ -436,19 +436,10 @@ export function distinctAugments(held: HeldAugment[]): { held: HeldAugment; copi
   return out;
 }
 
-/**
- * An augment's picture, if the look in use has one for it. `fallback` is what
- * stands in its place when it has not, such as the ✦ mark.
- */
-export function AugmentArt({ id, className = '', fallback = null }: { id: string; className?: string; fallback?: ReactNode }) {
-  const picture = useArt().augments[id];
-  if (!picture) return <>{fallback}</>;
+/** An augment's picture: the one the look in use has for it, or the one every theme shares. */
+export function AugmentArt({ id, className = '' }: { id: string; className?: string }) {
+  const picture = useArt().augments[id] ?? sharedPicture(id);
   return <span className={`aug-art ${className}`} style={{ backgroundImage: cssUrl(picture) }} aria-hidden="true" />;
-}
-
-/** The ✦ before an augment's name, where it has no picture to stand there instead. */
-export function AugmentMark({ id }: { id: string }) {
-  return useArt().augments[id] ? null : <>✦ </>;
 }
 
 /** The face of an augment card. */
@@ -523,7 +514,7 @@ export function AugmentPick({ title, hint, held, pick, fresh, label, onPick, onC
               <button key={h.uid} type="button" className={`pick-card rarity-${def.rarity} ${on ? 'on' : ''}`} aria-pressed={on}
                 onClick={() => toggle(h.uid)}>
                 <AugmentArt id={h.id} />
-                <b><AugmentMark id={h.id} />{def.name}</b>
+                <b>{def.name}</b>
                 <small>{fresh.has(h.uid) ? <em>New · </em> : null}{windowsShort(def)}</small>
                 <span>{def.summary}</span>
               </button>
@@ -668,7 +659,7 @@ export function AugmentDock({ title, hint, playable, skipLabel, seconds, paused,
           return (
             <button key={held.uid} type="button" className="dock-card" onClick={() => onPlay(held)}>
               <AugmentArt id={def.id} />
-              <b><AugmentMark id={def.id} />{def.name}{copies > 1 ? ` ×${copies}` : ''}</b>
+              <b>{def.name}{copies > 1 ? ` ×${copies}` : ''}</b>
               <span>{def.summary}</span>
               <em>Tap to play</em>
             </button>
@@ -685,7 +676,7 @@ export function PlayedBanner({ me, player, augment, detail }: { me: number; play
   const def = augmentDef(augment);
   return (
     <div className={`played p${player}`} role="status">
-      <AugmentArt id={augment} fallback={<span className="played-mark" aria-hidden="true">✦</span>} />
+      <AugmentArt id={augment} />
       <span className="played-text">
         <b>{player === me ? 'You played' : 'Opponent played'} {def.name}</b>
         <span>{detail ?? def.summary}</span>

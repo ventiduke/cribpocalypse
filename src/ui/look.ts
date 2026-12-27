@@ -85,5 +85,8 @@ export function useArt(): LookArt {
   return useContext(ArtContext) ?? inUse;
 }
 
+/** A picture every theme shares: an augment's, by its id, or a star, lock or chest. A theme can have its own of an augment. */
+export const sharedPicture = (name: string) => new URL(`themes/augments/${name}.webp`, document.baseURI).href;
+
 /** A picture as a CSS value. */
 export const cssUrl = (address: string) => `url("${address}")`;

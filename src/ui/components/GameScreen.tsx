@@ -18,7 +18,7 @@ import { CountRing } from './CountRing';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
 import {
-  AugmentArt, AugmentDock, AugmentMark, AugmentPick, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
+  AugmentArt, AugmentDock, AugmentPick, AugmentSheet, CountPanel, CutPanel, GameOver, LogDrawer, Menu, PlayedBanner, RoundSummary,
   RuleSheet, RuleStrip, StarterCut, TableOver, TurnPanel, distinctAugments, windowsShort,
 } from './panels';
 
@@ -566,7 +566,7 @@ export function GameScreen({ net, session, settings, dispatch, onSettings, onNew
                   <button key={h.uid} type="button" className={`aug-chip ${now ? 'playable' : ''}`}
                     onClick={() => setOpenAugment(h.uid)}>
                     <AugmentArt id={h.id} />
-                    <b><AugmentMark id={h.id} />{augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}</b>
+                    <b>{augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}</b>
                     <small>{now ? 'play now' : windowsShort(augmentDef(h.id))}</small>
                   </button>
                 );

@@ -1,0 +1,54 @@
+{
+  "style": "",
+  "pictures": [
+    {
+      "name": "sheet-1",
+      "aspect": "1:1",
+      "holds": [
+        "aces-high-or-low",
+        "all-reds",
+        "bad-neighbour",
+        "courtesy-flush",
+        "crib-note",
+        "face-value",
+        "her-ears",
+        "keen-interest",
+        "last-word"
+      ],
+      "match": [
+        "a",
+        "b"
+      ],
+      "prompt": "A square sheet of exactly nine separate small emblems in three rows of three, equally spaced, all the same size. Style: exactly that of the pictures attached: glowing translucent glass outlined in cyan and violet light with small touches of amber, a few thin particle orbits, on a plain very dark violet background, #120a24. The background is ONE single plain flat colour over the whole sheet: no grid lines, boxes, frames, circles behind the emblems, gradients or texture. Each emblem sits alone in the middle of its own ninth of the sheet, fills about 70% of it, and never touches or crosses into its neighbours. Each must be recognised at the size of a fingernail: a strong different silhouette, few large shapes, no fine detail. Any hand has exactly five fingers and belongs to one arm. No text, letters, numbers, suit symbols or labels anywhere. Top left: a wooden seesaw with a small ball on the low end and a much larger ball on the high end. Top middle: one red rose in full bloom, seen from the front. Top right: one hand reaching over the top of a short picket fence to pick an apple. Middle left: a black top hat being tipped, tilted, held by its brim by one gloved hand. Centre: a small folded letter closed with a round red wax seal. Middle right: a round coin with a plain king's head in profile. Bottom left: a pair of large drop earrings with green gems. Bottom middle: one magnifying glass, tilted. Bottom right: a brass hotel desk bell."
+    },
+    {
+      "name": "sheet-2",
+      "aspect": "1:1",
+      "holds": [
+        "low-ball",
+        "lucky-fifteen",
+        "matching-socks",
+        "rainy-day",
+        "second-thoughts",
+        "small-change",
+        "sneak-peek",
+        "stepping-stones",
+        "the-burner"
+      ],
+      "match": [
+        "a",
+        "b"
+      ],
+      "prompt": "A square sheet of exactly nine separate small emblems in three rows of three, equally spaced, all the same size. Style: exactly that of the pictures attached: glowing translucent glass outlined in cyan and violet light with small touches of amber, a few thin particle orbits, on a plain very dark violet background, #120a24. The background is ONE single plain flat colour over the whole sheet: no grid lines, boxes, frames, circles behind the emblems, gradients or texture. Each emblem sits alone in the middle of its own ninth of the sheet, fills about 70% of it, and never touches or crosses into its neighbours. Each must be recognised at the size of a fingernail: a strong different silhouette, few large shapes, no fine detail. Any hand has exactly five fingers and belongs to one arm. No text, letters, numbers, suit symbols or labels anywhere. Top left: one bowling ball rolling fast along the ground with three speed lines behind it. Top middle: one horseshoe, open end up. Top right: two matching striped socks pegged side by side on a washing line. Middle left: one open umbrella with a few raindrops. Centre: one blank playing card inside two curved arrows that chase each other in a circle. Middle right: a short stack of exactly three small coins. Bottom left: one eye looking through a keyhole. Bottom middle: three flat stones in a rising diagonal row across blue water. Bottom right: three blank playing cards on fire."
+    },
+    {
+      "name": "the-turn",
+      "aspect": "1:1",
+      "match": [
+        "a",
+        "b"
+      ],
+      "prompt": "One single emblem, centred, filling 70% of a square picture: one playing card standing on its corner, caught half way through turning over, with one curved arrow. Style: exactly that of the pictures attached: glowing translucent glass outlined in cyan and violet light with small touches of amber, a few thin particle orbits, on a plain very dark violet background, #120a24. No text, letters, numbers or suit symbols."
+    }
+  ]
+}

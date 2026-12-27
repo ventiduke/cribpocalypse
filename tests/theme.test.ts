@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import classic from '../data/themes/classic.json';
-import { AUGMENTS } from '../src/augments';
+import { ALL_AUGMENT_IDS, AUGMENTS } from '../src/augments';
 import { fullDeck } from '../src/engine/cards';
 import {
   ART, CARD_RANKS, CARD_SUITS, assetsIn, isArt, colorsIn, contrast, contrastProblems, contrastReport, difference,
@@ -37,6 +37,11 @@ describe('the themes that ship', () => {
 describe('the files a theme uses', () => {
   const files = readdirSync(join(root, 'data/themes')).filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(readFileSync(join(root, 'data/themes', f), 'utf8')) as ThemeFile);
+
+  test('every augment has a picture that all themes share', () => {
+    const drawn = readdirSync(join(__dirname, '..', 'public/themes/augments')).map((f) => f.replace('.webp', ''));
+    expect(drawn).toEqual(expect.arrayContaining(ALL_AUGMENT_IDS));
+  });
 
   test('every image a theme names is in public/themes', () => {
     const missing = files.flatMap((theme) => assetsIn(theme).filter((path) => !existsSync(join(root, 'public', path)))

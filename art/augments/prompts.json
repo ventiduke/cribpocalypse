@@ -1,0 +1,86 @@
+{
+  "style": "",
+  "pictures": [
+    {
+      "name": "flush-with-points",
+      "aspect": "1:1",
+      "match": [
+        "sheet-1"
+      ],
+      "prompt": "One single emblem, centred, filling 70% of a square picture: an open fan of exactly five playing cards, seen from the front, every card completely plain ruby-red enamel edged in gold, with NOTHING drawn on any card. No hand. Style: exactly that of the enamel pins attached: smooth raised gold outlines filled with glossy flat enamel, softly lit from the upper left, on a plain very dark ink-plum background, #1d1526, with no gradient. No text, letters, numbers or suit symbols."
+    },
+    {
+      "name": "sheet-1",
+      "aspect": "1:1",
+      "holds": [
+        "aces-high-or-low",
+        "all-reds",
+        "bad-neighbour",
+        "captain",
+        "courtesy-flush",
+        "crib-note",
+        "double-down",
+        "double-tap",
+        "double-trouble"
+      ],
+      "prompt": "A square sheet of exactly nine separate small emblems in three rows of three, equally spaced, all the same size. Style: a luxury enamel pin. Smooth raised gold outlines filled with glossy flat enamel in cream, ruby red, emerald green and sapphire blue, softly lit from the upper left, on a plain very dark ink-plum background, #1d1526. The background is ONE single plain flat colour over the whole sheet: no grid lines, boxes, frames, circles behind the emblems, gradients or texture. Each emblem sits alone in the middle of its own ninth of the sheet, fills about 70% of it, and never touches or crosses into its neighbours. Each must be recognised at the size of a fingernail: a strong different silhouette, few large shapes, no fine detail. Any hand has exactly five fingers and belongs to one arm. No text, letters, numbers, suit symbols or labels anywhere. Top left: a wooden seesaw with a small ball on the low end and a much larger ball on the high end. Top middle: one red rose in full bloom, seen from the front. Top right: one hand reaching over the top of a short picket fence to pick an apple. Middle left: a ship captain's peaked cap with an anchor badge. Centre: a black top hat being tipped, tilted, held by its brim by one gloved hand. Middle right: a small folded letter closed with a round red wax seal. Bottom left: two identical cribbage pegs, shaped like tall chess pawns, standing side by side. Bottom middle: one blank playing card with two curved ripple lines spreading from a fingertip touching it. Bottom right: two crossed zigzag lightning bolts."
+    },
+    {
+      "name": "sheet-2",
+      "aspect": "1:1",
+      "holds": [
+        "face-value",
+        "finders-keepers",
+        "flush-with-points",
+        "her-ears",
+        "keen-interest",
+        "last-word",
+        "low-ball",
+        "lucky-fifteen",
+        "matching-socks"
+      ],
+      "prompt": "A square sheet of exactly nine separate small emblems in three rows of three, equally spaced, all the same size. Style: a luxury enamel pin. Smooth raised gold outlines filled with glossy flat enamel in cream, ruby red, emerald green and sapphire blue, softly lit from the upper left, on a plain very dark ink-plum background, #1d1526. The background is ONE single plain flat colour over the whole sheet: no grid lines, boxes, frames, circles behind the emblems, gradients or texture. Each emblem sits alone in the middle of its own ninth of the sheet, fills about 70% of it, and never touches or crosses into its neighbours. Each must be recognised at the size of a fingernail: a strong different silhouette, few large shapes, no fine detail. Any hand has exactly five fingers and belongs to one arm. No text, letters, numbers, suit symbols or labels anywhere. Top left: a round coin with a plain king's head in profile. Top middle: a magpie standing in profile holding a shiny ring in its beak. Top right: an open fan of exactly five blank red playing cards. Middle left: a pair of large drop earrings with green gems. Centre: one magnifying glass, tilted. Middle right: a brass hotel desk bell. Bottom left: one bowling ball rolling fast along the ground with three speed lines behind it. Bottom middle: one horseshoe, open end up. Bottom right: two matching striped socks pegged side by side on a washing line.",
+      "match": [
+        "sheet-1"
+      ]
+    },
+    {
+      "name": "sheet-3",
+      "aspect": "1:1",
+      "holds": [
+        "mitosis",
+        "photo-finish",
+        "rainy-day",
+        "recut",
+        "second-thoughts",
+        "shoot-the-moon",
+        "skip-the-line",
+        "small-change",
+        "sneak-peek"
+      ],
+      "prompt": "A square sheet of exactly nine separate small emblems in three rows of three, equally spaced, all the same size. Style: a luxury enamel pin. Smooth raised gold outlines filled with glossy flat enamel in cream, ruby red, emerald green and sapphire blue, softly lit from the upper left, on a plain very dark ink-plum background, #1d1526. The background is ONE single plain flat colour over the whole sheet: no grid lines, boxes, frames, circles behind the emblems, gradients or texture. Each emblem sits alone in the middle of its own ninth of the sheet, fills about 70% of it, and never touches or crosses into its neighbours. Each must be recognised at the size of a fingernail: a strong different silhouette, few large shapes, no fine detail. Any hand has exactly five fingers and belongs to one arm. No text, letters, numbers, suit symbols or labels anywhere. Top left: one round cell pinching in the middle as it divides into two. Top middle: one black-and-white chequered racing flag on a pole. Top right: one open umbrella with a few raindrops. Middle left: a pack of blank cards cut in two, the top half lifted off and to one side. Centre: one blank playing card inside two curved arrows that chase each other in a circle. Middle right: one arrow flying up towards a crescent moon. Bottom left: one simple human figure leaping over a red velvet rope strung between two gold posts. Bottom middle: a short stack of exactly three small coins. Bottom right: one eye looking through a keyhole.",
+      "match": [
+        "sheet-1"
+      ]
+    },
+    {
+      "name": "sheet-4",
+      "aspect": "1:1",
+      "holds": [
+        "stepping-stones",
+        "sticky-fingers",
+        "suit-up",
+        "the-burner",
+        "the-turn",
+        "twinsies",
+        "_star",
+        "_lock",
+        "_chest"
+      ],
+      "prompt": "A square sheet of exactly nine separate small emblems in three rows of three, equally spaced, all the same size. Style: a luxury enamel pin. Smooth raised gold outlines filled with glossy flat enamel in cream, ruby red, emerald green and sapphire blue, softly lit from the upper left, on a plain very dark ink-plum background, #1d1526. The background is ONE single plain flat colour over the whole sheet: no grid lines, boxes, frames, circles behind the emblems, gradients or texture. Each emblem sits alone in the middle of its own ninth of the sheet, fills about 70% of it, and never touches or crosses into its neighbours. Each must be recognised at the size of a fingernail: a strong different silhouette, few large shapes, no fine detail. Any hand has exactly five fingers and belongs to one arm. No text, letters, numbers, suit symbols or labels anywhere. Top left: three flat stones in a rising diagonal row across blue water. Top middle: one hand pinching a single blank card out of a fan of cards. Top right: a man's dinner jacket with a shirt and bow tie, with no person in it. Middle left: three blank playing cards on fire. Centre: one playing card standing on its corner, caught half way through turning over, with one curved arrow. Middle right: two identical cherries on one forked stem. Bottom left: one five-pointed star medal on a short ribbon. Bottom middle: one closed padlock. Bottom right: one small treasure chest, open, with a glow coming out.",
+      "match": [
+        "sheet-1"
+      ]
+    }
+  ]
+}
