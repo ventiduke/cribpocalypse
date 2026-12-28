@@ -4,7 +4,7 @@
 import { ALL_AUGMENT_IDS, STARTER_DECK, augmentDef } from '../augments';
 import { BigState, standings } from '../big';
 import { skunkLevel } from '../engine/game';
-import { Earned, Facts, Progress, START, Step, augmentsOwned, earn, lookOwned, newProgress, stepFor } from '../progress';
+import { Earned, Facts, LEVEL_LOCKS, Progress, START, Step, augmentsOwned, earn, lookOwned, newProgress, stepFor } from '../progress';
 import { BOARDS, SLOTS, SlotId, THEMES, Theme, choicesFor } from '../theme';
 import { DRIFT_NAMES } from './components/Drift';
 import { Session } from './session';
@@ -19,7 +19,12 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 export function loadProgress(): Progress {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Progress>;
-    return { points: count(saved.points), feats: words(saved.feats), lessons: words(saved.lessons), games: words(saved.games), seen: count(saved.seen) };
+    const won = saved.wins ? Object.entries(saved.wins).map(([level, n]) => [level, count(n)]) : LEVEL_LOCKS.map((lock) => [lock.beat, lock.wins]);
+    return {
+      points: count(saved.points), feats: words(saved.feats), lessons: words(saved.lessons), games: words(saved.games), seen: count(saved.seen),
+      // Whoever played before levels had to be opened had them all, and keeps them.
+      wins: saved.wins || count(saved.points) > 0 ? Object.fromEntries(won) : {},
+    };
   } catch {
     return newProgress();
   }
@@ -53,7 +58,7 @@ export function factsOf(session: Session, level: string, ownDeck: boolean): Fact
   };
 }
 
-/** Pays for a finished game, once. */
+/** Pays for a finished game, once. `level` is the easiest the computer played it at, or `online`. */
 export function payGame(session: Session, level: string, openAll: boolean): Earned | null {
   if (session.game.phase !== 'gameOver' || !session.gameId) return null;
   const own = session.aug.config.delivery === 'ownDecks'

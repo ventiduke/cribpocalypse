@@ -1,0 +1,101 @@
+{
+  "sections": [
+    {
+      "name": "Welcome",
+      "title": "Thank you for testing Ultimate Cribbage!",
+      "parts": [
+        {"text": "We want to make the best cribbage app there is. We also want to add a new and exciting way to switch up how you play cribbage."},
+        {"text": "This guide shows you what is in the game, how to install it, what to try and what we would love to know. You can come back to it at any time from the title screen."}
+      ]
+    },
+    {
+      "name": "The game",
+      "title": "What is in the game",
+      "parts": [
+        {"list": [
+          ["Lessons", "Short lessons teach you how to play cribbage from the very start."],
+          ["Training games", "Two small games help you count faster and choose better cards to throw to the crib."],
+          ["Difficulty levels", "The computer can play at Easy, Normal or Hard. You unlock the harder levels by winning."],
+          ["Augments", "This is our new mode. Augments are special cards that give you powers to use during a game."],
+          ["Your own deck", "You can build a deck of the augments you like best."],
+          ["Big cribbage", "From 3 to 8 players can play at one table. You can play with the computer or with friends on their own phones."],
+          ["Rewards", "This is our season pass. The more you play, the more augments, boards, cards and tables you unlock."],
+          ["Themes", "You can change how the cards, the board and the table look."]
+        ]}
+      ]
+    },
+    {
+      "name": "How to install",
+      "title": "How to install the game",
+      "parts": [
+        {"text": "You can play in your browser, but the game is better when it is installed. It fills the screen and it works without a connection. Install it before you start playing, because the rewards you earn in the browser may not move to the installed game."},
+        {"heading": "On an iPhone or iPad", "steps": ["Open the game's link in Safari.", "Tap Share. In some browsers it is in the ⋯ menu.", "Choose Add to Home Screen, then tap Add.", "Open the game from its new icon."]},
+        {"heading": "On an Android phone", "steps": ["Open the game's link in Chrome.", "Tap Install at the top of the title screen. If you do not see it, open the ⋮ menu in Chrome and choose Add to Home screen.", "Open the game from its new icon."]},
+        {"heading": "On a computer", "steps": ["Open the game's link in Chrome or Edge.", "Tap Install at the top of the title screen, or just play in the browser."]},
+        {"text": "The game is made to be played with your phone held sideways. If you opened the link inside another app, such as a chat, open it in Safari or Chrome first."}
+      ]
+    },
+    {
+      "name": "Testing tools",
+      "title": "How to use the testing tools",
+      "parts": [
+        {"text": "The testing tools let you skip ahead, so you can try everything without playing for weeks. On the title screen, tap the gear and then tap Testing tools."},
+        {"list": [
+          ["Unlock everything", "This opens every augment, theme and difficulty level. Turn it off to earn them like a new player."],
+          ["Points", "These buttons give you points, so you can see what it is like to earn rewards."],
+          ["Difficulty levels", "These buttons open the next level or lock the levels again."],
+          ["Jump to a finished game", "This shows you the end of a game that you won or lost."],
+          ["Jump near the end", "This starts you in the last hands of a close game."],
+          ["Start a game holding", "Pick any augment and start a game with it in your hand."],
+          ["Reset everything", "This makes the game like new. It erases your name, rewards, decks and saved games from this device. It keeps your answers in this guide."]
+        ]},
+        {"go": "tools"},
+        {"heading": "Sending feedback", "text": "Tell us about anything that is broken, confusing or annoying, and tell us what you like too. On the title screen, tap the gear and then tap Send feedback. During a game, tap the menu in the top left corner and then tap Send feedback. Your note also sends details about your game, so we can see what happened."},
+        {"go": "feedback"}
+      ]
+    },
+    {
+      "name": "What to play",
+      "title": "What to play and how",
+      "parts": [
+        {"text": "Try these five things in order. You do not have to do them all at once."},
+        {"heading": "1. Learn to play", "text": "Imagine that you have never played cribbage. Play the lessons under Learn and see if they make sense. Tell us where you got lost.", "go": "learn"},
+        {"heading": "2. Play normal cribbage", "text": "Play one game against the computer with augments turned off. If you win 3 games against Easy, you unlock Normal.", "go": "plain"},
+        {"heading": "3. Play with augments", "text": "Now play a few games with augments turned on. Each round you choose one of three augments to keep, and you can hold up to three.", "go": "augments"},
+        {"heading": "4. Build your own deck", "text": "Open Deck and choose the 30 augments you want to play with. Most augments are locked at first. To unlock them all right away, open Testing tools and turn on Unlock everything.", "go": "deck"},
+        {"heading": "5. Play big cribbage", "text": "Play a game with 3 to 8 players. The computer can play all the other seats, or you can invite your friends.", "go": "big"}
+      ]
+    },
+    {
+      "name": "Your answers",
+      "title": "What we would love to know",
+      "parts": [
+        {"text": "Please be honest, because kind answers do not make the game better. You can answer a few questions now and come back for the rest. Your answers stay on this device until you send them."},
+        {"questions": true}
+      ]
+    }
+  ],
+  "go": {
+    "tools": "Open Testing tools",
+    "feedback": "Send feedback",
+    "learn": "Open the lessons",
+    "plain": "Set up this game",
+    "augments": "Set up this game",
+    "deck": "Open your deck",
+    "big": "Set up this game"
+  },
+  "questions": [
+    {"id": "fun", "ask": "Is the game fun?", "answers": ["Yes", "Sometimes", "No"]},
+    {"id": "install", "ask": "Would you install this game and play it?", "answers": ["Yes", "Maybe", "No"]},
+    {"id": "share", "ask": "Would you share it with a friend?", "answers": ["Yes", "Maybe", "No"]},
+    {"id": "three augments", "ask": "You can hold up to 3 augments. How does that feel?", "answers": ["Too few", "Just right", "Too many"]},
+    {"id": "speed", "ask": "How long do games feel?", "answers": ["Too fast", "Just right", "Too slow"]},
+    {"id": "big", "ask": "How does big cribbage feel?", "answers": ["Fun", "It's okay", "Not fun", "I haven't tried it"]},
+    {"id": "ads", "ask": "Would you still play if there were banner ads every now and then?", "answers": ["Yes", "Maybe", "No"]},
+    {"id": "no ads", "ask": "Would you buy a version with no ads that also works offline?", "answers": ["Yes", "Maybe", "No"]},
+    {"id": "themes", "ask": "Would you pay for a theme?", "answers": ["Yes", "Maybe", "No"]},
+    {"id": "feels like AI", "ask": "Does the game feel like it was made by AI?", "answers": ["Yes", "In places", "No"]},
+    {"id": "augment ideas", "ask": "Do you have an idea for a new augment, or for making the game more balanced?"},
+    {"id": "anything else", "ask": "What else should we know? You can also explain any of your answers here."}
+  ]
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { GameScreen } from './components/GameScreen';
-import { Home } from './components/Home';
+import { Guide, GuideGo } from './components/Guide';
+import { Home, HomeOpen } from './components/Home';
 import { houseDeck } from '../augments';
 import { createBig } from '../big';
 import { BigGameSaved, computerNames, loadBig, soloConfig } from './big';
@@ -14,6 +15,7 @@ import { Lobby } from './components/Lobby';
 import { Notes } from './components/Notes';
 import { Stats } from './components/Stats';
 import { TableGame } from './components/TableGame';
+import { easier } from './levels';
 import { applyLook } from './look';
 import { setBuzz } from './native';
 import { cardsOwned, payDrill, payGame } from './progress';
@@ -28,19 +30,23 @@ import {
   AppState, Settings, loadApp, loadBest, markReported, randomSeed, playDeck, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
 } from './storage';
 import { Table } from './table';
+import { TESTING } from './testing';
 import { language, tr } from '../text';
 import { speak } from './speak';
 
-type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'big' | 'bigtable' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
+type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'big' | 'bigtable' | 'stats' | 'notes' | 'guide' | 'lobby' | 'table' | 'lesson' | Drill;
 
 /** A table code from a link someone shared. */
 const joinCode = () => cleanCode(new URLSearchParams(location.search).get('join') ?? '');
 
 /** The address that opens the playtest notes: the game's own, ending in #notes. */
 const NOTES_HASH = '#notes';
+/** And the one to send to testers, which opens their guide. */
+const GUIDE_HASH = '#testers';
 
 function firstScreen(): Screen {
   if (isCode(joinCode())) return 'lobby';
+  if (TESTING && location.hash === GUIDE_HASH) return 'guide';
   return location.hash === NOTES_HASH ? 'notes' : 'home';
 }
 
@@ -56,14 +62,16 @@ function reduce(state: AppState, a: AppAction): AppState {
     {
       const { augments, decks, level } = state.settings;
       const own = decks ? [a.deck, houseDeck(level, a.seed).cards] : null;
-      return { ...state, session: newSession(a.seed, augments, a.id, a.at, HUMAN, false, own) };
+      return { ...state, easiest: undefined, session: newSession(a.seed, augments, a.id, a.at, HUMAN, false, own) };
     }
     case 'load':
-      return { ...state, session: a.session };
+      return { ...state, easiest: undefined, session: a.session };
     case 'session': {
       if (!state.session) return state;
       const session = reduceSession(state.session, a.action);
-      return session === state.session ? state : { ...state, session };
+      if (session === state.session) return state;
+      const easiest = a.action.type === 'ai' ? easier(state.easiest ?? a.action.level, a.action.level) : state.easiest;
+      return { ...state, session, easiest };
     }
     case 'settings':
       return { ...state, settings: { ...state.settings, ...a.patch } };
@@ -77,6 +85,9 @@ export function App() {
   const [table, setTable] = useState<Table | null>(null);
   const [best, setBest] = useState(loadBest);
   const [lesson, setLesson] = useState('');
+  /** What the title screen opens with, and how often the player has changed their name on it. */
+  const [homeAt, setHomeAt] = useState<HomeOpen>(null);
+  const [named, setNamed] = useState(0);
 
   useEffect(() => saveApp(state), [state]);
   useEffect(() => setBuzz(state.settings.buzz), [state.settings.buzz]);
@@ -120,7 +131,7 @@ export function App() {
   const { level, openAll } = state.settings;
   useEffect(() => {
     if (!session || !over) return;
-    const what = payGame(session, level, openAll);
+    const what = payGame(session, state.easiest ?? level, openAll);
     if (what) setEarned({ game: session.gameId, what });
     // Runs only when a game ends.
   }, [over, session?.gameId]);
@@ -144,9 +155,19 @@ export function App() {
   }, [state.settings]);
   const goHome = useCallback(() => {
     // The address has done its work: a reload should come back to the title screen.
-    if (location.hash === NOTES_HASH) history.replaceState(null, '', location.pathname + location.search);
+    if ([NOTES_HASH, GUIDE_HASH].includes(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    setHomeAt(null);
     setScreen('home');
   }, []);
+  /** Sets a tester up to try what the guide has just told them about. */
+  const fromGuide = useCallback((where: GuideGo) => {
+    goHome();
+    if (where === 'deck') { setScreen('decks'); return; }
+    if (where === 'plain') onSettings({ players: 2, augments: false });
+    if (where === 'augments') onSettings({ players: 2, augments: true, decks: true });
+    if (where === 'big') onSettings({ players: 5 });
+    setHomeAt(where === 'tools' ? 'testing' : where === 'learn' || where === 'feedback' ? where : 'play');
+  }, [goHome, onSettings]);
   const sit = useCallback((seated: Table) => {
     saveTables(withTable(loadTables(), seated.code, seated.openedAt || Date.now()));
     // The link has done its work: a reload should come back to the title screen.
@@ -167,7 +188,7 @@ export function App() {
     payDrill({ speedCount: best.count, discardTrainer: best.discard });
   }, [best]);
   // A new practice best, or a new name, goes on the boards.
-  useEffect(() => { void syncProfile(best, share); }, [best, share, screen]);
+  useEffect(() => { void syncProfile(best, share); }, [best, share, screen, named]);
 
   if (screen === 'count') {
     return <SpeedCount sound={state.settings.sound} best={best.count} onBest={onCountBest} onExit={goHome} />;
@@ -177,7 +198,7 @@ export function App() {
   }
 
   if (screen === 'lesson') {
-    return <Lesson key={lesson} id={lesson} settings={state.settings} onSettings={onSettings} onLesson={setLesson} onExit={goHome} />;
+    return <Lesson key={lesson} id={lesson} settings={state.settings} onSettings={onSettings} onLesson={setLesson} onExit={() => { goHome(); setHomeAt('learn'); }} />;
   }
   if (screen === 'decks') return <Decks openAll={openAll} onExit={goHome} />;
   if (screen === 'rewards') return <Rewards openAll={openAll} onExit={goHome} />;
@@ -186,6 +207,7 @@ export function App() {
   }
   if (screen === 'stats') return <Stats best={best} share={state.settings.shareStats} onExit={goHome} />;
   if (screen === 'notes') return <Notes onExit={goHome} />;
+  if (screen === 'guide') return <Guide settings={state.settings} onGo={fromGuide} onExit={goHome} />;
   if (screen === 'lobby') return <Lobby settings={state.settings} onSettings={onSettings} code={joinCode()} onSeated={sit} onBig={sitBig} onExit={goHome} />;
   if (screen === 'table' && table) {
     return <TableGame key={table.code} table={table} settings={state.settings} onSettings={onSettings} onHome={goHome} />;
@@ -202,7 +224,7 @@ export function App() {
       <Home settings={state.settings} saved={state.session} best={best} onSettings={onSettings}
         onNew={state.settings.players > 2 ? newBig : newGame} onContinue={() => setScreen('game')}
         big={savedBig} onContinueBig={() => { setBig(savedBig); setScreen('big'); }} onPractice={setScreen}
-        learning={lesson !== ''} onLesson={(id) => { setLesson(id); setScreen('lesson'); }}
+        start={homeAt} onGuide={() => setScreen('guide')} onNamed={() => setNamed((n) => n + 1)} onLesson={(id) => { setLesson(id); setScreen('lesson'); }}
         onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
         onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} onRewards={() => setScreen('rewards')}
         onTestGame={(made) => { dispatch({ type: 'load', session: made }); setScreen('game'); }} onTestBig={(made) => { setBig(made); setScreen('big'); }} />

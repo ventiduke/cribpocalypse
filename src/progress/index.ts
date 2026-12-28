@@ -55,6 +55,8 @@ export interface Progress {
   lessons: string[];
   /** The last few games that have paid, so none pays twice. */
   games: string[];
+  /** Games won, by the computer's level (`online` for friends). They open the harder levels. */
+  wins: Record<string, number>;
   /** How many steps the player has been shown as reached. */
   seen: number;
 }
@@ -64,6 +66,8 @@ export interface Earned {
   lines: { text: string; points: number }[];
   /** Steps reached by it. */
   steps: Step[];
+  /** Difficulty levels opened by it. */
+  levels: string[];
 }
 
 export const FEATS = data.feats as unknown as Feat[];
@@ -79,7 +83,18 @@ export const TRACK: Step[] = (data.track as unknown as ({ cost: number } & Parti
   return { number: i + 1, at: sum, reward: { kind, id: step[kind]! } };
 });
 
-export const newProgress = (): Progress => ({ points: 0, feats: [], lessons: [], games: [], seen: 0 });
+export const newProgress = (): Progress => ({ points: 0, feats: [], lessons: [], games: [], wins: {}, seen: 0 });
+
+/** A difficulty level that has to be opened: win this many games against the one before. */
+export interface LevelLock { level: string; beat: string; wins: number }
+export const LEVEL_LOCKS: LevelLock[] = data.levels;
+
+/** What opens this level, and how far along that is. Null if it is open. */
+export function levelLock(level: string, wins: Record<string, number>): (LevelLock & { done: number }) | null {
+  const lock = LEVEL_LOCKS.find((l) => l.level === level);
+  const done = lock ? wins[lock.beat] ?? 0 : 0;
+  return lock && done < lock.wins ? { ...lock, done } : null;
+}
 
 /** How many steps have been reached. */
 export const stepsReached = (points: number): number => TRACK.filter((step) => step.at <= points).length;
@@ -126,6 +141,7 @@ export function earn(before: Progress, doing: Doing): { progress: Progress; earn
     if (!doing.id || before.games.includes(doing.id)) return null;
     facts = doing.facts;
     progress.games = [...before.games, doing.id].slice(-20);
+    if (facts.won && facts.level) progress.wins = { ...before.wins, [facts.level]: (before.wins[facts.level] ?? 0) + 1 };
     lines.push({ text: 'Game finished', points: data.points.finish });
     const win = (data.points.win as Record<string, number>)[facts.level ?? ''] ?? 0;
     if (facts.won && win > 0) lines.push({ text: 'You won', points: win });
@@ -145,5 +161,8 @@ export function earn(before: Progress, doing: Doing): { progress: Progress; earn
   if (lines.length === 0) return null;
   const points = lines.reduce((total, line) => total + line.points, 0);
   progress.points = before.points + points;
-  return { progress, earned: { points, lines, steps: TRACK.slice(stepsReached(before.points), stepsReached(progress.points)) } };
+  return { progress, earned: {
+    points, lines, steps: TRACK.slice(stepsReached(before.points), stepsReached(progress.points)),
+    levels: LEVEL_LOCKS.filter(({ level }) => levelLock(level, before.wins) && !levelLock(level, progress.wins)).map(({ level }) => level),
+  } };
 }

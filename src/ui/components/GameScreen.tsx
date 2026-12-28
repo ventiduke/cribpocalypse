@@ -12,7 +12,7 @@ import { scoringWith } from '../hints';
 import { TableAction } from '../../online';
 import { Session, SessionAction, countingIds, cutForDealAction, matchOf, nameOf } from '../session';
 import { sfx, setSoundEnabled } from '../sound';
-import { AUGMENT_SECONDS, SPEED_FACTOR, Settings } from '../storage';
+import { AUGMENT_SECONDS, SPEED_FACTOR, Settings, loadName } from '../storage';
 import { Board } from './Board';
 import { CardView } from './Card';
 import { CountRing } from './CountRing';
@@ -158,6 +158,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
   /** Play at a shared table has stopped: someone ended it, or it ran out of time. */
   const stopped = net ? net.ended !== null || net.closed : false;
   const otherName = net?.opponent || tr('Your opponent');
+  const [myName] = useState(loadName);
   /** Stopped with the game unfinished. A finished game keeps its result on screen instead. */
   const cutShort = stopped && !(game.phase === 'gameOver' && !counting);
 
@@ -467,7 +468,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
     return (
       <div className={`badge p${player}`}>
         <span className="dot" style={{ background: PEG_COLORS[player] }} />
-        <span className="who">{player !== me && net?.opponent ? net.opponent : nameOf(player, me)}</span>
+        <span className="who">{player !== me && net?.opponent ? net.opponent : player === me && myName ? myName : nameOf(player, me)}</span>
         {player !== me && net && net.present !== null && (
           <span className={`presence ${net.present ? 'here' : 'away'}`}>{net.present ? tr('here') : tr('away')}</span>
         )}

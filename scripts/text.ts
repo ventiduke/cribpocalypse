@@ -28,8 +28,8 @@ const isNode = (x: unknown): x is Node => typeof x === 'object' && x !== null &&
 
 /** Attributes that hold no words for a player. */
 const NOT_WORDS = /^(className|d|points|viewBox|style|type|role|transform|key|id|stroke\w*|fill\w*|clip\w*|data-.*|show|htmlFor|auto\w*|inputMode|scope|aria-live|aria-hidden|aria-labelledby|where|drill|preserveAspectRatio|x\w?|y\w?|href|src|rel|to|kind)$/;
-/** Files that show nothing to a player: the look of things, storage, and what is for the owner and testers only (playtest notes, testing tools). */
-const NOT_SHOWN = /\/(Notes\.tsx|[Tt]esting\.tsx?|look\.ts|flip\.ts|sound\.ts|storage\.ts|build\.ts|native\.ts|update\.ts|report\.ts|profile\.ts|vite-env\.d\.ts)$/;
+/** Files that show nothing to a player: the look of things, storage, and what is for the owner and testers only (playtest notes, testing tools, the testers' guide). */
+const NOT_SHOWN = /\/(Notes\.tsx|Guide\.tsx|survey\.ts|[Tt]esting\.tsx?|look\.ts|flip\.ts|sound\.ts|storage\.ts|build\.ts|native\.ts|update\.ts|report\.ts|profile\.ts|vite-env\.d\.ts)$/;
 /** Said as it is in every language, or never shown. */
 const AS_IT_IS = new Set(['Cribpocalypse', 'Enter', 'Escape', 'Backspace', 'Home', 'End', 'MacIntel', 'no free code']);
 const wordy = (text: string) => !AS_IT_IS.has(text) && (/^[^\w]*[A-Z][^A-Z]*[a-z]/.test(text) || /[a-z] [a-z]/.test(text));

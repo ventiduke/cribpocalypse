@@ -6,7 +6,8 @@ import { TRACK, stepsReached } from '../src/progress';
 import { loadProgress, payBig, payGame } from '../src/ui/progress';
 import { gameReport } from '../src/ui/report';
 import { DEFAULT_SETTINGS, saveDecks } from '../src/ui/storage';
-import { gameHolding, givePoints, madeBig, madeGame, makeNew } from '../src/ui/testing';
+import { levelsOpen } from '../src/ui/levels';
+import { gameHolding, giveLevel, givePoints, madeBig, madeGame, makeNew } from '../src/ui/testing';
 
 const settings = { ...DEFAULT_SETTINGS, level: 'easy' as const };
 const deck = STARTER_DECK.cards;
@@ -65,13 +66,27 @@ describe('testing tools', () => {
     expect(loadProgress().points).toBe(0);
   });
 
+  test('difficulty levels can be opened one at a time, and locked again', () => {
+    expect([...levelsOpen(false)]).toEqual(['easy']);
+    giveLevel('next');
+    expect([...levelsOpen(false)]).toEqual(['easy', 'medium']);
+    giveLevel('next');
+    giveLevel('next');
+    expect([...levelsOpen(false)]).toEqual(['easy', 'medium', 'hard']);
+    giveLevel('none');
+    expect([...levelsOpen(false)]).toEqual(['easy']);
+    expect(levelsOpen(true).size).toBe(3);
+  });
+
   test('a phone made new forgets the player, but not notes that are still to be sent', () => {
     givePoints(100);
     saveDecks({ active: 1, decks: [deck] });
     kept.set('cribpocalypse:v2', '{}');
     kept.set('cribpocalypse:outbox:v1', '[]');
     kept.set('someone-elses', 'x');
+    kept.set('cribpocalypse:name', 'Ann');
+    kept.set('cribpocalypse:survey:v1', '{}');
     makeNew();
-    expect([...kept.keys()].sort()).toEqual(['cribpocalypse:outbox:v1', 'someone-elses']);
+    expect([...kept.keys()].sort()).toEqual(['cribpocalypse:outbox:v1', 'cribpocalypse:survey:v1', 'someone-elses']);
   });
 });

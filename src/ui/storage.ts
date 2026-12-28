@@ -42,7 +42,7 @@ export interface Settings {
 export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fast: 7 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  level: 'medium', players: 2, speed: 'normal', sound: true, buzz: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
+  level: 'easy', players: 2, speed: 'normal', sound: true, buzz: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
   look: lookOf(DEFAULT_THEME), motion: true, openAll: false, allCards: false, language: '',
 };
 
@@ -51,6 +51,8 @@ export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast:
 export interface AppState {
   settings: Settings;
   session: Session | null;
+  /** The easiest level the computer has played the game at so far. What a win is worth goes by that. */
+  easiest?: AiLevel;
 }
 
 const KEY = 'cribpocalypse:v2';
@@ -87,7 +89,7 @@ export function loadApp(): AppState {
         session.aug = { ...emptyPiles(session.game.config.players), ...session.aug };
         session.aug.config = { ...DEFAULT_AUGMENT_CONFIG, ...session.aug.config };
       }
-      return { settings, session };
+      return { settings, session, easiest: session ? saved.easiest : undefined };
     }
   } catch {
     // A broken save is not worth crashing for: start fresh.
@@ -200,24 +202,38 @@ export function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647;
 }
 
-/** The name a tester gave, remembered for the feedback form and for a shared table. */
-const NAME_KEY = 'cribpocalypse:tester';
+/** What the player is called. Friends at a table and everyone on the leaderboards can see it. */
+const NAME_KEY = 'cribpocalypse:name';
+/** Older builds kept a name for the leaderboards alone. It was public already, so it carries over. */
+const BOARD_NAME_KEY = 'cribpocalypse:board-name';
+/** The name on playtest notes, where it is not the player's own. Only the owner sees it. */
+const NOTE_NAME_KEY = 'cribpocalypse:tester';
 
-export function loadName(): string {
+function kept(key: string): string | null {
   try {
-    return localStorage.getItem(NAME_KEY) ?? '';
+    return localStorage.getItem(key);
   } catch {
-    return '';
+    return null;
   }
 }
 
-export function saveName(name: string): void {
+function keep(key: string, value: string): void {
   try {
-    localStorage.setItem(NAME_KEY, name.trim());
+    localStorage.setItem(key, value);
   } catch {
-    // The name is a convenience.
+    // A name is a convenience.
   }
 }
+
+export const loadName = (): string => kept(NAME_KEY) ?? kept(BOARD_NAME_KEY) ?? '';
+export const saveName = (name: string): void => keep(NAME_KEY, name.replace(/\s+/g, ' ').trim());
+/** Whether the player has been asked for a name. An empty one is an answer too. */
+export const nameAsked = (): boolean => (kept(NAME_KEY) ?? kept(BOARD_NAME_KEY)) !== null;
+/** What to offer when asking: the name there is, or the one given on a note. It is not public until the player saves it. */
+export const suggestedName = (): string => loadName() || (kept(NOTE_NAME_KEY) ?? '').slice(0, 20);
+
+export const loadNoteName = (): string => loadName() || (kept(NOTE_NAME_KEY) ?? '');
+export const saveNoteName = (name: string): void => keep(NOTE_NAME_KEY, name.trim());
 
 /** A table this device has sat at. */
 export interface KnownTable {
@@ -285,25 +301,6 @@ export function markReported(gameId: string): void {
     localStorage.setItem(REPORTED_KEY, gameId);
   } catch {
     // Without storage the outbox still refuses to queue the same game twice.
-  }
-}
-
-/** The name a player has chosen to show on the boards. Kept apart from the tester name: it is public. */
-const BOARD_NAME_KEY = 'cribpocalypse:board-name';
-
-export function loadBoardName(): string {
-  try {
-    return localStorage.getItem(BOARD_NAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveBoardName(name: string): void {
-  try {
-    localStorage.setItem(BOARD_NAME_KEY, name.replace(/\s+/g, ' ').trim());
-  } catch {
-    // The boards show the player without a name.
   }
 }
 

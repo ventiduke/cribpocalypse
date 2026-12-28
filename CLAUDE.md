@@ -25,7 +25,7 @@ site plus a Firebase project.
 | `data/augments/` | One JSON file per augment. Numbers live here, not in code |
 | `data/decks.json` | How decks are built, the first deck, the computer's decks |
 | `data/lessons.json`, `src/ui/lessons.ts` | The lessons: cards and words, and what makes a step end |
-| `data/progress.json`, `src/progress/` | The track of rewards, points and feats |
+| `data/progress.json`, `src/progress/` | The track of rewards, points and feats, and the wins that open each difficulty level |
 | `src/ai/` | Computer players. They see only what a player could see |
 | `src/text/`, `data/text/` | The words on the screen, in fourteen languages. The English is in the code and the data |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
@@ -34,6 +34,7 @@ site plus a Firebase project.
 | `android/`, `capacitor.config.json`, `src/ui/native.ts` | The phone app: the same built game in an Android shell. Back button, vibration |
 | `src/theme/`, `data/themes/` | Looks and sounds as data |
 | `data/boards/`, `art/boards/` | Board shapes: an outline, and the line the pegs follow. `python scripts/board.py <id>` makes the picture, in Blender |
+| `data/testers.json`, `src/ui/components/Guide.tsx` | The testers' guide and its questions, in English only. The link to send ends in `#testers`. Goes when the testing tools do |
 | `src/ui/testing.ts` | Testing tools, under Settings: made-up games, points, reset. Off for the stores |
 | `sim/` | The simulator |
 | `docs/plans/03-next-plan.md` | The current plan. 01 and 02 are the older ones |

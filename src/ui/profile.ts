@@ -1,9 +1,9 @@
-// Keeps this device's entry on the boards up to date: its chosen name and
+// Keeps this device's entry on the boards up to date: its player's name and
 // practice bests. Sent only when it has changed, and only while the player
 // shares stats.
 
 import { saveProfile } from '../cloud';
-import { PracticeBest, loadBoardName, markProfileSent, profileSent } from './storage';
+import { PracticeBest, loadName, markProfileSent, profileSent } from './storage';
 
 /** How long to leave a profile the server has not taken before offering it again. */
 const RETRY_MS = 5 * 60 * 1000;
@@ -15,7 +15,7 @@ export type ProfileSync = 'sent' | 'waiting' | 'idle';
 
 export function syncProfile(best: PracticeBest, share: boolean, now = Date.now()): Promise<ProfileSync> {
   if (!share) return Promise.resolve('idle');
-  const profile = { name: loadBoardName(), count: best.count, discard: best.discard };
+  const profile = { name: loadName(), count: best.count, discard: best.discard };
   const sent = profileSent();
   // Nothing to show yet. Once something has been sent, an empty profile is a change like any other:
   // it is how a name is taken back.
