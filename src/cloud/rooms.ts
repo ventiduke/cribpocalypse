@@ -18,7 +18,7 @@ export interface RoomInfo {
   guestName: string;
   seed: number;
   augments: boolean;
-  /** Which build of the game opened it. Two builds may deal different cards from one seed. */
+  /** The rules the game that opened it plays by (RULES in ui/build.ts). Others may deal different cards from one seed. */
   build: string;
   /** When the server stored it, in milliseconds, or 0 if not known yet. */
   createdAt: number;
