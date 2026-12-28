@@ -13,7 +13,7 @@ export function InstallButton() {
   if (!installable && !byHand) return null;
   return (
     <>
-      <button type="button" className="install-button" onClick={() => { if (installable) void install(); else setOpen(true); }}>{tr('Install')}</button>
+      <button type="button" className="install-button" onClick={() => { if (byHand) setOpen(true); else void install(); }}>{tr('Install')}</button>
       {open && (
         <Sheet label={tr('Put the game on your Home Screen')} className="install-sheet" onClose={() => setOpen(false)}>
           <h2>{tr('Put the game on your Home Screen')}</h2>
