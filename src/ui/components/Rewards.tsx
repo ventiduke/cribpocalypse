@@ -6,7 +6,7 @@ import { Earned, FEATS, Step, TRACK, stepsReached, towards } from '../../progres
 import { lookOf } from '../../theme';
 import { sharedPicture } from '../look';
 import { loadProgress, rewardText, saveProgress } from '../progress';
-import { AugmentPreview, ComesAt, LookPreview } from './Preview';
+import { AugmentPreview, ComesAt, LookPreview, Meter } from './Preview';
 import { Scene } from './Scene';
 import { AugmentArt } from './panels';
 
@@ -57,7 +57,7 @@ export function RewardsButton({ onClick }: { onClick: () => void }) {
       <Pin name={fresh > 0 ? 'chest' : 'star'} />
       <span>
         <b>{fresh > 0 ? `${fresh} new` : 'Rewards'}</b>
-        <i><i style={{ width: next ? `${(next.done / next.of) * 100}%` : '100%' }} /></i>
+        <Meter done={next?.done ?? 1} of={next?.of ?? 1} />
       </span>
     </button>
   );
@@ -82,10 +82,7 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
       <header className="decks-head">
         <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
         <p className="rewards-points"><Pin name="star" /><b>{points}</b> points</p>
-        <div className="rewards-next">
-          {next ? <><span>{next.of - next.done} more for step {next.step.number}</span><i><i style={{ width: `${(next.done / next.of) * 100}%` }} /></i></>
-            : <span>Every reward is yours.</span>}
-        </div>
+        <Meter done={next?.done ?? 1} of={next?.of ?? 1} />
       </header>
       <div className="decks-body">
         {openAll && <p className="muted small">Everything is unlocked on this device, for testing. To play for it like a new player, turn that off in Settings.</p>}

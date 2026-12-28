@@ -9,13 +9,18 @@ import { sharedPicture } from '../look';
 import { Scene, Tab } from './Scene';
 import { AugmentCard, Sheet } from './panels';
 
+/** How far along something is, without numbers to read. */
+export function Meter({ done, of }: { done: number; of: number }) {
+  const share = Math.min(100, Math.max(0, (done / of) * 100));
+  return <span className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}><i style={{ width: `${share}%` }} /></span>;
+}
+
 /** When something locked will be the player's. */
 export function ComesAt({ step, points }: { step: Step | undefined; points: number }) {
   if (!step) return null;
-  const more = step.at - points;
   return (
     <p className="comes-at"><img className="pin" src={sharedPicture('lock')} alt="Locked." />
-      <span>Yours at step {step.number}{more > 0 && <>, {more} more {more === 1 ? 'point' : 'points'}</>}</span>
+      <span>Step {step.number}</span><Meter done={points} of={step.at} />
     </p>
   );
 }
