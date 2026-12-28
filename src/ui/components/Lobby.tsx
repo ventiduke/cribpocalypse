@@ -5,7 +5,7 @@ import { cardsOwned } from '../progress';
 import {
   CODE_LENGTH, NAME_LIMIT, TABLE_LIFE_MS, TURN_TIMERS, cleanCode, cleanName, cleanTimer, isCode, tableClosed, tableCode,
 } from '../../online';
-import { BUILD } from '../build';
+import { RULES } from '../build';
 import {
   Settings, closedTables, loadName, loadTables, openDeck, openTableOf, playDeck, randomSeed, saveName, saveTables, withEnded, withTable,
 } from '../storage';
@@ -113,7 +113,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
       const fresh = tableCode();
       try {
         if (await service.create(fresh, {
-          name: cleanName(name), deck: deckFor(kind), size: settings.players, level: settings.level, kind, seed: randomSeed(), build: BUILD,
+          name: cleanName(name), deck: deckFor(kind), size: settings.players, level: settings.level, kind, seed: randomSeed(), build: RULES,
         }) === 'taken') continue;
       } catch (e) {
         throw classify(e).failure === 'denied' ? new BigRefused() : e;
@@ -131,7 +131,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
     const table = await service.find(wanted).catch((e: unknown) => { if (classify(e).failure === 'denied') return null; throw e; });
     if (!table) return false;
     if (tableClosed(table.createdAt, Date.now())) setError(tr('Table {code} has closed. Open a new one.', { code: wanted }));
-    else if (!table.uids.includes(service.uid) && table.build !== BUILD) setError(tr('Your phones have different versions of the game. Reload it on each, then open a new table.'));
+    else if (!table.uids.includes(service.uid) && table.build !== RULES) setError(tr('One of your phones has an older version of the game. Reload the website, or update the app, then open a new table.'));
     else if (!table.uids.includes(service.uid) && await service.join(wanted, cleanName(name), deckFor(table.kind)) === 'full') setError(tr('That table is full, or its game has begun.'));
     else {
       saveTables(withTable(loadTables(), wanted, table.createdAt || Date.now()));
@@ -144,7 +144,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
     saveName(name);
     for (let attempt = 0; attempt < 6; attempt++) {
       const fresh = tableCode();
-      const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: BUILD, timer };
+      const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: RULES, timer };
       let result: 'ok' | 'taken';
       try {
         result = await service.create(fresh, room);
@@ -189,8 +189,8 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
       return;
     }
     if (room.guest !== service.uid) {
-      if (!room.guest && room.build !== BUILD) {
-        if (alive.current) setError(tr('Your two phones have different versions of the game. Reload it on both, then open a new table.'));
+      if (!room.guest && room.build !== RULES) {
+        if (alive.current) setError(tr('One of your phones has an older version of the game. Reload the website, or update the app, then open a new table.'));
         return;
       }
       if (room.guest || await service.join(wanted, cleanName(name)) === 'full') {
