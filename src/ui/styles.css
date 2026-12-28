@@ -697,6 +697,8 @@ button.card:disabled { opacity: 1; }
   min-height: 100dvh; display: grid; place-items: center; padding: 16px;
   background: var(--backdrop-home);
 }
+/* Where there is a lot to read, the theme's picture is seen through its panel colour, which its text is made to stand out from. */
+.home:not(.title), .practice { background: linear-gradient(rgb(var(--panel-rgb) / 0.88), rgb(var(--panel-rgb) / 0.88)), var(--backdrop-home); }
 .home-card { width: 100%; display: grid; justify-items: center; text-align: center; }
 .home h1 { font-size: clamp(2.2rem, 11vw, 3.2rem); color: var(--text); text-shadow: 0 3px 0 rgb(var(--shade-rgb) / 0.35); }
 .tagline { color: var(--muted); max-width: 30ch; }
@@ -1071,7 +1073,6 @@ button.card:disabled { opacity: 1; }
   height: 100dvh; margin: 0 auto;
   padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   display: grid;
-  background: var(--backdrop-home);
 }
 .practice:has(.drill-results) { place-items: center; grid-template-rows: 1fr; grid-template-areas: none; }
 .drill-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
