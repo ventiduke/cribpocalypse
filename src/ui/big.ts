@@ -7,6 +7,7 @@ import { seedRng, shuffle } from '../engine/rng';
 import { itemText } from '../engine/scoring';
 import { BigConfig, BigState, COMPUTER_NAMES, placeOf } from '../big';
 import { Settings } from './storage';
+import { tr, trData, trLabel } from '../text';
 
 export interface BigGameSaved {
   id: string;
@@ -52,27 +53,27 @@ export function tell(state: BigState, before: BigState, me: number, nameOf: (sea
     if (group >= 0 && group !== mine) continue;
     switch (e.type) {
       case 'score':
-        if (e.source === 'pegging' || e.source === 'heels') said = { seat: seatOf(e.player), text: `${e.items.map((i) => i.label).join(' + ')} for ${e.points}`, tone: 'score' };
+        if (e.source === 'pegging' || e.source === 'heels') said = { seat: seatOf(e.player), text: tr('{what} for {points}', { what: e.items.map((i) => trLabel(i.label)).join(' + '), points: e.points }), tone: 'score' };
         break;
-      case 'go': said = { seat: seatOf(e.player), text: 'Go', tone: 'go' }; break;
-      case 'augmentDrawn': if (seatOf(e.player) === me) said = { seat: me, text: `Drew ${augmentDef(e.id).name}`, tone: 'augment' }; break;
-      case 'cribOwner': detail(seatOf(e.player) === me ? 'The crib counts for you this round.' : `The crib counts for ${nameOf(seatOf(e.player))} this round.`); break;
+      case 'go': said = { seat: seatOf(e.player), text: tr('Go'), tone: 'go' }; break;
+      case 'augmentDrawn': if (seatOf(e.player) === me) said = { seat: me, text: tr('Drew {name}', { name: trData(augmentDef(e.id).name) }), tone: 'augment' }; break;
+      case 'cribOwner': detail(seatOf(e.player) === me ? tr('The crib counts for you this round.') : tr('The crib counts for {name} this round.', { name: nameOf(seatOf(e.player)) })); break;
       case 'starter':
-        if (e.extra) detail(`A second starter: ${cardText(e.card)}.`);
-        else if (e.redraw) detail(`The starter here is now ${cardText(e.card)}, not ${cardText(e.replaced!)}.`);
+        if (e.extra) detail(tr('A second starter: {card}.', { card: cardText(e.card) }));
+        else if (e.redraw) detail(tr('The starter here is now {card}, not {card2}.', { card: cardText(e.card), card2: cardText(e.replaced!) }));
         break;
-      case 'peeked': detail(seatOf(e.player) === me ? `You saw the ${cardText(e.card)}.` : seatOf(e.of) === me ? 'They saw one of your cards.' : 'They saw a card.'); break;
-      case 'cardSwapped': if (seatOf(e.player) === me) detail(`You swapped the ${cardText(e.from)} for the ${cardText(e.to)}.`); break;
+      case 'peeked': detail(seatOf(e.player) === me ? tr('You saw the {card}.', { card: cardText(e.card) }) : seatOf(e.of) === me ? tr('They saw one of your cards.') : tr('They saw a card.')); break;
+      case 'cardSwapped': if (seatOf(e.player) === me) detail(tr('You swapped the {card} for the {card2}.', { card: cardText(e.from), card2: cardText(e.to) })); break;
       case 'cardMoved': {
         const from = seatOf(e.from);
         const to = seatOf(e.to);
         const pending = before.groups[group]?.match.aug.pending;
         if (pending) {
           // The card coming back. Only the two of them know which cards they were.
-          played = { seat: from, augment: pending.id, detail: from === me ? `You took the ${cardText(pending.taken)} and gave back the ${cardText(e.card)}.`
-            : to === me ? `Took your ${cardText(pending.taken)} and gave you the ${cardText(e.card)}.` : `${nameOf(from)} and ${nameOf(to)} swapped a card.` };
-        } else if (to === me) detail(`You took the ${cardText(e.card)}. Choose a card to give back.`);
-        else if (from === me) detail(`Took your ${cardText(e.card)}.`);
+          played = { seat: from, augment: pending.id, detail: from === me ? tr('You took the {card} and gave back the {card2}.', { card: cardText(pending.taken), card2: cardText(e.card) })
+            : to === me ? tr('Took your {card} and gave you the {card2}.', { card: cardText(pending.taken), card2: cardText(e.card) }) : tr('{name} and {name2} swapped a card.', { name: nameOf(from), name2: nameOf(to) }) };
+        } else if (to === me) detail(tr('You took the {card}. Choose a card to give back.', { card: cardText(e.card) }));
+        else if (from === me) detail(tr('Took your {card}.', { card: cardText(e.card) }));
         break;
       }
       default: break;

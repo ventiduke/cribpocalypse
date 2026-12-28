@@ -4,9 +4,10 @@ import { BUILD } from '../build';
 import { Session } from '../session';
 import { Settings, loadName, saveName } from '../storage';
 import { Sheet } from './panels';
+import { msg, tr, trData } from '../../text';
 
 const KINDS: readonly (readonly [FeedbackKind, string])[] = [
-  ['bug', 'Bug'], ['idea', 'Idea'], ['balance', 'Balance'], ['other', 'Other'],
+  ['bug', msg('Bug')], ['idea', msg('Idea')], ['balance', msg('Balance')], ['other', msg('Other')],
 ];
 
 /** What goes with a note so it can be acted on: where the player was and what the game looked like. */
@@ -69,43 +70,42 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
 
   if (state === 'sent' || state === 'saved') {
     return (
-      <Sheet label="Feedback" className="feedback" onClose={onClose}>
-        <h2>{state === 'sent' ? 'Thanks, got it' : 'Saved for later'}</h2>
+      <Sheet label={tr('Feedback')} className="feedback" onClose={onClose}>
+        <h2>{state === 'sent' ? tr('Thanks, got it') : tr('Saved for later')}</h2>
         <p className="muted">
           {state === 'sent'
-            ? 'Your note has been sent.'
-            : 'Your note could not be sent just now. It is saved on this device and will go the next time the game opens with a connection.'}
+            ? tr('Your note has been sent.')
+            : tr('Your note could not be sent just now. It is saved on this device and will go the next time the game opens with a connection.')}
         </p>
         <div className="row">
-          <button type="button" className="btn primary" onClick={onClose}>Close</button>
+          <button type="button" className="btn primary" onClick={onClose}>{tr('Close')}</button>
         </div>
       </Sheet>
     );
   }
 
   return (
-    <Sheet label="Feedback" className="feedback form" onClose={state === 'sending' ? undefined : onClose}>
-      <h2>Send feedback</h2>
-      <div className="segmented" role="radiogroup" aria-label="Kind of note">
+    <Sheet label={tr('Feedback')} className="feedback form" onClose={state === 'sending' ? undefined : onClose}>
+      <h2>{tr('Send feedback')}</h2>
+      <div className="segmented" role="radiogroup" aria-label={tr('Kind of note')}>
         {KINDS.map(([value, label]) => (
           <button key={value} type="button" role="radio" aria-checked={value === kind}
-            className={value === kind ? 'on' : ''} onClick={() => setKind(value)}>{label}</button>
+            className={value === kind ? 'on' : ''} onClick={() => setKind(value)}>{trData(label)}</button>
         ))}
       </div>
       <textarea ref={box} className="note" rows={5} maxLength={FEEDBACK_LIMITS.text} value={text}
-        aria-label="Your note" placeholder="What happened, or what would make it better?"
+        aria-label={tr('Your note')} placeholder={tr('What happened, or what would make it better?')}
         onChange={(e) => setText(e.target.value)} />
       <input className="note-name" type="text" maxLength={FEEDBACK_LIMITS.name} value={name}
-        aria-label="Your name" placeholder="Your name (optional)" autoComplete="nickname"
+        aria-label={tr('Your name')} placeholder={tr('Your name (optional)')} autoComplete="nickname"
         onChange={(e) => setName(e.target.value)} />
       <p className="muted small">
-        Sent with your note: where you are in the game, its seed, scores and latest log lines, your augments,
-        screen size and browser.
+        {tr('Sent with your note: where you are in the game, its seed, scores and latest log lines, your augments, screen size and browser.')}
       </p>
       <div className="row">
-        <button type="button" className="btn" onClick={onClose} disabled={state === 'sending'}>Cancel</button>
+        <button type="button" className="btn" onClick={onClose} disabled={state === 'sending'}>{tr('Cancel')}</button>
         <button type="button" className="btn primary" onClick={send} disabled={!text.trim() || state === 'sending'}>
-          {state === 'sending' ? 'Sending…' : 'Send'}
+          {state === 'sending' ? tr('Sending…') : tr('Send')}
         </button>
       </div>
     </Sheet>

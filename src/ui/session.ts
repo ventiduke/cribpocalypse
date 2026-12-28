@@ -10,7 +10,8 @@ import { Card, cardText } from '../engine/cards';
 import { GameEvent, GameState, cutForDealPack, teamOf } from '../engine/game';
 import { RngState, nextInt, seedRng } from '../engine/rng';
 import { GameTally, newTally, tallyStep } from '../stats';
-import { ScoreItem, itemText } from '../engine/scoring';
+import { ScoreItem } from '../engine/scoring';
+import { tr, trData, trLabel, trn } from '../text';
 
 /** The player's seat in a game against the AI. Across two phones the second player sits in seat 1: see `Session.me`. */
 export const HUMAN = 0;
@@ -131,11 +132,13 @@ export function newSession(
   };
 }
 
-export const nameOf = (player: number, me = HUMAN) => (player === me ? 'You' : 'Opponent');
-export const possessive = (player: number, me = HUMAN) => (player === me ? 'Your' : "Opponent's");
+export const nameOf = (player: number, me = HUMAN) => (player === me ? tr('You') : tr('Opponent'));
+export const cribOf = (player: number, me = HUMAN) => (player === me ? tr('Your crib') : tr("Opponent's crib"));
+/** The heading over a counted hand or crib. */
+export const countOf = (player: number, what: 'hand' | 'crib', me = HUMAN) => (what === 'crib' ? cribOf(player, me) : player === me ? tr('Your hand') : tr("Opponent's hand"));
 
 function describeItems(items: ScoreItem[]): string {
-  return items.map((i) => i.label).join(' + ');
+  return items.map((i) => trLabel(i.label)).join(' + ');
 }
 
 /** A pegging score for the log. What an augment added is given its own amount, so a doubled double can be followed. */
@@ -144,15 +147,15 @@ function describePeg(items: ScoreItem[]): string {
   const added = items.filter((i) => i.augment);
   if (added.length === 0 || own.length === 0) return describeItems(items);
   const base = own.reduce((sum, i) => sum + i.points, 0);
-  return `${describeItems(own)} for ${base}, ${added.map((i) => `${i.label} +${i.points}`).join(', ')}`;
+  return [tr('{what} for {points}', { what: describeItems(own), points: base }), ...added.map((i) => `${trLabel(i.label)} +${i.points}`)].join(', ');
 }
 
 /** A short call-out for a pegging score: what was made, how many times over, and the points. */
 function calloutText(items: ScoreItem[], points: number): string {
   const own = items.filter((i) => !i.augment);
   const base = own.reduce((sum, i) => sum + i.points, 0);
-  if (own.length === items.length || base === 0 || points % base !== 0) return `${describeItems(items)} for ${points}`;
-  return `${describeItems(own)} ×${points / base} for ${points}`;
+  if (own.length === items.length || base === 0 || points % base !== 0) return tr('{what} for {points}', { what: describeItems(items), points });
+  return tr('{what} for {points}', { what: `${describeItems(own)} ×${points / base}`, points });
 }
 
 /** Folds one step's events into the log, stats and callouts. */
@@ -160,8 +163,6 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
   const log = (entry: Omit<LogEntry, 'id'>) => s.log.push({ id: s.nextId++, ...entry });
   const me = s.me;
   const them = 1 - me;
-  const name = (player: number) => nameOf(player, me);
-  const verb = (player: number, you: string, they: string) => (player === me ? you : they);
   /** The augment played in this step, if any. */
   const step: { played: Announcement | null } = { played: null };
   for (const e of events) {
@@ -169,56 +170,56 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'cutForDeal':
         log({
           kind: 'info',
-          text: `Cut for deal: you ${cardText(e.cuts[me])}, opponent ${cardText(e.cuts[them])}. ${
-            e.dealer === me ? 'You deal' : 'Opponent deals'} first.`,
+          text: e.dealer === me ? tr('Cut for deal: you {card}, opponent {card2}. You deal first.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) })
+            : tr('Cut for deal: you {card}, opponent {card2}. Opponent deals first.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) }),
         });
         break;
       case 'cutTie':
         log({
           kind: 'info',
-          text: `Cut for deal: you ${cardText(e.cuts[me])}, opponent ${cardText(e.cuts[them])}. A tie: cut again.`,
+          text: tr('Cut for deal: you {card}, opponent {card2}. A tie: cut again.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) }),
         });
         break;
       case 'dealt':
         s.roundStats = [emptyRound(), emptyRound()];
         s.callouts = [null, null];
-        log({ kind: 'round', text: `Round ${e.round} · ${possessive(e.dealer, me).toLowerCase()} crib` });
+        log({ kind: 'round', text: `${tr('Round {round}', { round: e.round })} · ${cribOf(e.dealer, me)}` });
         break;
       case 'discarded':
         log({
           kind: 'info', player: e.player,
           text: e.player === me
-            ? `You threw ${e.cards.map(cardText).join(' ')} to the crib.`
-            : `Opponent threw ${e.cards.length} ${e.cards.length === 1 ? 'card' : 'cards'} to the crib.`,
+            ? tr('You threw {list} to the crib.', { list: e.cards.map(cardText).join(' ') })
+            : trn(e.cards.length, 'Opponent threw {n} card to the crib.', 'Opponent threw {n} cards to the crib.'),
         });
         break;
       case 'cribTopUp':
-        log({ kind: 'info', text: 'The crib is made up with a card from the pack.' });
+        log({ kind: 'info', text: tr('The crib is made up with a card from the pack.') });
         break;
       case 'cribOwner':
         if (step.played) {
           s.announcement = step.played = {
             ...step.played,
-            detail: e.player === me ? 'The crib counts for you this round.' : 'The crib counts for your opponent this round.',
+            detail: e.player === me ? tr('The crib counts for you this round.') : tr('The crib counts for your opponent this round.'),
           };
         }
-        log({ kind: 'info', player: e.player, text: `${possessive(e.player, me)} crib now.` });
+        log({ kind: 'info', player: e.player, text: e.player === me ? tr('The crib is yours now.') : tr("The crib is your opponent's now.") });
         break;
       case 'cardMoved': {
         const pending = before.aug.pending;
         if (pending) {
           // The card coming back: say what the whole swap was.
           const detail = pending.player === me
-            ? `You took the ${cardText(pending.taken)} and gave back the ${cardText(e.card)}.`
-            : `Took your ${cardText(pending.taken)} and gave you the ${cardText(e.card)}.`;
+            ? tr('You took the {card} and gave back the {card2}.', { card: cardText(pending.taken), card2: cardText(e.card) })
+            : tr('Took your {card} and gave you the {card2}.', { card: cardText(pending.taken), card2: cardText(e.card) });
           s.announcement = { id: s.nextId++, player: pending.player, augment: pending.id, detail };
           log({ kind: 'info', player: pending.player, text: detail });
         } else if (step.played) {
           s.announcement = step.played = {
             ...step.played,
             detail: e.to === me
-              ? `You took the ${cardText(e.card)}. Choose a card to give back.`
-              : `Took your ${cardText(e.card)}.`,
+              ? tr('You took the {card}. Choose a card to give back.', { card: cardText(e.card) })
+              : tr('Took your {card}.', { card: cardText(e.card) }),
           };
         }
         break;
@@ -226,36 +227,36 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'starter':
         if (e.extra) {
           if (step.played) {
-            s.announcement = step.played = { ...step.played, detail: `A second starter: ${cardText(e.card)}.` };
+            s.announcement = step.played = { ...step.played, detail: tr('A second starter: {card}.', { card: cardText(e.card) }) };
           }
-          log({ kind: 'info', text: `Second starter: ${cardText(e.card)}` });
+          log({ kind: 'info', text: tr('Second starter: {card}', { card: cardText(e.card) }) });
         } else if (e.redraw) {
           // Tell the table exactly what the recut changed.
           if (step.played) {
             s.announcement = step.played = {
               ...step.played,
               detail: e.cribOnly
-                ? `The crib's starter is now ${cardText(e.card)}.`
-                : `The starter is now ${cardText(e.card)}, not ${cardText(e.replaced!)}.`,
+                ? tr("The crib's starter is now {card}.", { card: cardText(e.card) })
+                : tr('The starter is now {card}, not {card2}.', { card: cardText(e.card), card2: cardText(e.replaced!) }),
             };
           }
           log({
             kind: 'info',
             text: e.cribOnly
-              ? `New starter for the crib: ${cardText(e.card)}`
-              : `New starter: ${cardText(e.card)} replaces ${cardText(e.replaced!)}`,
+              ? tr('New starter for the crib: {card}', { card: cardText(e.card) })
+              : tr('New starter: {card} replaces {card2}', { card: cardText(e.card), card2: cardText(e.replaced!) }),
           });
         } else {
-          log({ kind: 'info', text: `Starter: ${cardText(e.card)}` });
+          log({ kind: 'info', text: tr('Starter: {card}', { card: cardText(e.card) }) });
         }
         break;
       case 'augmentDrawn': {
-        const name = augmentDef(e.id).name;
-        const why = e.reason === 'zeroHand' ? ' for a hand that scored nothing' : '';
-        if (e.player === me) s.callouts[me] = { id: s.nextId++, text: `Drew ${name}`, tone: 'augment' };
+        const name = trData(augmentDef(e.id).name);
+        const comfort = e.reason === 'zeroHand';
+        if (e.player === me) s.callouts[me] = { id: s.nextId++, text: tr('Drew {name}', { name }), tone: 'augment' };
         log({
           kind: 'info', player: e.player,
-          text: e.player === me ? `You drew ${name}${why}.` : `Opponent drew an augment${why}.`,
+          text: e.player === me ? comfort ? tr('You drew {name} for a hand that scored nothing.', { name }) : tr('You drew {name}.', { name }) : comfort ? tr('Opponent drew an augment for a hand that scored nothing.') : tr('Opponent drew an augment.'),
         });
         break;
       }
@@ -263,27 +264,27 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         if (step.played) {
           s.announcement = step.played = {
             ...step.played,
-            detail: e.player === me ? `You saw the ${cardText(e.card)}.` : 'They saw one of your cards.',
+            detail: e.player === me ? tr('You saw the {card}.', { card: cardText(e.card) }) : tr('They saw one of your cards.'),
           };
         }
         log({
           kind: 'info', player: e.player,
-          text: e.player === me ? `You saw the ${cardText(e.card)} in your opponent's hand.` : 'Opponent saw one of your cards.',
+          text: e.player === me ? tr("You saw the {card} in your opponent's hand.", { card: cardText(e.card) }) : tr('Opponent saw one of your cards.'),
         });
         break;
       case 'cardSwapped':
         if (step.played && e.player === me) {
-          s.announcement = step.played = { ...step.played, detail: `You swapped the ${cardText(e.from)} for the ${cardText(e.to)}.` };
+          s.announcement = step.played = { ...step.played, detail: tr('You swapped the {card} for the {card2}.', { card: cardText(e.from), card2: cardText(e.to) }) };
         }
         log({
           kind: 'info', player: e.player,
-          text: e.player === me ? `You swapped the ${cardText(e.from)} for the ${cardText(e.to)}.` : 'Opponent swapped a card.',
+          text: e.player === me ? tr('You swapped the {card} for the {card2}.', { card: cardText(e.from), card2: cardText(e.to) }) : tr('Opponent swapped a card.'),
         });
         break;
       case 'augmentDropped':
         log({
           kind: 'info', player: e.player,
-          text: e.player === me ? `You dropped ${augmentDef(e.id).name}.` : 'Opponent dropped an augment.',
+          text: e.player === me ? tr('You dropped {name}.', { name: trData(augmentDef(e.id).name) }) : tr('Opponent dropped an augment.'),
         });
         break;
       case 'augmentPlayed': {
@@ -292,36 +293,37 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         s.announcement = step.played = { id: s.nextId++, player: e.player, augment: e.id };
         log({
           kind: 'score', player: e.player,
-          text: `${name(e.player)} ${verb(e.player, 'play', 'plays')} ${def.name}`,
-          detail: [def.summary],
+          text: e.player === me ? tr('You play {name}', { name: trData(def.name) }) : tr('Opponent plays {name}', { name: trData(def.name) }),
+          detail: [trData(def.summary)],
         });
         break;
       }
       case 'ruleEnded':
-        log({ kind: 'info', text: `${augmentDef(e.id).name} is no longer in force.` });
+        log({ kind: 'info', text: tr('{name} is no longer in force.', { name: trData(augmentDef(e.id).name) }) });
         break;
       case 'cribShown':
         log({
           kind: 'info', player: e.player,
-          text: `${possessive(e.player, me)} crib shows ${e.cards.map(cardText).join(' ')}, with one card hidden.`,
+          text: tr('{whose}: {list}, with one card hidden.', { whose: cribOf(e.player, me), list: e.cards.map(cardText).join(' ') }),
         });
         break;
       case 'hiddenCard': {
-        const text = e.swap && e.from && e.to
-          ? `${verb(e.player, 'swap', 'swaps')} the hidden ${cardText(e.from)} for ${cardText(e.to)}`
-          : `${verb(e.player, 'keep', 'keeps')} the hidden card`;
-        log({ kind: 'info', player: e.player, text: `${name(e.player)} ${text}.` });
+        const mine = e.player === me;
+        const swapped = e.swap && e.from && e.to ? { card: cardText(e.from), card2: cardText(e.to) } : null;
+        log({ kind: 'info', player: e.player, text: swapped
+          ? mine ? tr('You swap the hidden {card} for {card2}.', swapped) : tr('Opponent swaps the hidden {card} for {card2}.', swapped)
+          : mine ? tr('You keep the hidden card.') : tr('Opponent keeps the hidden card.') });
         break;
       }
       case 'played':
         log({
           kind: 'info', player: e.player,
-          text: `${name(e.player)} ${verb(e.player, 'play', 'plays')} ${cardText(e.card)}${e.high ? ' high' : ''} · count ${e.count}`,
+          text: `${e.player === me ? tr('You play {name}', { name: cardText(e.card) }) : tr('Opponent plays {name}', { name: cardText(e.card) })} · ${tr('Count {count}', { count: e.count })}`,
         });
         break;
       case 'go':
-        s.callouts[e.player] = { id: s.nextId++, text: 'Go', tone: 'go' };
-        log({ kind: 'info', player: e.player, text: `${name(e.player)} ${verb(e.player, 'say', 'says')} go.` });
+        s.callouts[e.player] = { id: s.nextId++, text: tr('Go'), tone: 'go' };
+        log({ kind: 'info', player: e.player, text: e.player === me ? tr('You say go.') : tr('Opponent says go.') });
         break;
       case 'counted':
         s.counting = { event: e, revealed: false };
@@ -343,7 +345,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
           };
           log({
             kind: 'score', player: e.player,
-            text: `${name(e.player)} ${verb(e.player, 'peg', 'pegs')} ${e.points}: ${describePeg(e.items)}`,
+            text: e.player === me ? tr('You peg {points}: {what}', { points: e.points, what: describePeg(e.items) }) : tr('Opponent pegs {points}: {what}', { points: e.points, what: describePeg(e.items) }),
           });
         }
         break;
@@ -356,21 +358,21 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         const fresh = said && said.id !== before.callouts[who]?.id;
         s.callouts[who] = {
           id: s.nextId++, tone: 'score',
-          text: fresh ? `${said.text} · ${target}!` : `${target}! The round plays on`,
+          text: fresh ? `${said.text} · ${target}!` : tr('{target}! The round plays on', { target }),
         };
         log({
           kind: 'info', player: who,
-          text: `${name(who)} ${verb(who, 'reach', 'reaches')} ${target}. The round plays on until everything is counted.`,
+          text: who === me ? tr('You reach {target}. The round plays on until everything is counted.', { target }) : tr('Opponent reaches {target}. The round plays on until everything is counted.', { target }),
         });
         break;
       }
       case 'gameOver': {
         const won = e.winner === teamOf(s.game.config, me);
         const skunk = Math.max(...e.skunks);
-        const margin = skunk === 2 ? ' A double skunk.' : skunk === 1 ? ' A skunk.' : '';
+        const margin = skunk === 2 ? ` · ${tr('Double skunk')}` : skunk === 1 ? ` · ${tr('Skunk')}` : '';
         log({
           kind: 'result',
-          text: `${won ? 'You win' : 'Opponent wins'} ${Math.max(...e.scores)}–${Math.min(...e.scores)}.${margin}`,
+          text: `${won ? tr('You win') : tr('Opponent wins')} ${Math.max(...e.scores)}–${Math.min(...e.scores)}${margin}`,
         });
         break;
       }
@@ -391,8 +393,8 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
     }
     log({
       kind: 'score', player: e.player,
-      text: `${possessive(e.player, me)} ${e.what} scores ${e.breakdown.total} (${e.cards.map(cardText).join(' ')})`,
-      detail: e.breakdown.items.map(itemText),
+      text: `${countOf(e.player, e.what, me)}: ${e.breakdown.total} (${e.cards.map(cardText).join(' ')})`,
+      detail: e.breakdown.items.map((i) => tr('{what} for {points}', { what: trLabel(i.label), points: i.points })),
     });
   }
 }

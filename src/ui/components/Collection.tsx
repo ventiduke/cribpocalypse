@@ -10,13 +10,15 @@ import { applyLook, resolve, sharedPicture } from '../look';
 import { loadProgress, mayUse } from '../progress';
 import { sfx } from '../sound';
 import { DRIFT_NAMES } from './Drift';
+import { trx } from '../words';
 import { ComesAt, LookPreview } from './Preview';
 import { Scene, Tab } from './Scene';
+import { msg, tr, trData } from '../../text';
 
 interface Props { look: Look; sound: boolean; openAll: boolean; onLook: (look: Look) => void; onExit: () => void }
 
 const TAB_NAMES: Record<Tab, string> = {
-  whole: 'Themes', table: 'Tables', cards: 'Cards', board: 'Boards', effects: 'Effects', sounds: 'Sounds',
+  whole: msg('Themes'), table: msg('Tables'), cards: msg('Cards'), board: msg('Boards'), effects: msg('Effects'), sounds: msg('Sounds'),
 };
 /** The choices for one part of the look. Themes that share the same one are a single choice. */
 function distinct(slot: SlotId): Theme[] {
@@ -35,7 +37,8 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   const choices = tab === 'whole' ? wholeThemes(THEMES) : distinct(tab);
   const isOn = (theme: Theme) => (tab === 'whole' ? whole === theme.id
     : JSON.stringify(theme[tab]) === JSON.stringify(THEMES.get(inUse[tab])?.[tab]));
-  const nameOf = (theme: Theme) => (tab === 'effects' ? DRIFT_NAMES[theme.effects!.drift] : tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
+  const nameOf = (theme: Theme) => trData(tab === 'effects' ? DRIFT_NAMES[theme.effects!.drift] : tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
+  const mineName = whole ? trData(THEMES.get(whole)!.name) : tr('Your own mix');
   const [{ points }] = useState(loadProgress);
   // Themes that share a part give it together.
   const mine = (theme: Theme) => isOn(theme) || (tab === 'whole' ? mayUse(openAll, points, theme.id)
@@ -62,39 +65,39 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   return (
     <main className="home decks collection">
       <header className="decks-head">
-        <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
-        <div className="segmented" role="tablist" aria-label="What to change">
+        <button type="button" data-back="" className="btn" onClick={onExit}>{tr('‹ Done')}</button>
+        <div className="segmented" role="tablist" aria-label={tr('What to change')}>
           {tabs.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => { setTrying(null); setTab(t); }}>{TAB_NAMES[t]}</button>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => { setTrying(null); setTab(t); }}>{trData(TAB_NAMES[t])}</button>
           ))}
         </div>
       </header>
       <div className="collection-body">
-        <section className="your-look" aria-label="Your look">
-          <button type="button" className="closer" onClick={() => setCloser(true)} aria-label="Look closer"><Scene look={shown} show={show} /></button>
-          <p role="status">{trying ? <>Trying on <b>{nameOf(trying)}</b></> : whole ? THEMES.get(whole)?.name : 'Your own mix'}</p>
+        <section className="your-look" aria-label={tr('Your look')}>
+          <button type="button" className="closer" onClick={() => setCloser(true)} aria-label={tr('Look closer')}><Scene look={shown} show={show} /></button>
+          <p role="status">{trying ? trx('Trying on {name}', { name: <b>{nameOf(trying)}</b> }) : mineName}</p>
           {trying ? <>
             <ComesAt step={stepFor(trying.id, tab)} points={points} />
-            <button type="button" className="btn" onClick={() => setTrying(null)}>Back to mine</button>
+            <button type="button" className="btn" onClick={() => setTrying(null)}>{tr('Back to mine')}</button>
           </> : <p className="muted small">
-            {tab === 'whole' ? 'A theme changes everything. Mix your own with the other tabs.' : 'This changes one part and keeps the rest.'}
-            {tab === 'sounds' && !sound && ' Sound is off: turn it on in Settings to hear them.'}
+            {tab === 'whole' ? tr('A theme changes everything. Mix your own with the other tabs.') : tr('This changes one part and keeps the rest.')}
+            {tab === 'sounds' && !sound && ` ${tr('Sound is off: turn it on in Settings to hear them.')}`}
           </p>}
         </section>
-        <div className={`looks looks-${tab}`} role="radiogroup" aria-label={TAB_NAMES[tab]}>
+        <div className={`looks looks-${tab}`} role="radiogroup" aria-label={trData(TAB_NAMES[tab])}>
           {choices.map((theme) => (
             <button key={theme.id} type="button" role="radio" aria-checked={isOn(theme)}
               className={`look-tile ${isOn(theme) ? 'on' : ''} ${trying === theme ? 'trying' : ''}`} onClick={() => pick(theme)}>
               <Scene look={lookOf(theme.id)} show={tab} />
               <b>{nameOf(theme)}</b>
               {isOn(theme) && <em aria-hidden="true">✓</em>}
-              {!mine(theme) && <small className="lock"><img className="pin" src={sharedPicture('lock')} alt="Locked." /> Step {stepFor(theme.id, tab)?.number}</small>}
+              {!mine(theme) && <small className="lock"><img className="pin" src={sharedPicture('lock')} alt={tr('Locked.')} /> {tr('Step {n}', { n: stepFor(theme.id, tab)?.number ?? '' })}</small>}
             </button>
           ))}
         </div>
       </div>
       {closer && (
-        <LookPreview look={shown} show={show} name={trying ? nameOf(trying) : whole ? THEMES.get(whole)!.name : 'Your own mix'} onClose={() => setCloser(false)}>
+        <LookPreview look={shown} show={show} name={trying ? nameOf(trying) : mineName} onClose={() => setCloser(false)}>
           {trying && <ComesAt step={stepFor(trying.id, tab)} points={points} />}
         </LookPreview>
       )}

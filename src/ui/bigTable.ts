@@ -9,6 +9,7 @@ import { BigConfig, BigState, SeatPlayer, applyBig, createBig, owed, runBig } fr
 import type { RoomMove, TableInfo } from '../cloud';
 import { ABSENT_MS, BigMove, decodeBig } from '../online';
 import { Showing, computerNames } from './big';
+import { tr } from '../text';
 
 export interface BigTableState {
   /** The table as it stood when the game began. */
@@ -34,7 +35,7 @@ const levelOf = (info: TableInfo) => (LEVELS.includes(info.level as SeatPlayer) 
 
 /** What everyone is called. Someone who gave no name is numbered. */
 export const tableNames = (info: TableInfo, people: number): string[] => [
-  ...info.names.slice(0, people).map((name, i) => name || `Player ${i + 1}`),
+  ...info.names.slice(0, people).map((name, i) => name || tr('Player {n}', { n: i + 1 })),
   ...computerNames(info.seed, Math.max(0, info.size - people)),
 ];
 

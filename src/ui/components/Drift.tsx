@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useArt } from '../look';
+import { msg } from '../../text';
 
 type Shape = 'dot' | 'puff' | 'streak' | 'leaf' | 'petal' | 'scratch';
 
@@ -220,6 +221,6 @@ export const DRIFTS = Object.keys(KINDS);
 
 /** What each is called in the Collection. */
 export const DRIFT_NAMES: Record<string, string> = {
-  none: 'Nothing', smoke: 'Smoke', mist: 'Mist', motes: 'Dust in the light', sand: 'Blown sand', embers: 'Sparks', quanta: 'Quanta',
-  petals: 'Petals', leaves: 'Olive leaves', film: 'Old film', stars: 'Stars', rain: 'Rain',
+  none: msg('Nothing'), smoke: msg('Smoke'), mist: msg('Mist'), motes: msg('Dust in the light'), sand: msg('Blown sand'), embers: msg('Sparks'), quanta: msg('Quanta'),
+  petals: msg('Petals'), leaves: msg('Olive leaves'), film: msg('Old film'), stars: msg('Stars'), rain: msg('Rain'),
 };

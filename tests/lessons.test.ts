@@ -108,8 +108,8 @@ describe('lessons', () => {
 
   test('the augments lesson pays what it says', () => {
     const s = play('augments');
-    const counted = s.session.log.find((line) => line.text.startsWith('Your hand scores'))!;
-    expect(counted.text).toContain('scores 11');
+    const counted = s.session.log.find((line) => line.text.startsWith('Your hand:'))!;
+    expect(counted.text).toContain('Your hand: 11 ');
     expect(s.session.aug.rules.map((rule) => augmentDef(rule.id).name)).toEqual(['Her Ears']);
     expect(sceneOf(s).offer).toContain('lucky-fifteen');
   });

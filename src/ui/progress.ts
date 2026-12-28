@@ -8,6 +8,7 @@ import { Earned, Facts, Progress, Step, augmentsOwned, earn, lookOwned, newProgr
 import { BOARDS, THEMES } from '../theme';
 import { Session } from './session';
 import { playDeck } from './storage';
+import { tr, trData } from '../text';
 
 const KEY = 'cribpocalypse:progress:v1';
 
@@ -87,9 +88,9 @@ export const mayUse = (openAll: boolean, points: number, theme: string, part?: s
 export function rewardText({ reward }: Step): { name: string; kind: string } {
   const theme = THEMES.get(reward.id);
   switch (reward.kind) {
-    case 'augment': return { name: augmentDef(reward.id).name, kind: 'Augment' };
-    case 'theme': return { name: theme?.name ?? reward.id, kind: 'Theme' };
-    case 'cards': return { name: theme?.name ?? reward.id, kind: 'Cards' };
-    case 'board': return { name: BOARDS.get(theme?.board?.['board-shape'] ?? '')?.name ?? theme?.name ?? reward.id, kind: 'Board' };
+    case 'augment': return { name: trData(augmentDef(reward.id).name), kind: tr('Augment') };
+    case 'theme': return { name: trData(theme?.name ?? reward.id), kind: tr('Theme') };
+    case 'cards': return { name: trData(theme?.name ?? reward.id), kind: tr('Cards') };
+    case 'board': return { name: trData(BOARDS.get(theme?.board?.['board-shape'] ?? '')?.name ?? theme?.name ?? reward.id), kind: tr('Board') };
   }
 }

@@ -182,8 +182,9 @@ describe('the stylesheet and the components take everything from the theme', () 
     const known = knownVars();
     const local = new Set([...withoutComments.matchAll(/(?<![a-z0-9-])--([a-z0-9-]+)\s*:/g)].map((m) => m[1]));
     const read = new Set([...withoutComments.matchAll(/var\(\s*--([a-z0-9-]+)/g)].map((m) => m[1]));
-    // How big the board in use is, set by the page itself (Board.tsx, look.ts).
-    for (const name of ['board-w', 'board-h', 'board-span']) local.add(name);
+    // How big the board in use is, set by the page itself (Board.tsx, look.ts), and the words on
+    // the drill's tags (Practice.tsx).
+    for (const name of ['board-w', 'board-h', 'board-span', 'yours', 'best']) local.add(name);
     expect([...read].filter((name) => !known.has(name) && !local.has(name))).toEqual([]);
     // The sheet never sets a token itself: that is the theme's job.
     expect([...local].filter((name) => known.has(name))).toEqual([]);

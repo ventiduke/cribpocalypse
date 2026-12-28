@@ -10,6 +10,7 @@ import { Settings, randomSeed, saveLearned } from '../storage';
 import { Coach, GameScreen } from './GameScreen';
 import { EarnedLine } from './Rewards';
 import { Sheet } from './panels';
+import { tr, trData } from '../../text';
 
 interface Props {
   id: string;
@@ -31,7 +32,7 @@ export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
   useEffect(() => {
     if (!done) return;
     saveLearned(lesson.id);
-    const paid = payLesson(lesson.id, 'Lesson done');
+    const paid = payLesson(lesson.id, tr('Lesson done'));
     if (paid) setEarned(paid);
     sfx.win();
   }, [done, lesson]);
@@ -40,13 +41,13 @@ export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
   useEffect(() => { (window as unknown as { __lesson?: unknown }).__lesson = state; }, [state]);
 
   const coach = useMemo<Coach>(() => ({
-    say: sayOf(state),
+    say: trData(sayOf(state)),
     hint: wrong > 0,
-    title: `Lesson ${at + 1}: ${lesson.name}`,
+    title: tr('Lesson {n}: {name}', { n: at + 1, name: trData(lesson.name) }),
     progress: progressOf(state),
     hold: holding(state),
     buttons: done ? [] : step.guess ? step.guess.map((value) => ({ label: String(value), onClick: () => dispatch({ type: 'guess', value }) }))
-      : step.next ? [{ label: step.next, onClick: () => dispatch({ type: 'next' }) }] : [],
+      : step.next ? [{ label: trData(step.next), onClick: () => dispatch({ type: 'next' }) }] : [],
     find: !done && step.find ? step.cards ?? 2 : 0,
     onFind: (cards) => dispatch({ type: 'find', cards }),
   }), [state, wrong, done, step, at, lesson]);
@@ -56,13 +57,13 @@ export function Lesson({ id, settings, onSettings, onLesson, onExit }: Props) {
       <GameScreen coach={coach} session={session} settings={settings} dispatch={dispatch}
         onSettings={onSettings} onNewGame={onExit} onHome={onExit} />
       {done && (
-        <Sheet label="Lesson done" className="lesson-done">
-          <h2>{lesson.name}: done</h2>
-          <p>{lesson.done}</p>
+        <Sheet label={tr('Lesson done')} className="lesson-done">
+          <h2>{tr('{name}: done', { name: trData(lesson.name) })}</h2>
+          <p>{trData(lesson.done)}</p>
           {earned && <EarnedLine earned={earned} />}
           <div className="row">
-            <button type="button" data-back="" className="btn" onClick={onExit}>Title screen</button>
-            {following && <button type="button" className="btn primary" onClick={() => onLesson(following.id)}>Next: {following.name}</button>}
+            <button type="button" data-back="" className="btn" onClick={onExit}>{tr('Title screen')}</button>
+            {following && <button type="button" className="btn primary" onClick={() => onLesson(following.id)}>{tr('Next: {name}', { name: trData(following.name) })}</button>}
           </div>
         </Sheet>
       )}

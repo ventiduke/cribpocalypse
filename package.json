@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "sim": "tsx sim/run.ts",
     "app": "npm run build && cap sync android && node scripts/app.mjs",
+    "text": "tsx scripts/text.ts",
     "theme:art": "tsx scripts/theme-art.ts",
     "check": "npm run typecheck && npm run test && npm run build"
   },

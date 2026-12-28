@@ -4,6 +4,7 @@ import { AUGMENTS, DEFAULT_AUGMENT_CONFIG, HOUSE_DECKS, STARTER_DECK, canAdd, de
 import { STANDARD_RULES } from '../engine/rules';
 import { tableClosed } from '../online';
 import { Session } from './session';
+import { LanguageCode } from '../text';
 
 export type Speed = 'slow' | 'normal' | 'fast';
 
@@ -31,6 +32,8 @@ export interface Settings {
   motion: boolean;
   /** Everything is unlocked, whatever has been earned. For testing, and for those who had it all before there was a track. */
   openAll: boolean;
+  /** The language's code, or empty for whatever the phone uses. */
+  language: LanguageCode | '';
   /** At a table this player opens, every card may be used, unlocked or not. */
   allCards: boolean;
 }
@@ -40,7 +43,7 @@ export const AUGMENT_SECONDS: Record<Speed, number> = { slow: 20, normal: 12, fa
 
 export const DEFAULT_SETTINGS: Settings = {
   level: 'medium', players: 2, speed: 'normal', sound: true, buzz: true, hints: true, augments: true, decks: true, augmentTimer: true, shareStats: true,
-  look: lookOf(DEFAULT_THEME), motion: true, openAll: false, allCards: false,
+  look: lookOf(DEFAULT_THEME), motion: true, openAll: false, allCards: false, language: '',
 };
 
 export const SPEED_FACTOR: Record<Speed, number> = { slow: 1.6, normal: 1, fast: 0.5 };

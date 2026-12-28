@@ -28,6 +28,8 @@ import { EarnedLine } from './Rewards';
 import {
   AugmentArt, AugmentDock, AugmentPick, AugmentSheet, Menu, PlayedBanner, RuleSheet, RuleStrip, Sheet, TurnPanel, distinctAugments, windowsShort,
 } from './panels';
+import { countOf } from '../session';
+import { tr, trData, trLabel, trn } from '../../text';
 
 const NONE: ReadonlySet<number> = new Set();
 
@@ -38,7 +40,6 @@ export function seatColor(seat: number, me: number, seats: number): string {
   return turn === 0 ? 'var(--opp)' : `oklch(from var(--opp) l max(c, 0.11) calc(h + ${turn * 51}))`;
 }
 
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
 /** One person and the computer. The whole table is worked out here, and kept on this device. */
 export function BigSolo({ start, settings, onSettings, onNewGame, onHome }: {
@@ -107,7 +108,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
   const state = line[0].state;
   const speed = SPEED_FACTOR[settings.speed];
   const n = names.length;
-  const name = useCallback((seat: number) => (seat === me ? 'You' : names[seat]), [me, names]);
+  const name = useCallback((seat: number) => (seat === me ? tr('You') : names[seat]), [me, names]);
   const color = (seat: number) => seatColor(seat, me, n);
 
   const { group, player } = placeOf(state, me);
@@ -225,61 +226,62 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
   };
 
   // ---- The prompt.
-  const list = (who: number[]) => (who.length === 1 ? name(who[0]) : who.length === 2 ? `${name(who[0])} and ${name(who[1])}` : `${who.length} players`);
+  const list = (who: number[]) => (who.length === 1 ? name(who[0]) : who.length === 2 ? tr('{name} and {name2}', { name: name(who[0]), name2: name(who[1]) }) : trn(who.length, '{n} player', '{n} players'));
   // Computers never keep anyone waiting for long, so once a round is over only people are waited for.
   const waiting = owed(state).filter((seat) => seat !== me);
+  const otherCribs = state.cribSeats.filter((seat) => seat !== me);
   const groupDone = phase === 'peg' && game.phase !== 'pegging';
   let prompt = '';
   let button: { label: string; onClick: () => void; disabled?: boolean } | null = null;
   if (giving) {
-    prompt = `You took the ${cardText(owedCard.taken)}. Choose a card to give back`;
-    button = { label: 'Give it back', disabled: selected.length !== 1, onClick: () => move({ type: 'give', player, card: selected[0] }) };
-  } else if (offer.length > 0) prompt = 'Choose an augment to keep';
-  else if (over > 0) prompt = `Drop ${over === 1 ? 'an augment' : `${over} augments`} first`;
+    prompt = tr('You took the {card}. Choose a card to give back', { card: cardText(owedCard.taken) });
+    button = { label: tr('Give it back'), disabled: selected.length !== 1, onClick: () => move({ type: 'give', player, card: selected[0] }) };
+  } else if (offer.length > 0) prompt = tr('Choose an augment to keep');
+  else if (over > 0) prompt = trn(over, 'Drop an augment first', 'Drop {n} augments first');
   else if (discarding && swapping !== null) {
-    prompt = 'Tap the card to swap';
-    button = { label: 'Swap it', disabled: selected.length !== 1, onClick: () => move({ type: 'augment', player, uid: swapping, card: selected[0] }) };
+    prompt = tr('Tap the card to swap');
+    button = { label: tr('Swap it'), disabled: selected.length !== 1, onClick: () => move({ type: 'augment', player, uid: swapping, card: selected[0] }) };
   } else if (discarding) {
-    prompt = `Throw ${need}. ${cribMine ? 'You make a crib from everyone\'s.' : `${list(state.cribSeats)} make${state.cribSeats.length === 1 ? 's' : ''} the crib${state.cribSeats.length === 1 ? '' : 's'}.`}`;
-    button = { label: 'Throw them in', disabled: selected.length !== need, onClick: () => move({ type: 'discard', player, cards: selected }) };
-  } else if (phase === 'throw') prompt = waiting.length > 0 ? `Waiting for ${list(waiting)} to throw…` : 'Everyone is throwing…';
-  else if (phase === 'crib') prompt = choosing ? 'Choose your crib' : `${list(state.cribSeats.filter((seat) => seat !== me))} ${state.cribSeats.filter((seat) => seat !== me).length === 1 ? 'is' : 'are'} making a crib…`;
-  else if (phase === 'cut') prompt = 'Cutting the starter…';
-  else if (groupDone) prompt = `Your ${seats.length === 2 ? 'pair' : 'group'} is done. The others are still pegging…`;
+    prompt = `${tr('Throw {n}.', { n: need })} ${cribMine ? tr("You make a crib from everyone's.") : trn(state.cribSeats.length, '{list} makes the crib.', '{list} make the cribs.', { list: list(state.cribSeats) })}`;
+    button = { label: tr('Throw them in'), disabled: selected.length !== need, onClick: () => move({ type: 'discard', player, cards: selected }) };
+  } else if (phase === 'throw') prompt = waiting.length > 0 ? tr('Waiting for {list} to throw…', { list: list(waiting) }) : tr('Everyone is throwing…');
+  else if (phase === 'crib') prompt = choosing ? tr('Choose your crib') : trn(otherCribs.length, '{list} is making a crib…', '{list} are making a crib…', { list: list(otherCribs) });
+  else if (phase === 'cut') prompt = tr('Cutting the starter…');
+  else if (groupDone) prompt = tr('You are done. The others are still pegging…');
   else if (phase === 'peg') {
-    if (game.peg.awaitingReset) prompt = game.peg.count === 31 ? 'Thirty-one. The count starts again.' : `Nobody can play. The count stops at ${game.peg.count}.`;
-    else if (myTurn && ace) prompt = `Your ace: 1 or ${game.rules.aceHigh}?`;
-    else if (myTurn) prompt = game.peg.again === player ? 'Your turn. You play again after this card.' : game.peg.count === 0 ? 'Your lead. Tap a card to play it.' : 'Your turn. Tap a card to play it.';
-    else if (aug.pending && aug.pending.player !== player) prompt = `${name(seats[aug.pending.player])} is choosing a card to give back…`;
-    else if (game.peg.turn >= 0 && game.peg.turn !== player) prompt = `${name(seats[game.peg.turn])} is thinking…`;
-  } else if (phase === 'count') prompt = 'Counting the hands…';
+    if (game.peg.awaitingReset) prompt = game.peg.count === 31 ? tr('Thirty-one. The count starts again.') : tr('Nobody can play. The count stops at {count}.', { count: game.peg.count });
+    else if (myTurn && ace) prompt = tr('Your ace: 1 or {n}?', { n: game.rules.aceHigh });
+    else if (myTurn) prompt = game.peg.again === player ? tr('Your turn. You play again after this card.') : game.peg.count === 0 ? tr('Your lead. Tap a card to play it.') : tr('Your turn. Tap a card to play it.');
+    else if (aug.pending && aug.pending.player !== player) prompt = tr('{name} is choosing a card to give back…', { name: name(seats[aug.pending.player]) });
+    else if (game.peg.turn >= 0 && game.peg.turn !== player) prompt = tr('{name} is thinking…', { name: name(seats[game.peg.turn]) });
+  } else if (phase === 'count') prompt = tr('Counting the hands…');
   if (net?.away) {
-    prompt = 'The computer is playing for you.';
-    button = { label: 'Play on myself', disabled: net.busy, onClick: net.back };
+    prompt = tr('The computer is playing for you.');
+    button = { label: tr('Play on myself'), disabled: net.busy, onClick: net.back };
   }
-  if (net?.slow) prompt = 'Trouble reaching the table. Still trying…';
+  if (net?.slow) prompt = tr('Trouble reaching the table. Still trying…');
   const late = net && net.late !== null && !mine ? (
-    <button type="button" className="btn" disabled={net.busy} onClick={() => net.playOn(net.late!)}>Play on without {name(net.late)}</button>
+    <button type="button" className="btn" disabled={net.busy} onClick={() => net.playOn(net.late!)}>{tr('Play on without {name}', { name: name(net.late) })}</button>
   ) : null;
 
   const starter = game.starter;
   const second = game.extraStarter;
-  const startersText = [starter, second].filter((c) => c !== null).map((c) => cardText(c)).join(' and ');
+  const startersText = !starter ? '' : second ? tr('{name} and {name2}', { name: cardText(starter), name2: cardText(second) }) : cardText(starter);
   const cribUp = myWindow === 'cribCount' ? sortCards(game.crib) : [];
   const DOCK = {
-    beforeCut: { title: 'Before the cut', hint: 'Play one now, or go on.', skip: 'Cut the starter' },
-    afterCut: { title: 'After the cut', hint: starter ? `The starter is ${startersText}.` : '', skip: 'Start pegging' },
-    cribCount: { title: 'Before the crib is counted', hint: 'The crib is face up.', skip: 'Count it' },
+    beforeCut: { title: tr('Before the cut'), hint: tr('Play one now, or go on.'), skip: tr('Cut the starter') },
+    afterCut: { title: tr('After the cut'), hint: starter ? tr('The starter is {card}.', { card: startersText }) : '', skip: tr('Start pegging') },
+    cribCount: { title: tr('Before the crib is counted'), hint: tr('The crib is face up.'), skip: tr('Count it') },
   } as const;
   const dock = myWindow && myWindow in DOCK ? DOCK[myWindow as keyof typeof DOCK] : null;
 
   // ---- Pieces.
   const effects = (p: number) => (
     <>
-      {game.cribOwner === p && game.dealer !== p && <span className="chip active">✦ Has the crib</span>}
-      {game.noStarter[p] && <span className="chip active">✦ No starter</span>}
-      {game.peg.again === p && <span className="chip active">✦ Plays twice</span>}
-      {aug.active.filter((e) => e.player === p).map((e) => <span key={e.uid} className="chip active">✦ {augmentDef(e.id).name}</span>)}
+      {game.cribOwner === p && game.dealer !== p && <span className="chip active">{tr('✦ Has the crib')}</span>}
+      {game.noStarter[p] && <span className="chip active">{tr('✦ No starter')}</span>}
+      {game.peg.again === p && <span className="chip active">{tr('✦ Plays twice')}</span>}
+      {aug.active.filter((e) => e.player === p).map((e) => <span key={e.uid} className="chip active">✦ {trData(augmentDef(e.id).name)}</span>)}
     </>
   );
   const myEffects = (game.cribOwner === player && game.dealer !== player) || game.noStarter[player] || game.peg.again === player || aug.active.some((e) => e.player === player);
@@ -288,9 +290,9 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
       <span className="dot" style={{ background: color(seat) }} />
       <span className="who">{name(seat)}</span>
       <b className="score" key={state.scores[seat]}>{state.scores[seat]}</b>
-      {state.cribSeats.includes(seat) && <span className="chip">Crib</span>}
+      {state.cribSeats.includes(seat) && <span className="chip">{tr('Crib')}</span>}
       {seat !== me && effects(p)}
-      {seat !== me && aug.hands[p].length > 0 && <span className="aug-count" aria-label={`${name(seat)} holds ${aug.hands[p].length} augments`}>✦ {aug.hands[p].length}</span>}
+      {seat !== me && aug.hands[p].length > 0 && <span className="aug-count" aria-label={tr('{name} holds {n} augments', { name: name(seat), n: aug.hands[p].length })}>✦ {aug.hands[p].length}</span>}
     </div>
   );
   const banner = (seat: number) => played?.seat === seat && (
@@ -308,10 +310,10 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
       {settings.motion && <Drift at={stir.at} stir={stir.points} />}
       <header className="topbar">
         <div className="top-left">
-          <button type="button" data-back="" className="icon-btn" onClick={() => setOpen('menu')} aria-label="Menu">☰</button>
+          <button type="button" data-back="" className="icon-btn" onClick={() => setOpen('menu')} aria-label={tr('Menu')}>☰</button>
           <RuleStrip rules={aug.rules} onOpen={() => setOpen('rules')} />
         </div>
-        <div className="title">Round {state.round} <span>· {n} players</span></div>
+        <div className="title">{tr('Round {round}', { round: state.round })} <span>· {trn(n, '{n} player', '{n} players')}</span></div>
         <div className="top-right"><FullscreenButton /></div>
       </header>
 
@@ -320,7 +322,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
       </div>
 
       {race.length > 0 && (
-        <button type="button" className="race" onClick={() => setOpen('scores')} aria-label={`Everyone else: ${race.map((r) => `${name(r.seat)} ${r.score}`).join(', ')}`}>
+        <button type="button" className="race" onClick={() => setOpen('scores')} aria-label={tr('Everyone else: {list}', { list: race.map((r) => `${name(r.seat)} ${r.score}`).join(', ') })}>
           {race.map(({ seat, score }) => (
             <span key={seat} className={`race-tag ${state.cribSeats.includes(seat) ? 'crib-seat' : ''}`}>
               <i className="dot" style={{ background: color(seat) }} /><span>{name(seat)}</span><b key={score}>{score}</b>
@@ -329,7 +331,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
         </button>
       )}
 
-      <section className={`seat seat-opp rivals-${others.length}`} aria-label="Your group">
+      <section className={`seat seat-opp rivals-${others.length}`} aria-label={tr('Your group')}>
         {outside ? banner(played.seat) : others.map(({ seat }) => banner(seat))}
         {others.map(({ seat, player: p }) => (
           <div key={seat} className="rival">
@@ -343,7 +345,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
         ))}
       </section>
 
-      <section className="play" aria-label="Table">
+      <section className="play" aria-label={tr('Table')}>
         <div className="stock">
           <div className="deck" data-flip-origin="deck">
             {starter ? (
@@ -352,7 +354,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
                 {second && <CardView key={second.id} card={second} className="starter" />}
               </div>
             ) : <div className="card back deck-top" />}
-            <span className={`label ${game.burned.length > 0 ? 'recut' : ''}`}>{!starter ? 'Deck' : second ? 'Starters' : 'Starter'}</span>
+            <span className={`label ${game.burned.length > 0 ? 'recut' : ''}`}>{!starter ? tr('Deck|the pack of cards on the table') : second ? tr('Starters') : tr('Starter')}</span>
           </div>
         </div>
         <CountRing count={phase === 'peg' ? game.peg.count : 0} active={phase === 'peg' && !groupDone} />
@@ -364,28 +366,28 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
             </span>
           )}
         </p>
-        <div className="pile" aria-label={cribUp.length > 0 ? 'The crib' : 'Cards played'}>
+        <div className="pile" aria-label={cribUp.length > 0 ? tr('The crib') : tr('Cards played')}>
           {cribUp.length > 0 && <div className="crib-up">{cribUp.map((card) => <CardView key={card.id} card={card} />)}</div>}
           {phase === 'peg' && game.peg.played.map((p, i) => (
             <CardView key={p.card.id} card={p.card} wiggle={shaking.has(p.card.id)}
               className={[p.player === player ? 'mine' : 'theirs', p.seq !== game.peg.seq ? 'old' : '', i > 0 && game.peg.played[i - 1].seq !== p.seq ? 'gap' : ''].join(' ')} />
           ))}
-          {phase === 'peg' && game.peg.played.length === 0 && <span className="pile-empty">Played cards go here</span>}
+          {phase === 'peg' && game.peg.played.length === 0 && <span className="pile-empty">{tr('Played cards go here')}</span>}
         </div>
       </section>
 
-      <section className="seat seat-you" aria-label="You">
+      <section className="seat seat-you" aria-label={tr('You')}>
         <div className="you-top">
           {banner(me)}
           {badge(me, player)}
           {(held.length > 0 || myEffects) && (
-            <div className="aug-tray" aria-label="Your augments">
+            <div className="aug-tray" aria-label={tr('Your augments')}>
               {myEffects && <span className="aug-effects">{effects(player)}</span>}
               {tray.map(({ held: h, copies }) => (
                 <button key={h.uid} type="button" className={`aug-chip ${playable.has(h.uid) ? 'playable' : ''}`} onClick={() => setOpenAugment(h.uid)}>
                   <AugmentArt id={h.id} />
-                  <b>{augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}</b>
-                  <small>{playable.has(h.uid) ? 'play now' : windowsShort(augmentDef(h.id))}</small>
+                  <b>{trData(augmentDef(h.id).name)}{copies > 1 ? ` ×${copies}` : ''}</b>
+                  <small>{playable.has(h.uid) ? tr('play now') : windowsShort(augmentDef(h.id))}</small>
                 </button>
               ))}
             </div>
@@ -414,14 +416,12 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
           <div className="prompt-actions">
             {button && <button type="button" className="btn primary" disabled={button.disabled} onClick={button.onClick}>{button.label}</button>}
             {myTurn && ace && [false, true].map((high) => (
-              <button key={String(high)} type="button" className="btn primary ace-btn" onClick={() => move({ type: 'play', player, card: ace, ...(high ? { high } : {}) })}>
-                Play as {high ? game.rules.aceHigh : 1}
-              </button>
+              <button key={String(high)} type="button" className="btn primary ace-btn" onClick={() => move({ type: 'play', player, card: ace, ...(high ? { high } : {}) })}> {tr('Play as {n}', { n: high ? game.rules.aceHigh! : 1 })} </button>
             ))}
-            {swapping !== null && <button type="button" className="btn" onClick={() => setSwapping(null)}>Cancel</button>}
+            {swapping !== null && <button type="button" className="btn" onClick={() => setSwapping(null)}>{tr('Cancel')}</button>}
             {late}
             {(myTurn || discarding) && !giving && !ace && swapping === null && distinctAugments(canPlay).map(({ held: h, copies }) => (
-              <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>✦ {augmentDef(h.id).name}{copies > 1 ? ` ×${copies}` : ''}</button>
+              <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>✦ {trData(augmentDef(h.id).name)}{copies > 1 ? ` ×${copies}` : ''}</button>
             ))}
           </div>
         </footer>
@@ -429,21 +429,21 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
 
       {choosing && clear && <CribPick key={state.round} cards={choosing.cards} onPick={(cards) => act({ type: 'crib', seat: me, cards })} />}
       {offer.length > 0 && mine && clear && (
-        <AugmentPick key={offer[0].uid} title="Keep one" hint="The others go to your discards." held={offer} pick={1} fresh={NONE} label="Keep it"
-          note={held.length > 0 ? `You hold ${held.map((h) => augmentDef(h.id).name).join(', ')}.` : undefined}
+        <AugmentPick key={offer[0].uid} title={tr('Keep one')} hint={tr('The others go to your discards.')} held={offer} pick={1} fresh={NONE} label={tr('Keep it')}
+          note={held.length > 0 ? tr('You hold {list}.', { list: held.map((h) => trData(augmentDef(h.id).name)).join(', ') }) : undefined}
           onPick={([uid]) => move({ type: 'choose', player, uid })}>
           {canPlay.slice(0, 1).map((h) => (
-            <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>✦ {augmentDef(h.id).name}</button>
+            <button key={h.uid} type="button" className="btn aug-btn" onClick={() => playAugment(h)}>✦ {trData(augmentDef(h.id).name)}</button>
           ))}
         </AugmentPick>
       )}
       {over > 0 && mine && clear && (
-        <AugmentPick key={state.round} title={`You can hold ${aug.config.handLimit}`} hint={over === 1 ? 'Tap the one to drop.' : `Tap the ${over} to drop.`}
-          held={held} pick={over} fresh={fresh} label={over === 1 ? 'Drop it' : `Drop ${over}`} onPick={(uids) => move({ type: 'drop', player, uids })} />
+        <AugmentPick key={state.round} title={tr('You can hold {n}', { n: aug.config.handLimit ?? 0 })} hint={over === 1 ? tr('Tap the one to drop.') : tr('Tap {n} to drop.', { n: over })}
+          held={held} pick={over} fresh={fresh} label={over === 1 ? tr('Drop it') : tr('Drop {n}', { n: over })} onPick={(uids) => move({ type: 'drop', player, uids })} />
       )}
       {incoming !== null && (
-        <AugmentPick title={`${aug.rules.length} House Rules at once`} hint="Tap the one that makes way." held={aug.rules} pick={1} fresh={NONE}
-          label="Replace it" onCancel={() => setIncoming(null)} onPick={([replace]) => move({ type: 'augment', player, uid: incoming, replace })} />
+        <AugmentPick title={tr('{n} House Rules at once', { n: aug.rules.length })} hint={tr('Tap the one that makes way.')} held={aug.rules} pick={1} fresh={NONE}
+          label={tr('Replace it')} onCancel={() => setIncoming(null)} onPick={([replace]) => move({ type: 'augment', player, uid: incoming, replace })} />
       )}
       {phase === 'count' && game.hiddenCrib && !game.noCrib && clear && (
         <TurnPanel me={player} name={name(seats[cribOwnerOf(game)])} owner={cribOwnerOf(game)} crib={game.hiddenCrib} thrown={game.thrown[player]}
@@ -454,17 +454,17 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
 
       {((phase === 'summary' && !net?.away) || (finished && counted && !seenLast)) && clear && (
         <RoundTable state={state} me={me} name={name} color={color} waiting={state.ready.includes(me) || net?.busy ? waiting : null} late={late}
-          label={phase === 'over' ? 'See the result' : 'Next round'}
+          label={phase === 'over' ? tr('See the result') : tr('Next round')}
           onNext={() => (phase === 'over' ? setSeenLast(true) : act({ type: 'ready', seat: me }))} />
       )}
       {finished && (seenLast || !counted) && open !== 'feedback' && (
-        <BigOver state={state} me={me} name={name} color={color} earned={earned} again={!net ? 'Play again' : net.busy ? 'Asking…' : 'Another game'} onNewGame={onNewGame} onHome={onHome} onFeedback={() => setOpen('feedback')} />
+        <BigOver state={state} me={me} name={name} color={color} earned={earned} again={!net ? tr('Play again') : net.busy ? tr('Asking…') : tr('Another game')} onNewGame={onNewGame} onHome={onHome} onFeedback={() => setOpen('feedback')} />
       )}
       {open === 'scores' && (
-        <Sheet label="Scores" className="big-scores" onClose={() => setOpen(null)}>
-          <h2>Round {state.round}</h2>
+        <Sheet label={tr('Scores')} className="big-scores" onClose={() => setOpen(null)}>
+          <h2>{tr('Round {round}', { round: state.round })}</h2>
           <ScoreTable state={state} me={me} name={name} color={color} />
-          <button type="button" className="btn primary" onClick={() => setOpen(null)}>Close</button>
+          <button type="button" className="btn primary" onClick={() => setOpen(null)}>{tr('Close')}</button>
         </Sheet>
       )}
       {open === 'rules' && (
@@ -484,13 +484,13 @@ function CribPick({ cards, onPick }: { cards: Card[]; onPick: (cards: string[]) 
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((c) => c !== id) : [...cur, id].slice(-4)));
   return (
-    <Sheet label="Make your crib" className="crib-pick">
-      <h2>Make your crib</h2>
-      <p>Six cards from everyone's throws. Keep the best four.</p>
+    <Sheet label={tr('Make your crib')} className="crib-pick">
+      <h2>{tr('Make your crib')}</h2>
+      <p>{tr("Six cards from everyone's throws. Keep the best four.")}</p>
       <div className="count-row">
         {sortCards(cards).map((card) => <CardView key={card.id} card={card} flip={false} selected={picked.includes(card.id)} onClick={() => toggle(card.id)} />)}
       </div>
-      <button type="button" className="btn primary" disabled={picked.length !== 4} onClick={() => onPick(picked)}>{picked.length === 4 ? 'This is my crib' : `Keep ${4 - picked.length} more`}</button>
+      <button type="button" className="btn primary" disabled={picked.length !== 4} onClick={() => onPick(picked)}>{picked.length === 4 ? tr('This is my crib') : tr('Keep {n} more', { n: 4 - picked.length })}</button>
     </Sheet>
   );
 }
@@ -505,7 +505,7 @@ function ScoreTable({ state, me, name, color }: TableProps) {
   const done = state.rows.some((row) => row.hand) && (state.phase === 'summary' || state.phase === 'over');
   return (
     <table className="score-table">
-      <thead><tr><th /><th>Pegs</th>{done && <><th>Hand</th><th>Crib</th></>}<th>Score</th></tr></thead>
+      <thead><tr><th /><th>{tr('Pegs')}</th>{done && <><th>{tr('Hand')}</th><th>{tr('Crib')}</th></>}<th>{tr('Score')}</th></tr></thead>
       <tbody>
         {standings(state).map(({ seat }) => {
           const row = state.rows[seat];
@@ -532,8 +532,8 @@ function Counted({ title, what }: { title: string; what: CountedHand }) {
         {what.starters.length > 0 && <span className="count-plus">+</span>}
         {what.starters.map((card) => <CardView key={card.id} card={card} flip={false} />)}
       </div>
-      <p>{what.items.length === 0 ? 'Nothing this time' : chipsOf(what.items).map((c) => (
-        <span key={c.label} className={c.aug ? 'aug' : ''}>{c.label}{c.count > 1 ? ` ×${c.count}` : ''} <b>{c.points}</b></span>
+      <p>{what.items.length === 0 ? tr('Nothing this time') : chipsOf(what.items).map((c) => (
+        <span key={c.label} className={c.aug ? 'aug' : ''}>{trLabel(c.label)}{c.count > 1 ? ` ×${c.count}` : ''} <b>{c.points}</b></span>
       ))}</p>
     </div>
   );
@@ -544,20 +544,20 @@ function RoundTable({ state, me, name, color, label, waiting, late, onNext }: Ta
   const [seat, setSeat] = useState(me);
   const row = state.rows[seat];
   const n = state.rows.length;
-  const whose = seat === me ? 'Your' : `${name(seat)}'s`;
+  const title = (what: 'hand' | 'crib') => (seat === me ? countOf(0, what, 0) : what === 'hand' ? tr("{name}'s hand", { name: name(seat) }) : tr("{name}'s crib", { name: name(seat) }));
   useEffect(() => { if (state.rows[me].hand!.total > 0) sfx.score(state.rows[me].hand!.total); }, [state, me]);
   return (
-    <Sheet label={`Round ${state.round}`} className="big-round">
+    <Sheet label={tr('Round {round}', { round: state.round })} className="big-round">
       <div className="round-hand">
-        {row.hand && <Counted title={`${whose} hand`} what={row.hand} />}
-        {row.crib && <Counted title={`${whose} crib`} what={row.crib} />}
+        {row.hand && <Counted title={title('hand')} what={row.hand} />}
+        {row.crib && <Counted title={title('crib')} what={row.crib} />}
       </div>
       <ScoreTable state={state} me={me} name={name} color={color} />
       <div className="row round-foot">
-        <button type="button" className="btn" onClick={() => setSeat((seat + n - 1) % n)} aria-label="The player before">‹</button>
-        <button type="button" className="btn" onClick={() => setSeat((seat + 1) % n)} aria-label="The next player">›</button>
+        <button type="button" className="btn" onClick={() => setSeat((seat + n - 1) % n)} aria-label={tr('The player before')}>‹</button>
+        <button type="button" className="btn" onClick={() => setSeat((seat + 1) % n)} aria-label={tr('The next player')}>›</button>
         {waiting
-          ? <><span className="muted">{waiting.length > 0 ? `Waiting for ${waiting.map(name).join(', ')}…` : 'Dealing…'}</span>{late}</>
+          ? <><span className="muted">{waiting.length > 0 ? tr('Waiting for {list}…', { list: waiting.map(name).join(', ') }) : tr('Dealing…')}</span>{late}</>
           : <button type="button" className="btn primary" onClick={onNext}>{label}</button>}
       </div>
     </Sheet>
@@ -571,18 +571,18 @@ function BigOver({ state, me, name, color, earned, again, onNewGame, onHome, onF
   const place = standings(state).find((r) => r.seat === me)!.place;
   const stats = state.stats[me];
   return (
-    <Sheet label="Game over" className={`gameover big-over ${won ? 'won' : 'lost'}`}>
+    <Sheet label={tr('Game over')} className={`gameover big-over ${won ? 'won' : 'lost'}`}>
       <div className="gameover-head">
-        <p className="eyebrow">{state.round} rounds · {state.rows.length} players</p>
-        <h2>{won ? 'You win' : `${name(state.winner!)} wins`}</h2>
-        {!won && <p className="final">You came {ordinal(place)}</p>}
-        <p className="muted small">Pegging {stats.pegging} · hands {stats.hands} · cribs {stats.cribs} · best hand {stats.bestHand}</p>
+        <p className="eyebrow">{trn(state.round, '{n} round', '{n} rounds')} · {trn(state.rows.length, '{n} player', '{n} players')}</p>
+        <h2>{won ? tr('You win') : tr('{name} wins', { name: name(state.winner!) })}</h2>
+        {!won && <p className="final">{tr('Your place: {place}', { place })}</p>}
+        <p className="muted small">{tr('Pegging')} {stats.pegging} · {tr('Hands')} {stats.hands} · {tr('Cribs')} {stats.cribs} · {tr('Best hand')} {stats.bestHand}</p>
       </div>
       {earned && <EarnedLine earned={earned} />}
       <ScoreTable state={state} me={me} name={name} color={color} />
       <div className="row">
-        <button type="button" data-back="" className="btn" onClick={onHome}>Title screen</button>
-        <button type="button" className="btn" onClick={onFeedback}>Send feedback</button>
+        <button type="button" data-back="" className="btn" onClick={onHome}>{tr('Title screen')}</button>
+        <button type="button" className="btn" onClick={onFeedback}>{tr('Send feedback')}</button>
         <button type="button" className="btn primary" onClick={onNewGame}>{again}</button>
       </div>
     </Sheet>

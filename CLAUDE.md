@@ -11,6 +11,7 @@ site plus a Firebase project.
 - `npm run sim -- --games 2000 --augments`: AI against AI, for balance. `--pool a,b` picks augments,
   `--decks first,black-tie` gives each side its own deck.
 - `npx tsx sim/big.ts --players 8 --games 500 --augments`: the same for the big table.
+- `npm run text`: what each language still needs translated.
 - `npm run app`: builds the Android test app (Capacitor), using Android Studio's own Java. `node scripts/app-icons.mjs` remakes its icons.
 - `npm run theme:art -- <id> <folder>`: gets a theme's pictures ready.
 - `python scripts/gemini.py run <id>`: makes a theme's pictures from `art/<id>/prompts.json`. Costs money, stops at the agreed limits.
@@ -26,6 +27,7 @@ site plus a Firebase project.
 | `data/lessons.json`, `src/ui/lessons.ts` | The lessons: cards and words, and what makes a step end |
 | `data/progress.json`, `src/progress/` | The track of rewards, points and feats |
 | `src/ai/` | Computer players. They see only what a player could see |
+| `src/text/`, `data/text/` | The words on the screen, in ten languages. The English is in the code and the data |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/big/`, `data/big.json` | The big table, 3 to 8 players: deals, pairs, cribs and the score. Each pair is an ordinary match |
 | `src/online/`, `src/ui/table.ts`, `src/ui/bigTable.ts` | Two phones, or up to eight. All replay the same list of moves |
@@ -47,6 +49,7 @@ site plus a Firebase project.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
 - Nothing locked is hidden: it can be looked at anywhere it is shown, with what it takes to get it (`Preview.tsx`).
+- Every word a player reads goes through `tr()` and is in every language's file. After adding or changing text, translate it: `npm run text`, and `docs/translating.md` for how. A test fails until it is whole.
 - Every screen has a way back: a button marked `data-back`, which the phone's Back button presses. A test checks this.
 - No colours or fonts in `styles.css` or components. A test checks this.
 - The game is only played sideways. An upright page asks for the phone to be turned (`Turn.tsx`). Every screen must work at 844 x 390. Touch targets at least 44 px.

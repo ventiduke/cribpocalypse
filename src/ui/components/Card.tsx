@@ -1,6 +1,7 @@
 import { CSSProperties } from 'react';
 import { Card, SUIT_NAMES, SUIT_SYMBOLS, isRed, rankLabel, rankName } from '../../engine/cards';
 import { cssUrl, useArt } from '../look';
+import { tr, trData } from '../../text';
 
 /** Where the symbols go on a number card, across and down, in hundredths. They keep clear of the corner. */
 const [L, M, R] = [45, 64, 83];
@@ -61,7 +62,7 @@ export function CardView({
       ))}
     </>
   );
-  const label = faceDown ? 'Face-down card' : `${rankName(card.rank)} of ${SUIT_NAMES[card.suit]}`;
+  const label = faceDown ? tr('Face-down card') : tr('{rank} of {suit}', { rank: trData(rankName(card.rank)), suit: trData(SUIT_NAMES[card.suit]) });
 
   return (
     <div className={`card-slot ${className ?? ''}`} data-flip={flip ? card.id : undefined} style={style}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { inApp } from '../native';
+import { tr } from '../../text';
 
 type Doc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 /** Not every browser can turn the screen, so TypeScript does not list it. */
@@ -53,7 +54,7 @@ export function FullscreenButton({ className = '' }: { className?: string }) {
 
   return (
     <button type="button" className={`icon-btn fullscreen-btn ${className}`} onClick={toggle}
-      aria-label={on ? 'Leave full screen' : 'Full screen'} title={on ? 'Leave full screen' : 'Full screen'}>
+      aria-label={on ? tr('Leave full screen') : tr('Full screen')} title={on ? tr('Leave full screen') : tr('Full screen')}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {on
