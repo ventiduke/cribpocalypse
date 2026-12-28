@@ -71,16 +71,23 @@ export function subsets<T>(cards: readonly T[], size: number): T[][] {
   return out;
 }
 
-function fifteens(cards: readonly Card[]): ScoreItem[] {
+function fifteens(cards: readonly Card[], rules: TableRules): ScoreItem[] {
   const items: ScoreItem[] = [];
   for (let size = 2; size <= cards.length; size++) {
     for (const combo of subsets(cards, size)) {
-      if (combo.reduce((sum, c) => sum + cardValue(c), 0) === 15) {
-        items.push({ kind: 'fifteen', points: 2, cards: combo, label: 'Fifteen' });
+      const sum = combo.reduce((total, c) => total + cardValue(c), 0);
+      if (sum === 15) items.push({ kind: 'fifteen', points: 2, cards: combo, label: 'Fifteen' });
+      else if (combo.some((c) => c.rank === 1) && highFifteen(sum, rules)) {
+        items.push({ kind: 'fifteen', points: 2, cards: combo, label: 'Ace-high fifteen', byRule: { rule: 'aceHigh', points: 2 } });
       }
     }
   }
   return items;
+}
+
+/** Whether cards with an ace among them, which come to `sum` with aces low, make fifteen with one ace high. Two high aces are always too many. */
+function highFifteen(sum: number, rules: TableRules): boolean {
+  return rules.aceHigh > 0 && sum - 1 + rules.aceHigh === 15;
 }
 
 const MULTIPLE_WORDS: Record<number, string> = { 2: 'Double', 3: 'Triple', 4: 'Quadruple' };
@@ -183,7 +190,7 @@ export function scoreCards(
 ): ScoreBreakdown {
   const all = [...hand, ...starters];
   const items = [
-    ...fifteens(all),
+    ...fifteens(all, rules),
     ...pairsAndRuns(all),
     ...flush(hand, starters, isCrib, rules),
     ...nobs(hand, starters, rules),
@@ -258,6 +265,21 @@ function ruleExtras(hand: readonly Card[], starters: readonly Card[], isCrib: bo
   if (rules.redFlush && hand.every(isRed)) {
     const real = hand.every((c) => c.suit === hand[0].suit) ? totalOf(suitFlush(hand, starters, isCrib)) : 0;
     extra += Math.max(0, totalOf(redFlush(hand, starters, isCrib)) - real);
+  }
+  if (rules.aceHigh > 0) {
+    const all = [...hand, ...starters];
+    if (all.some((c) => c.rank === 1)) {
+      for (let mask = 3; mask < 1 << all.length; mask++) {
+        let sum = 0;
+        let ace = false;
+        for (let i = 0; i < all.length; i++) {
+          if (!(mask & (1 << i))) continue;
+          sum += cardValue(all[i]);
+          ace ||= all[i].rank === 1;
+        }
+        if (ace && highFifteen(sum, rules)) extra += 2;
+      }
+    }
   }
   if (rules.queenNobs > 0) {
     for (const c of hand) if (c.rank === 12 && starters.some((s) => s.suit === c.suit)) extra += rules.queenNobs;

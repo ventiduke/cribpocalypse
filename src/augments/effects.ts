@@ -4,10 +4,10 @@
 import { Card, SUITS, cardValue, rankLabel } from '../engine/cards';
 import {
   Award, GameConfig, GameEvent, GameState, Hooks, cribOwnerOf, discardNeed, drawExtraStarter, grantPlayAgain,
-  keepExtraCards, moveCard, pegBonus, redrawStarter, startersFor, swapForTop, takeCrib, teamOf,
+  keepExtraCards, moveCard, pegBonus, redrawStarter, startersFor, swapForRandom, takeCrib, teamOf,
 } from '../engine/game';
 import { nextInt } from '../engine/rng';
-import { STANDARD_RULES, TableRules } from '../engine/rules';
+import { STANDARD_RULES, TableRules, flushSuit } from '../engine/rules';
 import { ScoreItem, ScoreKind, scoreCardsTotal, totalOf } from '../engine/scoring';
 import { ActiveEffect, AugmentDef, PendingChoice, WindowId } from './types';
 
@@ -40,7 +40,7 @@ export interface EffectHandler {
   /** Runs once when the augment is played. Returns the new game state and what happened. */
   onPlay?(ctx: PlayContext): PlayResult;
   /** Rewrites a score while the effect is active. */
-  modifyScore?(def: AugmentDef, effect: ActiveEffect, award: Award, config: GameConfig): ScoreItem[];
+  modifyScore?(def: AugmentDef, effect: ActiveEffect, award: Award, config: GameConfig, rules: TableRules): ScoreItem[];
 }
 
 function augmentItem(def: AugmentDef, points: number, label = def.name, cards: Card[] = []): ScoreItem {
@@ -52,11 +52,11 @@ function opponentsOf(game: GameState, player: number): number[] {
   return game.hands.map((_h, seat) => seat).filter((seat) => teamOf(game.config, seat) !== team);
 }
 
-/** The most cards of one suit among `cards`, and which cards they are. */
-export function longestSuit(cards: readonly Card[]): Card[] {
+/** The most cards of one suit among `cards`, and which cards they are. The table's rules say what one suit is. */
+export function longestSuit(cards: readonly Card[], rules: TableRules): Card[] {
   let best: Card[] = [];
-  for (const suit of new Set(cards.map((c) => c.suit))) {
-    const same = cards.filter((c) => c.suit === suit);
+  for (const suit of new Set(cards.map((c) => flushSuit(c, rules)))) {
+    const same = cards.filter((c) => flushSuit(c, rules) === suit);
     if (same.length > best.length) best = same;
   }
   return best;
@@ -91,6 +91,11 @@ export function hasAllSuits(cards: readonly Card[]): boolean {
 
 /** The kinds of pegging score a nextPeg effect pays on. */
 export const pegKinds = (def: AugmentDef) => (def.effect.kinds ?? []) as ScoreKind[];
+
+/** What a nextPeg effect adds to a pegging score of `made` points. */
+export function nextPegPoints(def: AugmentDef, made: number): number {
+  return def.effect.factor === undefined ? Number(def.effect.points ?? 1) : made * (Number(def.effect.factor) - 1);
+}
 
 export const HANDLERS: Record<string, EffectHandler> = {
   /**
@@ -204,13 +209,13 @@ export const HANDLERS: Record<string, EffectHandler> = {
    * starter to match. Params: multipliers, from flush size to points per card.
    */
   flushBonus: {
-    modifyScore(def, effect, award) {
+    modifyScore(def, effect, award, _config, rules) {
       if ((award.source !== 'hand' && award.source !== 'crib') || award.player !== effect.player) return award.items;
       if (!award.cards) return award.items;
-      const suited = longestSuit([...award.cards, ...(award.starters ?? [])]);
+      const suited = longestSuit([...award.cards, ...(award.starters ?? [])], rules);
       const points = flushBonusPoints(def, suited.length);
       const flushes = award.items.filter((item) => item.kind === 'flush');
-      // It takes the place of any other flush, unless that one pays more: four red cards of mixed suits may.
+      // It takes the place of any other flush, unless that one pays more.
       if (points <= totalOf(flushes)) return award.items;
       return [
         ...award.items.filter((item) => item.kind !== 'flush'),
@@ -256,13 +261,14 @@ export const HANDLERS: Record<string, EffectHandler> = {
 
   /**
    * The player's next pegging score of a kind pays more. With `once` the match
-   * ends the effect when it has paid. Params: kinds, points, once.
+   * ends the effect when it has paid. Params: kinds, once, and either points to
+   * add or a factor to multiply that score by.
    */
   nextPeg: {
     modifyScore(def, effect, award) {
       if (award.source !== 'pegging' || award.player !== effect.player) return award.items;
       const made = award.items.find((item) => pegKinds(def).includes(item.kind));
-      return made ? [...award.items, augmentItem(def, Number(def.effect.points ?? 1), def.name, made.cards)] : award.items;
+      return made ? [...award.items, augmentItem(def, nextPegPoints(def, made.points), def.name, made.cards)] : award.items;
     },
   },
 
@@ -317,13 +323,13 @@ export const HANDLERS: Record<string, EffectHandler> = {
     },
   },
 
-  /** Swaps one of the player's cards for the top of the pack, before they throw. */
-  swapForTop: {
+  /** Swaps one of the player's cards for a random one from the pack, before they throw. */
+  swapForRandom: {
     needsCard: true,
     canPlay: (game, player) => game.phase === 'discard' && discardNeed(game, player) > 0 && game.deck.length > 0,
     onPlay(ctx) {
       if (ctx.card === undefined) throw new Error('Illegal action: choose a card to swap');
-      const result = swapForTop(ctx.game, ctx.player, ctx.card);
+      const result = swapForRandom(ctx.game, ctx.player, ctx.card);
       return { game: result.state, events: result.events };
     },
   },

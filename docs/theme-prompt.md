@@ -326,7 +326,7 @@ THE PICTURES
      an open umbrella.
    augment-recut.png (a new starter card is cut): a pack of cards cut in
      two, the top half lifted.
-   augment-second-thoughts.png (swap a card for the top of the pack):
+   augment-second-thoughts.png (swap a card for a random one):
      two curved arrows round
      one blank card.
    augment-shoot-the-moon.png (a worthless hand pays): an arrow flying at
@@ -337,7 +337,7 @@ THE PICTURES
      three small coins in a stack.
    augment-sneak-peek.png (see a card in the other hand):
      an eye at a keyhole.
-   augment-stepping-stones.png (your next run pays more):
+   augment-stepping-stones.png (your next run pays double):
      three flat stones across a stream.
    augment-sticky-fingers.png (take a card from the opponent): a hand
      pinching one card out of a fan.

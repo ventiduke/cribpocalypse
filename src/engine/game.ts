@@ -807,12 +807,14 @@ export function moveCard(state: GameState, from: number, to: number, id: string)
 }
 
 /** Before throwing: puts one card at the bottom of the pack and takes the top one. */
-export function swapForTop(state: GameState, player: number, id: string): StepResult {
+export function swapForRandom(state: GameState, player: number, id: string): StepResult {
   if (state.phase !== 'discard' || discardNeed(state, player) === 0) fail('cards are swapped before the throw');
   if (state.deck.length === 0) fail('no cards left in the pack');
   const from = state.hands[player].find((c) => c.id === id) ?? fail(`${id} is not in hand`);
   const s = clone(state);
-  const to = s.deck.shift()!;
+  let index: number;
+  [index, s.rng] = nextInt(s.rng, s.deck.length);
+  const [to] = s.deck.splice(index, 1);
   s.deck.push(from);
   s.hands[player] = [...s.hands[player].filter((c) => c.id !== id), to];
   return { state: s, events: [{ type: 'cardSwapped', player, from, to }] };

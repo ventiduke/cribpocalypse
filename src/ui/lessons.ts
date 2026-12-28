@@ -64,7 +64,6 @@ export interface LessonScene {
 export interface Lesson {
   id: string;
   name: string;
-  blurb: string;
   /** Said at the end. */
   done: string;
   scenes: LessonScene[];

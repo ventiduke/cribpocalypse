@@ -17,12 +17,7 @@ import { cardsOwned } from '../progress';
 import { RewardsButton } from './Rewards';
 import { DRILL_NAMES, Drill } from './Practice';
 import { Testing, TestingLink } from './Testing';
-import { msg, tr, trData } from '../../text';
-
-const DRILL_BLURB: Record<Drill, string> = {
-  count: msg('Count ten hands against the clock.'),
-  discard: msg('Find the best two cards to throw.'),
-};
+import { GAME_NAME, tr, trData } from '../../text';
 
 interface Props {
   settings: Settings;
@@ -71,7 +66,7 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
   const hand: { card: string; name: string; say: string; go: () => void }[] = [
     { card: 'JC', name: tr('Learn'), say: taught === 0 ? tr('new? start here') : taught < LESSONS.length ? tr('{n} of {all} lessons', { n: taught, all: LESSONS.length }) : tr('lessons and drills'), go: () => setOpen('learn') },
     { card: 'KD', name: tr('Play'), say: tr('computer or a friend'), go: () => setOpen('play') },
-    { card: 'AS', name: tr('Deck|your deck of augments'), say: ready ? tr('{n} cards, ready', { n: DECK_SIZE }) : tr('build your own'), go: onDecks },
+    { card: 'AS', name: tr('Deck|your deck of augments'), say: ready ? tr('Choose your powers') : tr('build your own'), go: onDecks },
     { card: 'QH', name: tr('Collection'), say: tr('themes and boards'), go: onCollection },
   ];
   return (
@@ -84,13 +79,13 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
         <FullscreenButton />
       </div>
       <header className="title-top">
-        <h1>Cribpocalypse</h1>
+        <h1>{GAME_NAME}</h1>
         {resumable || bigOn ? (
           <div className="title-continue">
             {resumable && <button type="button" className="btn primary" onClick={onContinue}>{bigOn ? tr('Game') : tr('Continue game')}&ensp;{resumable.game.scores[0]}–{resumable.game.scores[1]}</button>}
             {bigOn && <button type="button" className="btn primary" onClick={onContinueBig}>{resumable ? tr('Table of {n}', { n: bigOn.scores.length }) : tr('Continue table of {n}', { n: bigOn.scores.length })}&ensp;{bigOn.scores[0]}</button>}
           </div>
-        ) : <p className="tagline">{tr('Cribbage, with cards that bend the rules.')}</p>}
+        ) : <p className="tagline">{tr("We're still working on the name")}</p>}
       </header>
       <nav className="menu-hand" aria-label={tr('Main menu')}>
         {hand.map(({ card, name, say, go }) => (
@@ -117,7 +112,7 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
                 <span>{ready ? tr('{n} cards, ready', { n: DECK_SIZE }) : deck.length < DECK_SIZE ? tr('{n} of {all}: the First deck is used until it is full', { n: deck.length, all: DECK_SIZE }) : tr('It has locked cards, so the First deck is used')}</span>
                 <em>{tr('Change ›')}</em>
               </button>
-            ) : <p className="muted small">{!settings.augments ? tr('Plain cribbage, no augments.') : table ? tr('Everyone gets a random deck.') : tr('Both players draw from one shared pile.')}</p>}
+            ) : <p className="muted small">{!settings.augments ? tr('Plain cribbage with no augments.') : table ? tr('Everyone gets a random deck.') : tr('Both players draw from one shared pile.')}</p>}
             <button type="button" className="btn primary" onClick={friend ? onFriend : onNew}>{friend ? table ? tr('Find your friends') : tr('Find your friend') : tr('Deal')}</button>
           </div>
         </Sheet>
@@ -132,7 +127,6 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
                 <button key={lesson.id} type="button" className={`practice-card ${known ? 'known' : ''} ${i === LESSONS.findIndex((l) => !learned.includes(l.id)) ? 'next' : ''}`}
                   onClick={() => onLesson(lesson.id)}>
                   <b>{i + 1}. {trData(lesson.name)}</b>
-                  <span>{trData(lesson.blurb)}</span>
                   {known && <em aria-label={tr('Done')}>✓</em>}
                 </button>
               );
@@ -142,7 +136,6 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
             {(['count', 'discard'] as const).map((drill) => (
               <button key={drill} type="button" className="practice-card" onClick={() => onPractice(drill)}>
                 <b>{trData(DRILL_NAMES[drill])}</b>
-                <span>{trData(DRILL_BLURB[drill])}</span>
                 <em>{best[drill] > 0 ? tr('Best {score}', { score: best[drill] }) : tr('Not played yet')}</em>
               </button>
             ))}

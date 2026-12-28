@@ -222,6 +222,11 @@ describe('base cards', () => {
     const m = pegging(['stepping-stones'], ['9S 2H', '9C 9D'], 15);
     m.game.peg.played.push({ player: 1, card: parseCard('8C'), seq: 0 });
     expect(items(apply(m, [play(), { type: 'play', player: 0, card: '9S' }]).events)).toEqual(['Run of 3 for 3', 'Stepping Stones for 3']);
+    // A longer run is doubled too.
+    const longer = pegging(['stepping-stones'], ['10S 2H', '9C 9D'], 24);
+    longer.game.peg.played.push(...['7D', '8C', '9H'].map((c) => ({ player: 1, card: parseCard(c), seq: 0 })));
+    longer.game.peg.count = 21;
+    expect(items(apply(longer, [play(), { type: 'play', player: 0, card: '10S' }]).events)).toContain('Stepping Stones for 4');
   });
 
   test('Face Value and Low Ball wait for the right starter', () => {
@@ -265,18 +270,25 @@ describe('base cards', () => {
     expect(apply({ ...r.match, game: { ...r.match.game, phase: 'deal' } }, [{ type: 'deal' }]).match.aug.peeks).toEqual([]);
   });
 
-  test('Second Thoughts swaps the chosen card for the top of the pack', () => {
+  test('Second Thoughts swaps the chosen card for a random one from the deck', () => {
     let m = dealt(['second-thoughts']);
     m = apply(m, [{ type: 'choose', player: 0, uid: offerFor(m, 0)[0].uid }]).match;
     const [out] = m.game.hands[0];
-    const top = m.game.deck[0];
     expect(() => apply(m, [play()])).toThrow(/choose a card/);
     expect(() => apply(m, [play(900, 'ZZ')])).toThrow(/not in hand/);
     const after = apply(m, [play(900, out.id)]).match;
-    expect(after.game.hands[0].map((c) => c.id)).toContain(top.id);
+    const got = after.game.hands[0].find((c) => !m.game.hands[0].some((had) => had.id === c.id))!;
+    expect(m.game.deck).toContainEqual(got);
+    expect(after.game.deck).not.toContainEqual(got);
     expect(after.game.hands[0].map((c) => c.id)).not.toContain(out.id);
     expect(after.game.deck.at(-1)).toEqual(out);
     expect(after.game.deck).toHaveLength(m.game.deck.length);
+    // Not always the top one.
+    const places = Array.from({ length: 12 }, (_, n) => {
+      const r = apply({ ...m, game: { ...m.game, rng: seedRng(n) } }, [play(900, out.id)]).match;
+      return m.game.deck.findIndex((c) => !r.game.deck.some((left) => left.id === c.id));
+    });
+    expect(new Set(places).size).toBeGreaterThan(3);
   });
 });
 

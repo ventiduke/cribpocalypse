@@ -59,6 +59,9 @@ export function wordsFor(english: string): string {
   return typeof found === 'string' ? found : found?.other ?? english.split('|')[0];
 }
 
+/** The game's name, for now. The same in every language. The phone's own name for the app is still Cribpocalypse (public/manifest.webmanifest, capacitor.config.json). */
+export const GAME_NAME = 'Ultimate Cribbage';
+
 /** Text in the player's language. The first argument must be written out in full, so that it can be found. */
 export const tr = (english: string, params?: Params): string => fill(wordsFor(english), params);
 
@@ -77,7 +80,7 @@ export const trData = (english: string): string => tr(english);
 
 /** What the rules engine and the track call things. They know no languages, and what they say must be the same on every phone, so it is matched here. */
 export const LABELS = [
-  msg('Fifteen'), msg('Thirty-one'), msg('Flush'), msg('All reds'), msg('Go'), msg('Last card'), msg('His heels'), msg('His nobs'), msg('Her ears'),
+  msg('Fifteen'), msg('Ace-high fifteen'), msg('Thirty-one'), msg('Flush'), msg('All reds'), msg('Go'), msg('Last card'), msg('His heels'), msg('His nobs'), msg('Her ears'),
   msg('Double run'), msg('Triple run'), msg('Quadruple run'), msg('Double double run'), msg('Double triple run'), msg('Double double double run'), msg('Double double run of {n}'), msg('Run of {n}'), msg('Double run of {n}'), msg('Triple run of {n}'), msg('Flush of {n}'),
   msg('Pair of aces'), msg('Pair of twos'), msg('Pair of threes'), msg('Pair of fours'), msg('Pair of fives'), msg('Pair of sixes'), msg('Pair of sevens'),
   msg('Pair of eights'), msg('Pair of nines'), msg('Pair of tens'), msg('Pair of jacks'), msg('Pair of queens'), msg('Pair of kings'), msg('Three of a kind'), msg('Four of a kind'),

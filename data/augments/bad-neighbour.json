@@ -1,7 +1,7 @@
 {
   "id": "bad-neighbour",
   "name": "Bad Neighbour",
-  "text": "Play after the cut, if the crib is your opponent's. It scores 2 less.",
+  "text": "Play after the cut. If the crib is your opponent's, it scores 2 fewer points (minimum of zero).",
   "summary": "The crib scores 2 less.",
   "window": "afterCut",
   "duration": "thisRound",

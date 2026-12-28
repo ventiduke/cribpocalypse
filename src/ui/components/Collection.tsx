@@ -38,7 +38,7 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   const isOn = (theme: Theme) => (tab === 'whole' ? whole === theme.id
     : JSON.stringify(theme[tab]) === JSON.stringify(THEMES.get(inUse[tab])?.[tab]));
   const nameOf = (theme: Theme) => trData(tab === 'effects' ? DRIFT_NAMES[theme.effects!.drift] : tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
-  const mineName = whole ? trData(THEMES.get(whole)!.name) : tr('Your own mix');
+  const mineName = whole ? trData(THEMES.get(whole)!.name) : tr('Your own look');
   const [{ points }] = useState(loadProgress);
   /** How many parts of a theme there are to collect, and how many are the player's. A theme is theirs once they have them all. */
   const partsHad = (theme: Theme) => partsOf(theme).filter((part) => mayUse(openAll, points, theme, part)).length;
@@ -79,10 +79,10 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
           <p role="status">{trying ? trx('Trying on {name}', { name: <b>{nameOf(trying)}</b> }) : mineName}</p>
           {trying ? <>
             <ComesAt step={comesAt(trying)} points={points} />
-            {tab === 'whole' && <p className="muted small">{tr('A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.')}</p>}
+            {tab === 'whole' && <p className="muted small">{tr('A theme is yours once you have its board, cards, table and effect. You can mix and match parts of different themes.')}</p>}
             <button type="button" className="btn" onClick={() => setTrying(null)}>{tr('Back to mine')}</button>
           </> : <p className="muted small">
-            {tab === 'whole' ? tr('A theme changes everything. Mix your own with the other tabs.') : tr('This changes one part and keeps the rest.')}
+            {tab === 'whole' ? tr('A theme changes everything. Mix individual pieces (boards, cards, etc.) using the other tabs.') : tr('This changes one part and keeps the rest.')}
             {tab === 'sounds' && !sound && ` ${tr('Sound is off: turn it on in Settings to hear them.')}`}
           </p>}
         </section>

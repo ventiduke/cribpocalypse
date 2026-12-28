@@ -106,7 +106,7 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
           })}
         </ol>
         <section aria-label={tr('First times')}>
-          <h2 className="field-label">{tr('First times')} <span>· {tr('each pays once. Every finished game pays too, and a win pays more')}</span></h2>
+          <h2 className="field-label">{tr('First times')} <span>· {tr('Each feat can be completed once for progress. Every finished game earns progress too, and a win earns more.')}</span></h2>
           <ul className="feats">
             {FEATS.map((feat) => {
               const did = feats.includes(feat.id);

@@ -1,8 +1,8 @@
 {
   "id": "her-ears",
   "name": "Her Ears",
-  "text": "For the rest of the game, a queen of the starter's suit in a hand or crib pays 2. A queen cut as the starter pays the dealer 3.",
-  "summary": "A queen of the starter's suit pays 2. A queen cut pays the dealer 3.",
+  "text": "For the rest of the game, a queen of the starter's suit in a hand or crib is worth 2. A queen cut as the starter pays the dealer 3.",
+  "summary": "A queen of the starter's suit is worth 2. A queen cut gives the dealer 3.",
   "window": "discard",
   "duration": "wholeGame",
   "effect": {

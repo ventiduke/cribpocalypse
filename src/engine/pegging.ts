@@ -1,7 +1,7 @@
 // Scoring for a single play during pegging.
 
 import { Card, cardValue } from './cards';
-import { STANDARD_RULES, TableRules, playValue } from './rules';
+import { STANDARD_RULES, TableRules, flushSuit, playValue } from './rules';
 import { ScoreItem, pairLabel } from './scoring';
 
 export const PEG_LIMIT = 31;
@@ -45,7 +45,7 @@ export function scorePegPlay(sequence: readonly Card[], card: Card, how: PegPlay
 
   // A flush in pegging, where the table has one: the cards at the end that share a suit.
   let suited = 1;
-  while (suited < cards.length && cards[cards.length - 1 - suited].suit === card.suit) suited++;
+  while (suited < cards.length && flushSuit(cards[cards.length - 1 - suited], rules) === flushSuit(card, rules)) suited++;
   if (rules.pegFlush > 0 && suited >= rules.pegFlush) {
     items.push({
       kind: 'flush', points: suited, cards: cards.slice(-suited), label: `Flush of ${suited}`,
