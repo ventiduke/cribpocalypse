@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "Une table que tu ouvres joue avec vos propres decks. Tu peux changer ça depuis l'accueil.",
  "A table you open plays without augments. Change that on the title screen.": "Une table que tu ouvres joue sans atouts. Tu peux changer ça depuis l'accueil.",
  "A theme changes everything. Mix your own with the other tabs.": "Un thème change tout. Les autres onglets servent à faire ton mélange.",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "Un thème est à toi quand tu as son plateau, ses cartes, sa table et son effet. Chacun est une récompense à part.",
  "A tie. Cut again: tap any card.": "Égalité. On recoupe : touche une carte.",
  "Abandon this game?": "Abandonner cette partie ?",
  "Aces High or Low": "L'as à la carte",
@@ -192,6 +193,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "À chaque manche, tu pioches trois cartes de ton deck et tu en gardes une. Touche une carte pour l'ajouter.",
  "Easy": "Facile",
  "Easy AI": "IA facile",
+ "Effect": "Effet",
  "Effects": "Effets",
  "Empty": "Vider",
  "Empty it?": "Tout vider ?",
@@ -656,7 +658,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "Le service des tables a refusé le chrono : ses règles ne sont pas à jour. Mets le chrono sur « Non », ou publie les dernières règles.",
  "The track": "Le parcours",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "Crib adverse cette manche. Garde tes quatre meilleures, et évite d'écarter un 5 ou une paire.",
- "Theme": "Thème",
  "Themes": "Thèmes",
  "They have {n} seconds": {
   "one": "Temps adverse : {n} seconde",
@@ -949,6 +950,7 @@
  "{n} of {all}": "{n} sur {all}",
  "{n} of {all} in the deck": "{n} sur {all} dans le deck",
  "{n} of {all} lessons": "leçons : {n} sur {all}",
+ "{n} of {all} parts": "{n} parties sur {all}",
  "{n} of {all}: the First deck is used until it is full": "Incomplet, {n} sur {all} : le Premier deck le remplace",
  "{n} players": {
   "one": "{n} joueur",

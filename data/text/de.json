@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "An deinem Tisch spielt ihr mit euren eigenen Decks. Das änderst du auf der Startseite.",
  "A table you open plays without augments. Change that on the title screen.": "An deinem Tisch wird ohne Augments gespielt. Das änderst du auf der Startseite.",
  "A theme changes everything. Mix your own with the other tabs.": "Ein Design ändert alles. In den anderen Reitern mischst du dir dein eigenes.",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "Ein Design gehört dir, sobald du Brett, Karten, Tisch und Effekt hast. Jedes davon ist eine eigene Belohnung.",
  "A tie. Cut again: tap any card.": "Gleichstand. Noch mal: Tippe auf eine Karte.",
  "Abandon this game?": "Partie aufgeben?",
  "Aces High or Low": "Ass nach Maß",
@@ -192,6 +193,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "Jede Runde ziehst du drei Karten aus deinem Deck und behältst eine. Zum Hinzufügen antippen.",
  "Easy": "Leicht",
  "Easy AI": "Leichte KI",
+ "Effect": "Effekt",
  "Effects": "Effekte",
  "Empty": "Leeren",
  "Empty it?": "Wirklich leeren?",
@@ -656,7 +658,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "Der Online-Dienst nimmt kein Zeitlimit an: Seine Regeln müssen aktualisiert werden. Stell das Zeitlimit auf „Aus“ oder veröffentliche die neuesten Regeln.",
  "The track": "Alle Stufen",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "Diesmal ist es nicht dein Crib. Behalte die besten vier und lege möglichst keine 5 und kein Paar ab.",
- "Theme": "Design",
  "Themes": "Designs",
  "They have {n} seconds": {
   "one": "Dein Gegenüber hat noch {n} Sekunde",
@@ -949,6 +950,7 @@
  "{n} of {all}": "{n} von {all}",
  "{n} of {all} in the deck": "{n} von {all} im Deck",
  "{n} of {all} lessons": "{n} von {all} Lektionen",
+ "{n} of {all} parts": "{n} von {all} Teilen",
  "{n} of {all}: the First deck is used until it is full": "{n} von {all}: Bis es voll ist, gilt das Startdeck",
  "{n} players": {
   "one": "{n} am Tisch",

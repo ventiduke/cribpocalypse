@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "За твоим столом играют своими колодами. Поменять это можно на главном экране.",
  "A table you open plays without augments. Change that on the title screen.": "За твоим столом играют без усилений. Поменять это можно на главном экране.",
  "A theme changes everything. Mix your own with the other tabs.": "Тема меняет всё сразу. Свою смесь собери на других вкладках.",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "Тема станет твоей, когда соберёшь её доску, карты, стол и эффект. Каждая часть — отдельная награда.",
  "A tie. Cut again: tap any card.": "Ничья. Ещё раз: нажми на любую карту.",
  "Abandon this game?": "Бросить эту игру?",
  "Aces High or Low": "Тузы туда-сюда",
@@ -198,6 +199,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "Каждый раунд ты берёшь из колоды три карты и оставляешь одну. Нажми на карту, чтобы добавить её.",
  "Easy": "Лёгкий",
  "Easy AI": "Лёгкий ИИ",
+ "Effect": "Эффект",
  "Effects": "Эффекты",
  "Empty": "Очистить",
  "Empty it?": "Точно?",
@@ -666,7 +668,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "Служба столов не приняла таймер хода: ей нужны новые правила. Поставь таймер на «Выкл.» или опубликуй свежие правила.",
  "The track": "Путь наград",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "Криб в этом раунде у соперника. Оставь лучшие четыре и не сбрасывай пятёрку или пару.",
- "Theme": "Тема",
  "Themes": "Темы",
  "They have {n} seconds": {
   "few": "У соперника {n} секунды",
@@ -981,6 +982,7 @@
  "{n} of {all}": "{n} из {all}",
  "{n} of {all} in the deck": "в колоде {n} из {all}",
  "{n} of {all} lessons": "уроки: {n} из {all}",
+ "{n} of {all} parts": "Части: {n} из {all}",
  "{n} of {all}: the First deck is used until it is full": "{n} из {all}: пока не полна, играет первая колода",
  "{n} players": {
   "few": "{n} игрока",
