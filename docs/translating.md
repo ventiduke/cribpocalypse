@@ -3,6 +3,8 @@
 Every word a player reads is in English in the code or the data, and in `data/text/<code>.json` in the
 other languages. A test fails until every language has every piece.
 
+The English follows `docs/writing.md`. Its first rule holds in every language: whole natural sentences, never clipped ones.
+
 ## When text is added or changed
 
 1. In code, write it as `tr('Next round')`. With a gap: `tr('Drew {name}', { name })`. With a number that
@@ -22,10 +24,10 @@ to left (Arabic, Hebrew) also needs the layout turned round, which is not built.
 
 Cribpocalypse is a cribbage game for phones, with augment cards that bend the rules. Two players (up to eight
 at a big table) race to 121 points. Each gets six cards and **throws** two to the **crib**, an extra hand that
-counts for the **dealer**. The pack is **cut** and the card turned up is the **starter**, which counts with every
-hand. In **pegging** the players take turns to play a card, adding to a shared **count** up to 31; a player who
+counts for the **dealer**. The deck is **cut** and the card turned up is the **top card**, or starter, which counts
+with every hand. The English says "top card". Each language keeps the one word it already has for it. In **pegging** the players take turns to play a card, adding to a shared **count** up to 31; a player who
 cannot play says "**go**". Then hands and crib are counted: fifteens, pairs, runs, flushes, "his nobs" (the jack
-of the starter's suit), "his heels" (a jack cut as starter). Points move **pegs** on a wooden **board**. Losing
+of the top card's suit), "his heels" (a jack cut as the top card). Points move **pegs** on a wooden **board**. Losing
 by far is a "**skunk**".
 
 **Augments** are special cards from a player's own deck: played for an effect, some last the whole game

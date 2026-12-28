@@ -14,7 +14,7 @@ import { tableLink } from './Lobby';
 import { msg, tr, trData } from '../../text';
 
 const KINDS: Record<string, string> = {
-  decks: msg('Everyone plays their own deck'), open: msg('Own decks, with all cards unlocked'), quick: msg('Everyone gets a random deck'), off: msg('No augments'),
+  decks: msg('Everyone plays their own deck'), open: msg('Everyone plays their own deck and all augments are unlocked'), quick: msg('Everyone gets a random deck'), off: msg('No augments'),
 };
 
 export function BigTableGame({ code, settings, onSettings, onHome }: {
@@ -148,7 +148,7 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
           ) : (
             <>
               <p className="table-code" aria-label={tr('Table code {code}', { code: code.split('').join(' ') })}>{code}</p>
-              <p className="tagline">{tr('Friends join with this code, or the link.')}</p>
+              <p className="tagline">{tr('Friends can join with this code or the link.')}</p>
             </>
           )}
         </div>

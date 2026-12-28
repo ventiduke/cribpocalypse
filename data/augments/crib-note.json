@@ -1,8 +1,8 @@
 {
   "id": "crib-note",
   "name": "Crib Note",
-  "text": "Play after the cut. If the crib is yours, it scores 2 more.",
-  "summary": "The crib scores 2 more.",
+  "text": "Play after the cut. If the crib is yours, it scores 2 more points.",
+  "summary": "The crib scores 2 more points.",
   "window": "afterCut",
   "duration": "thisRound",
   "effect": {

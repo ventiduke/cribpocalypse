@@ -121,9 +121,9 @@ describe('play session', () => {
         expect(s.announcement).toMatchObject({ player: played.player, augment: played.id });
         if (played.id === 'recut') {
           recuts += 1;
-          expect(s.announcement!.detail).toMatch(/starter is now/);
+          expect(s.announcement!.detail).toMatch(/top card changed from/);
         } else if (played.id === 'mitosis') {
-          expect(s.announcement!.detail).toMatch(/second starter/);
+          expect(s.announcement!.detail).toMatch(/second top card/);
         } else if (played.id === 'captain') {
           expect(s.announcement!.detail).toMatch(/crib counts for/);
         } else if (played.id === 'sticky-fingers') {

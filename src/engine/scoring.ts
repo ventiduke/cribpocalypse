@@ -43,13 +43,9 @@ const PAIR_LABELS: Record<number, string> = {
   2: 'Pair', 3: 'Three of a kind', 4: 'Four of a kind',
 };
 
-/** "Pair of fives", "Three of a kind", "Four of a kind". */
+/** "Pair of 5s", "Pair of kings", "Three of a kind", "Four of a kind". */
 export function pairLabel(count: number, rank: Rank): string {
-  return count === 2 ? `Pair of ${plural(rankName(rank))}` : PAIR_LABELS[count];
-}
-
-function plural(name: string): string {
-  return name === 'six' ? 'sixes' : `${name}s`;
+  return count === 2 ? `Pair of ${rank > 1 && rank <= 10 ? rank : rankName(rank)}s` : PAIR_LABELS[count];
 }
 
 /** Every subset of `cards` with exactly `size` members, in a stable order. */

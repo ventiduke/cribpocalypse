@@ -1,8 +1,8 @@
 {
   "id": "flush-with-points",
   "name": "Flush with Points",
-  "text": "Play after the cut. This round, three or more cards of one suit among your cards and the starter are a flush: 3 points for three, 8 for four, 15 for five. It counts in your crib too, whether the starter matches or not.",
-  "summary": "Flushes of three or more cards pay 3, 8 or 15, in hand and in crib.",
+  "text": "Play after the cut. This round, three or more cards of one suit in your hand and the top card are a flush. Three are worth 3 points, four are worth 8 and five are worth 15. It works in your crib too, even if the top card does not match.",
+  "summary": "A flush of three, four or five cards is worth 3, 8 or 15 points in your hand and crib.",
   "window": "afterCut",
   "duration": "thisRound",
   "effect": {

@@ -246,7 +246,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
     button = { label: tr('Throw them in'), disabled: selected.length !== need, onClick: () => move({ type: 'discard', player, cards: selected }) };
   } else if (phase === 'throw') prompt = waiting.length > 0 ? tr('Waiting for {list} to throw…', { list: list(waiting) }) : tr('Everyone is throwing…');
   else if (phase === 'crib') prompt = choosing ? tr('Choose your crib') : trn(otherCribs.length, '{list} is making a crib…', '{list} are making a crib…', { list: list(otherCribs) });
-  else if (phase === 'cut') prompt = tr('Cutting the starter…');
+  else if (phase === 'cut') prompt = tr('Cutting the deck…');
   else if (groupDone) prompt = tr('You are done. The others are still pegging…');
   else if (phase === 'peg') {
     if (game.peg.awaitingReset) prompt = game.peg.count === 31 ? tr('Thirty-one. The count starts again.') : tr('Nobody can play. The count stops at {count}.', { count: game.peg.count });
@@ -269,8 +269,8 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
   const startersText = !starter ? '' : second ? tr('{name} and {name2}', { name: cardText(starter), name2: cardText(second) }) : cardText(starter);
   const cribUp = myWindow === 'cribCount' ? sortCards(game.crib) : [];
   const DOCK = {
-    beforeCut: { title: tr('Before the cut'), hint: tr('Play one now, or go on.'), skip: tr('Cut the starter') },
-    afterCut: { title: tr('After the cut'), hint: starter ? tr('The starter is {card}.', { card: startersText }) : '', skip: tr('Start pegging') },
+    beforeCut: { title: tr('Before the cut'), hint: tr('You can play an augment now or go on.'), skip: tr('Cut the deck') },
+    afterCut: { title: tr('After the cut'), hint: starter ? tr('The top card is {card}.', { card: startersText }) : '', skip: tr('Start pegging') },
     cribCount: { title: tr('Before the crib is counted'), hint: tr('The crib is face up.'), skip: tr('Count it') },
   } as const;
   const dock = myWindow && myWindow in DOCK ? DOCK[myWindow as keyof typeof DOCK] : null;
@@ -279,7 +279,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
   const effects = (p: number) => (
     <>
       {game.cribOwner === p && game.dealer !== p && <span className="chip active">{tr('✦ Has the crib')}</span>}
-      {game.noStarter[p] && <span className="chip active">{tr('✦ No starter')}</span>}
+      {game.noStarter[p] && <span className="chip active">{tr('✦ No top card')}</span>}
       {game.peg.again === p && <span className="chip active">{tr('✦ Plays twice')}</span>}
       {aug.active.filter((e) => e.player === p).map((e) => <span key={e.uid} className="chip active">✦ {trData(augmentDef(e.id).name)}</span>)}
     </>
@@ -354,7 +354,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
                 {second && <CardView key={second.id} card={second} className="starter" />}
               </div>
             ) : <div className="card back deck-top" />}
-            <span className={`label ${game.burned.length > 0 ? 'recut' : ''}`}>{!starter ? tr('Deck|the pack of cards on the table') : second ? tr('Starters') : tr('Starter')}</span>
+            <span className={`label ${game.burned.length > 0 ? 'recut' : ''}`}>{!starter ? tr('Deck|the pack of cards on the table') : second ? tr('Top cards') : tr('Top card')}</span>
           </div>
         </div>
         <CountRing count={phase === 'peg' ? game.peg.count : 0} active={phase === 'peg' && !groupDone} />
@@ -486,7 +486,7 @@ function CribPick({ cards, onPick }: { cards: Card[]; onPick: (cards: string[]) 
   return (
     <Sheet label={tr('Make your crib')} className="crib-pick">
       <h2>{tr('Make your crib')}</h2>
-      <p>{tr("Six cards from everyone's throws. Keep the best four.")}</p>
+      <p>{tr('These six cards are what everyone threw. Keep the best four.')}</p>
       <div className="count-row">
         {sortCards(cards).map((card) => <CardView key={card.id} card={card} flip={false} selected={picked.includes(card.id)} onClick={() => toggle(card.id)} />)}
       </div>

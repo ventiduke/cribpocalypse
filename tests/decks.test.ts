@@ -218,7 +218,7 @@ describe('base cards', () => {
 
   test('Matching Socks and Stepping Stones pay on a pair and a run', () => {
     expect(items(apply(pegging(['matching-socks'], ['7S 2H', '9C 9D']), [play(), { type: 'play', player: 0, card: '7S' }]).events))
-      .toEqual(['Pair of sevens for 2', 'Matching Socks for 2']);
+      .toEqual(['Pair of 7s for 2', 'Matching Socks for 2']);
     const m = pegging(['stepping-stones'], ['9S 2H', '9C 9D'], 15);
     m.game.peg.played.push({ player: 1, card: parseCard('8C'), seq: 0 });
     expect(items(apply(m, [play(), { type: 'play', player: 0, card: '9S' }]).events)).toEqual(['Run of 3 for 3', 'Stepping Stones for 3']);

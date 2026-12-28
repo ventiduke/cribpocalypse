@@ -76,7 +76,7 @@ describe('hand scoring: itemized breakdown', () => {
 
   test('a pair outside the run is still counted on its own', () => {
     const texts = score('9S 10H JD 2C', '2S').items.map(itemText);
-    expect(texts).toEqual(['Pair of twos for 2', 'Run of 3 for 3']);
+    expect(texts).toEqual(['Pair of 2s for 2', 'Run of 3 for 3']);
   });
 
   test('pairs are grouped by rank and labelled', () => {

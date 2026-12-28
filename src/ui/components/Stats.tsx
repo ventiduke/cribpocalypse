@@ -155,7 +155,7 @@ function Balance({ loaded }: { loaded: Extract<Loaded, { status: 'ready' }> }) {
                 )}
                 <p className="muted small">
                   {trn(view.augmented.games, 'From {n} game with augments.', 'From {n} games with augments.')}{' '}
-                  {tr("Points a play is the swing in the player's favour each time the augment was played. Round score is what that player scored in the rounds they played it; a round with no augment averages {average}. With few plays these numbers jump around.", { average: one(view.augmented.plainRoundScore[seat] ?? 0) })}
+                  {tr("Points a play is the swing in the player's favor each time the augment was played. Round score is what that player scored in the rounds they played it; a round with no augment averages {average}. With few plays these numbers jump around.", { average: one(view.augmented.plainRoundScore[seat] ?? 0) })}
                 </p>
               </section>
             </>
@@ -281,7 +281,7 @@ function Boards({ totals, players, best, me, nameOf }: {
           </tbody>
         </table>
         <p className="muted small">
-          {tr("Points a play is the swing in the player's favour each time they played the augment, after at least {n} plays. The small number is how many times they played it. Scores come from each player's own device and are not checked: this is for friends.", { n: MIN_PLAYS })}
+          {tr("Points a play is the swing in the player's favor each time they played the augment, after at least {n} plays. The small number is how many times they played it. Scores come from each player's own device and are not checked: this is for friends.", { n: MIN_PLAYS })}
         </p>
       </section>
     </>
@@ -322,7 +322,7 @@ function You({ totals, best, me, share, named, pending, onName }: {
         </div>
         <p className="muted small">
           {!share ? tr('Share stats is off, so your games, bests and name are not sent. Turn it on in Settings on the title screen.')
-            : pending ? tr('Saved on this device, but it has not reached the boards yet. It will be sent again when you next open the game.')
+            : pending ? tr('Your name is saved on this device but has not reached the boards yet. It will be sent again when you next open the game.')
             : named ? tr('Everyone who opens the boards sees {name}.', { name: named })
             : tr('Until you save a name, the boards show you as {name}.', { name: anonymous(me) })}
         </p>
@@ -382,7 +382,7 @@ function You({ totals, best, me, share, named, pending, onName }: {
         </>
       )}
       <p className="muted small">
-        {tr('From the games this device has shared, among the latest recorded, and games friends reported from a table you sat at.')}
+        {tr('This counts games shared from this device and games your friends shared from a table you sat at. Only the latest games are included.')}
       </p>
     </>
   );

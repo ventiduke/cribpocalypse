@@ -71,7 +71,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
   if (state === 'sent' || state === 'saved') {
     return (
       <Sheet label={tr('Feedback')} className="feedback" onClose={onClose}>
-        <h2>{state === 'sent' ? tr('Thanks, got it') : tr('Saved for later')}</h2>
+        <h2>{state === 'sent' ? tr('Thank you!') : tr('Saved for later')}</h2>
         <p className="muted">
           {state === 'sent'
             ? tr('Your note has been sent.')
@@ -100,7 +100,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
         aria-label={tr('Your name')} placeholder={tr('Your name (optional)')} autoComplete="nickname"
         onChange={(e) => setName(e.target.value)} />
       <p className="muted small">
-        {tr('Sent with your note: where you are in the game, its seed, scores and latest log lines, your augments, screen size and browser.')}
+        {tr('Your note also sends where you are in the game, the seed, the scores, the latest log lines, your augments, your screen size and your browser.')}
       </p>
       <div className="row">
         <button type="button" className="btn" onClick={onClose} disabled={state === 'sending'}>{tr('Cancel')}</button>

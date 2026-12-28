@@ -83,7 +83,7 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
             <button type="button" className="btn" onClick={() => setTrying(null)}>{tr('Back to mine')}</button>
           </> : <p className="muted small">
             {tab === 'whole' ? tr('A theme changes everything. Mix individual pieces (boards, cards, etc.) using the other tabs.') : tr('This changes one part and keeps the rest.')}
-            {tab === 'sounds' && !sound && ` ${tr('Sound is off: turn it on in Settings to hear them.')}`}
+            {tab === 'sounds' && !sound && ` ${tr('Sound is off. Turn it on in Settings to hear them.')}`}
           </p>}
         </section>
         <div className={`looks looks-${tab}`} role="radiogroup" aria-label={trData(TAB_NAMES[tab])}>

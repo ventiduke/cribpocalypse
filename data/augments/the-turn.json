@@ -1,7 +1,7 @@
 {
   "id": "the-turn",
   "name": "The Turn",
-  "text": "For the rest of the game, three cards of the crib are turned up before it counts. Its owner may swap the hidden one for a card from the pack, unseen.",
+  "text": "For the rest of the game, three cards of the crib are turned up before it is counted. The crib's owner can swap the hidden card for a random card from the deck.",
   "summary": "The crib's owner may swap its hidden fourth card.",
   "window": "discard",
   "duration": "wholeGame",

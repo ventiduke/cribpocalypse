@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Cribpocalypse",
   "short_name": "Cribpocalypse",
-  "description": "Cribbage to 121, with augment cards that bend the rules.",
+  "description": "Play cribbage to 121 points with augments that bend the rules.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

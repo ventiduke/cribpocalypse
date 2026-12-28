@@ -1,7 +1,7 @@
 {
   "id": "sneak-peek",
   "name": "Sneak Peek",
-  "text": "Play on your turn in pegging. See one card in your opponent's hand, picked at random.",
+  "text": "Play on your turn in pegging. See one random card in your opponent's hand.",
   "summary": "One card in the other hand is seen.",
   "window": "pegging",
   "duration": "instant",

@@ -109,7 +109,7 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
             {settings.augments && settings.decks ? (
               <button type="button" className="deck-link" onClick={onDecks}>
                 <b>{tr('Deck {n}', { n: mine.active + 1 })}</b>
-                <span>{ready ? tr('{n} cards, ready', { n: DECK_SIZE }) : deck.length < DECK_SIZE ? tr('{n} of {all}: the First deck is used until it is full', { n: deck.length, all: DECK_SIZE }) : tr('It has locked cards, so the First deck is used')}</span>
+                <span>{ready ? tr('{n} augments are ready', { n: DECK_SIZE }) : deck.length < DECK_SIZE ? tr('It has {n} of {all} augments, so the First deck is used', { n: deck.length, all: DECK_SIZE }) : tr('It has locked augments, so the First deck is used')}</span>
                 <em>{tr('Change ›')}</em>
               </button>
             ) : <p className="muted small">{!settings.augments ? tr('Plain cribbage with no augments.') : table ? tr('Everyone gets a random deck.') : tr('Both players draw from one shared pile.')}</p>}
@@ -154,7 +154,7 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
           </p>
           <p className="muted small row">
             {tr('Your game is saved on this device.')}
-            {settings.shareStats && ` ${tr('Finished games and practice bests go to the playtest stats and boards, without your name unless you add one there.')}`}
+            {settings.shareStats && ` ${tr('Finished games and your best practice scores go to the playtest stats and boards. Your name is not sent unless you add it there.')}`}
             {' '}{tr('Version {build}', { build: BUILD })}
           </p>
         </Sheet>

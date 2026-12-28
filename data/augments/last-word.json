@@ -2,7 +2,7 @@
   "id": "last-word",
   "name": "Last Word",
   "text": "Play on your turn in pegging. Your next go or last card this round gets 1 more point.",
-  "summary": "+1 on your next go or last card.",
+  "summary": "+1 point on your next go or last card.",
   "window": "pegging",
   "duration": "thisRound",
   "effect": {

@@ -250,14 +250,14 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
             <p className="tagline">{tr('Your table is open. Give your friend this code, or send them the link.')}</p>
           ) : (
             <>
-              <p className="tagline">{big ? tr('A table of {players}. One of you opens it, the others join with its code. The computer takes any empty seats.', { players: settings.players }) : tr('Open up a new table and send the code to your friend. Or join your friend with their code.')}</p>
+              <p className="tagline">{big ? tr('Open up a new table and send the code to your friends. Or join a friend with their code. The computer plays any empty seats.') : tr('Open up a new table and send the code to your friend. Or join your friend with their code.')}</p>
               <div className="home-fields">
                 <label className="field-label" htmlFor="lobby-name">{tr('Your name (optional)')}</label>
                 <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
                   autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
                 {settings.augments && settings.decks && (
                   <Segmented label={tr('Decks at a table you open')} value={settings.allCards ? 'all' : 'own'}
-                    options={[['own', tr('Cards you have')], ['all', tr('All cards')]] as const} onChange={(v) => onSettings({ allCards: v === 'all' })} />
+                    options={[['own', tr('Augments you have')], ['all', tr('All augments')]] as const} onChange={(v) => onSettings({ allCards: v === 'all' })} />
                 )}
               </div>
             </>
@@ -312,7 +312,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
           {hosting ? (
             <p className="muted small">
               {!hosting.augments ? tr('This table plays without augments.')
-                : settings.decks && settings.allCards ? tr('This table plays with augments, and all cards are unlocked.') : tr('This table plays with augments.')}
+                : settings.decks && settings.allCards ? tr('This table plays with augments. All of them are unlocked.') : tr('This table plays with augments.')}
               {hosting.timer > 0 && ` ${tr('Each decision has {time}.', { time: timerText(hosting.timer) })}`} {tr('It stays open for a day.')}
             </p>
           ) : (
@@ -320,7 +320,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
               {!settings.augments ? tr('A table you open plays without augments. Change that on the title screen.')
                 : settings.decks ? tr('A table you open plays with your own decks. Change that on the title screen.')
                 : tr('A table you open plays a quick game. Change that on the title screen.')}{' '}
-              {tr('Online play is for friends: it is not proof against a player who goes looking at the cards.')}
+              {tr('Online play is meant for friends. A player who knows how could find a way to see your cards.')}
             </p>
           )}
           <p className="lobby-state" role="status" aria-live="polite">

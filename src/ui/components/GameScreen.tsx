@@ -318,9 +318,9 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
   const starter = (cribPhase && game.cribStarter) || game.starter;
   const second = game.extraStarter;
   const starterLabel = !starter ? tr('Deck|the pack of cards on the table')
-    : second ? tr('Starters')
-    : cribPhase && game.cribStarter ? tr('Crib starter')
-    : game.burned.length > 0 ? tr('Recut starter') : tr('Starter');
+    : second ? tr('Top cards')
+    : cribPhase && game.cribStarter ? tr("Crib's top card")
+    : game.burned.length > 0 ? tr('Recut top card') : tr('Top card');
   const startersText = !starter ? '' : second ? tr('{name} and {name2}', { name: cardText(starter), name2: cardText(second) }) : cardText(starter);
   /** The player's turn to cut the starter, once any augment decisions are made. */
   const cutting = !counting && !coach?.hold && phase === 'cut' && cutterOf(game) === me && nextMatchAuto(match) !== null;
@@ -412,7 +412,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
     prompt = tr('{name} is deciding on an augment…', { name: otherName });
     theirs = true;
   } else if (phase === 'cut') {
-    prompt = cutting ? tr('Your cut.') : tr('Cutting the starter…');
+    prompt = cutting ? tr('Your cut.') : tr('Cutting the deck…');
   } else if (phase === 'pegging') {
     if (game.peg.awaitingReset) {
       prompt = game.peg.count === 31 ? tr('Thirty-one. The count starts again.') : tr('Nobody can play. The count stops at {count}.', { count: game.peg.count });
@@ -445,10 +445,10 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
 
   // ---- The augment dock: the moment the game waits on your augment decision.
   const DOCK = {
-    beforeCut: { title: tr('Before the cut'), hint: tr('Play one now, or cut the starter.'), skip: tr('Cut the starter') },
+    beforeCut: { title: tr('Before the cut'), hint: tr('You can play an augment now or cut the deck.'), skip: tr('Cut the deck') },
     afterCut: {
       title: tr('After the cut'),
-      hint: second ? tr('The starters are {card}.', { card: startersText }) : game.starter ? tr('The starter is {card}.', { card: cardText(game.starter) }) : '',
+      hint: second ? tr('The top cards are {card}.', { card: startersText }) : game.starter ? tr('The top card is {card}.', { card: cardText(game.starter) }) : '',
       skip: tr('Start pegging'),
     },
     cribCount: { title: tr('Before the crib is counted'), hint: tr('The crib is face up.'), skip: tr('Count it') },
@@ -488,7 +488,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
   const effects = (player: number) => (
     <>
       {game.cribOwner === player && game.dealer !== player && <span className="chip active">{tr('✦ Has the crib')}</span>}
-      {game.noStarter[player] && <span className="chip active" title={tr('This hand counts without the starter')}>{tr('✦ No starter')}</span>}
+      {game.noStarter[player] && <span className="chip active" title={tr('This hand counts without the top card')}>{tr('✦ No top card')}</span>}
       {game.peg.again === player && <span className="chip active">{tr('✦ Plays twice')}</span>}
       {activeFor(player).map((e) => (
         <span key={e.uid} className="chip active" title={trData(augmentDef(e.id).summary)}>✦ {trData(augmentDef(e.id).name)}</span>

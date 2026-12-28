@@ -2,20 +2,20 @@
   {
     "id": "what-counts",
     "name": "What counts",
-    "done": "Fifteens, pairs and runs: that is most of the scoring in cribbage.",
+    "done": "Most of the points in cribbage come from fifteens, pairs and runs.",
     "scenes": [
       {
         "phase": "discard", "dealer": 0,
         "you": "5H 6D 7C 7S 10S JC", "them": "2H 3D 4S 8C 9D KH", "starter": "AC",
         "steps": [
           { "say": "Cribbage is a race to 121 points. You score points for runs, pairs, flushes, and 15s. Let's find some.", "next": "Go on" },
-          { "say": "Cards that add up to 15 pay 2 points. When adding up, face cards count as 10. Tap two cards that make 15.", "find": "fifteen", "cards": 2,
+          { "say": "Cards that add up to 15 are worth 2 points. Face cards count as 10. Tap two cards that make 15.", "find": "fifteen", "cards": 2,
             "no": "Those don't make 15. Try the 5 with a face card." },
           { "say": "That's 2 points. A pair is worth 2 points. Tap the pair.", "find": "pair", "cards": 2,
             "no": "Those two are different cards. Look for two cards that are the same number." },
-          { "say": "You need at least 3 cards to form a run. Tap a run of three.", "find": "run", "cards": 3,
+          { "say": "You need at least three cards to form a run. Tap a run of three.", "find": "run", "cards": 3,
             "no": "A run goes up by one each time, like 2, 3, 4. Look at your low cards." },
-          { "say": "3 more! Four cards of one suit are a flush, for 4. A jack that matches the starter's suit pays 1.", "next": "Got it" }
+          { "say": "3 more points! Four cards of one suit make a flush worth 4. A jack of the top card's suit is worth 1.", "next": "Got it" }
         ]
       }
     ]
@@ -23,24 +23,24 @@
   {
     "id": "the-crib",
     "name": "The crib",
-    "done": "Keep your best four. Be kind to your own crib, and mean to theirs.",
+    "done": "Keep your best four cards. It's fine to throw good cards into your own crib, but not into theirs.",
     "scenes": [
       {
         "phase": "discard", "dealer": 0,
         "you": "2C 5H 5D 8H JS QC", "them": "3S 4D 7D 9H KC 10D", "starter": "AC",
         "steps": [
-          { "say": "You are dealt six cards, but only keep 4. The others go in the crib: an extra hand the dealer counts.", "next": "Go on" },
-          { "say": "You dealt, so this crib is yours. Keep the fives, jack and queen. Tap the other two, then Send to crib.", "throw": "2C 8H",
-            "no": "Keep the fives with the jack and queen: every five makes 15 with both." },
-          { "say": "The four you kept are worth 10 already: four unique fifteens and a pair.", "next": "Next hand" }
+          { "say": "You are dealt six cards, but only keep four. The others go in the crib. It is an extra hand the dealer counts.", "next": "Go on" },
+          { "say": "You dealt, so this crib is yours. Keep the 5s, jack and queen. Tap the other two, then Send to crib.", "throw": "2C 8H",
+            "no": "Keep the 5s with the jack and queen. Each 5 makes 15 with both of them." },
+          { "say": "The four you kept are already worth 10 points. They make four unique fifteens and a pair.", "next": "Next hand" }
         ]
       },
       {
         "phase": "discard", "dealer": 1,
         "you": "4C 5H 6S 6D QC KH", "them": "3S 4D 7D 9H KC 10D", "starter": "AC",
         "steps": [
-          { "say": "This time they dealt, so the crib is theirs. Keep the run with both sixes.", "throw": "QC KH",
-            "no": "Keep 4, 5, 6 and 6: they are worth 12 together." },
+          { "say": "This time they dealt, so the crib is theirs. Keep the run with both 6s.", "throw": "QC KH",
+            "no": "Keep the 4, the 5 and both 6s. Together they are worth 12 points." },
           { "say": "When they deal, throwing is a balance: maximize your points, but minimize potential points in the crib.", "next": "Got it" }
         ]
       }
@@ -56,16 +56,16 @@
         "you": "7H 8C 8D 9S", "them": "AD 4D 5S 10H", "crib": "2H KC 3D 10C", "starter": "9C",
         "steps": [
           { "say": "After the throw, the player left of the dealer cuts. The card turned up is the \"starter\" or \"top card\".", "next": "Go on" },
-          { "say": "The player who didn't deal cuts. That's you: tap any card.", "cut": true },
-          { "say": "A 9! With it your hand goes from 12 points to 20. You never know the starter when you throw.", "next": "Next hand" }
+          { "say": "Your opponent dealt, so you cut the deck. Tap any card.", "cut": true },
+          { "say": "The top card is a 9, so your hand goes from 12 points to 20. You never know the top card when you throw.", "next": "Next hand" }
         ]
       },
       {
         "phase": "cut", "dealer": 0,
         "you": "2S 3S 4H KD", "them": "AD 4D 5S 10H", "crib": "2H KC 3D 10C", "starter": "JD",
         "steps": [
-          { "say": "This time you deal, so your opponent cuts.", "until": { "type": "score", "source": "heels", "player": 0 } },
-          { "say": "A jack! When the starter is a jack, the dealer gets 2 points at once. That's you.", "scores": [2, 0], "next": "Got it" }
+          { "say": "This time you dealt, so your opponent cuts.", "until": { "type": "score", "source": "heels", "player": 0 } },
+          { "say": "It's a jack! When the top card is a jack, the dealer gets 2 points right away. This time you are the dealer.", "scores": [2, 0], "next": "Got it" }
         ]
       }
     ]
@@ -81,14 +81,14 @@
         "plays": "4D 8H KC QH",
         "steps": [
           { "say": "Now the pegging. You take turns playing one card at a time, counting together up to 31.", "next": "Go on" },
-          { "say": "You lead. A 4 is a safe start: no single card can take it to 15. Play the 4.", "play": "4C", "no": "Play the 4." },
-          { "say": "Now your opponent.", "until": { "type": "score", "player": 1 } },
-          { "say": "They made a pair, for 2. The count is 8. Which of your cards makes it 15?", "scores": [0, 2], "play": "7H", "no": "8 and 7 is 15. Play the 7." },
-          { "say": "15, for 2 points! Their turn.", "scores": [2, 2], "until": { "type": "played", "player": 1 } },
-          { "say": "They played an 8, so the count is 23. One of your cards makes a pair and 31 at once.", "play": "8D", "no": "Play your 8: a pair for 2, and 31 for 2 more." },
-          { "say": "4 points! At 31 the count starts again from nothing.", "scores": [6, 2], "until": { "type": "played", "player": 1 } },
-          { "say": "They lead a king, and you have one too.", "play": "KS" },
-          { "say": "2 more. Whoever plays the last card gets 1.", "scores": [8, 2], "until": { "type": "score", "player": 1 } },
+          { "say": "You play first. Start with the 4, because no single card can take it to 15.", "play": "4C", "no": "Play the 4." },
+          { "say": "Now your opponent plays.", "until": { "type": "score", "player": 1 } },
+          { "say": "They made a pair for 2 points. The count is 8. Which of your cards makes it 15?", "scores": [0, 2], "play": "7H", "no": "8 and 7 make 15. Play the 7." },
+          { "say": "You made 15 for 2 points! Now it's their turn.", "scores": [2, 2], "until": { "type": "played", "player": 1 } },
+          { "say": "They played an 8, so the count is 23. One of your cards makes a pair and 31 at once.", "play": "8D", "no": "Play your 8. It makes a pair for 2 points and 31 for 2 more." },
+          { "say": "You got 4 points! After 31, the count starts again from 0.", "scores": [6, 2], "until": { "type": "played", "player": 1 } },
+          { "say": "They played a king. You have one too, so play it.", "play": "KS" },
+          { "say": "You got 2 more points. Whoever plays the last card gets 1 point.", "scores": [8, 2], "until": { "type": "score", "player": 1 } },
           { "say": "If you can't play without passing 31, the game says go for you, and the other player gets 1 point.", "scores": [8, 3], "next": "Got it" }
         ]
       }
@@ -105,10 +105,10 @@
         "steps": [
           { "say": "After the pegging, every player counts the points in their hands + the top card. What is yours worth?", "guess": [9, 10, 11], "answer": 11,
             "no": "5s and face cards each make a unique 15. There's a pair, and your jack matches the suit of the top card." },
-          { "say": "Right! 8 for the fifteens, 2 for the pair, and 1 for the jack in the starter's suit.", "count": true },
+          { "say": "Right! You get 8 points for the fifteens, 2 for the pair and 1 for the jack that matches the top card.", "count": true },
           { "say": "You counted first, because you didn't deal. Now the dealer counts.", "scores": [11, 0], "count": true },
           { "say": "Last comes the crib, which the dealer counts. That's why it is good to deal.", "count": true },
-          { "say": "Close to 121, counting first can win the game.", "next": "Got it" }
+          { "say": "When the score is close to 121, counting first can win the game.", "next": "Got it" }
         ]
       }
     ]
@@ -128,10 +128,10 @@
             "until": { "type": "gameOver" },
             "tips": {
               "throwMine": "You dealt this round, so it's your crib. It's ok to throw good cards or even points directly into your crib.",
-              "throwTheirs": "Their crib this round. Keep four cards, but try not to throw 'good' cards like a five or a pair.",
-              "cut": "The top card (starter) counts with every hand.",
+              "throwTheirs": "They dealt this round, so it's their crib. Try not to throw 'good' cards like a 5 or a pair.",
+              "cut": "The top card counts with every hand.",
               "pegging": "Look for 15, a pair, a run or 31. A played card shakes when you can score with it.",
-              "count": "Hands count one at a time, and the dealer's crib comes last."
+              "count": "Hands are counted one at a time. The dealer's crib comes last."
             }
           }
         ]
@@ -141,7 +141,7 @@
   {
     "id": "augments",
     "name": "Augments",
-    "done": "Build a deck of your own from the title screen, and see what you draw.",
+    "done": "You can build your own deck of augments from the title screen.",
     "scenes": [
       {
         "phase": "discard", "dealer": 0,
@@ -149,21 +149,21 @@
         "themThrow": "2H 6C", "plays": "KD 9S 4C 9D",
         "offer": ["lucky-fifteen", "rainy-day", "suit-up"], "held": ["her-ears"],
         "steps": [
-          { "say": "Augments bend the rules. You bring a deck of 30. Each round you draw three and keep one.", "next": "Show me" },
-          { "say": "Keep Lucky Fifteen. It makes a fifteen in the pegging pay more.", "keep": "lucky-fifteen",
+          { "say": "Augments bend the rules. You bring a deck of 30 augments. Each round you draw three and keep one.", "next": "Show me" },
+          { "say": "Keep Lucky Fifteen. It makes your next fifteen in pegging worth 4 points.", "keep": "lucky-fifteen",
             "no": "That's a good one too, but keep Lucky Fifteen for now." },
           { "say": "You also hold Her Ears, a House Rule. Once played it lasts all game, for all players. Tap it and play it.", "augment": "her-ears",
-            "no": "First play Her Ears: tap its name, then Play it now." },
-          { "say": "Now a queen matching the starter's suit pays 2. Throw the 2 and the 8.", "throw": "2C 8H",
-            "no": "Keep the 5 with the 10, jack and queen: three fifteens and a run." },
+            "no": "Play Her Ears first. Tap its name, then tap Play it now." },
+          { "say": "Now a queen matching the top card's suit is worth 2 points. Throw the 2 and the 8.", "throw": "2C 8H",
+            "no": "Keep the 5, 10, jack and queen. They make three fifteens and a run." },
           { "say": "The top card is cut, and your opponent leads.", "until": { "type": "played", "player": 1 } },
           { "say": "They played a king, so the count is 10. Before you answer, play Lucky Fifteen.", "augment": "lucky-fifteen",
-            "no": "Play Lucky Fifteen first: tap its name, then Play it now." },
-          { "say": "Now make 15 with your 5.", "play": "5H", "no": "Play the 5: 10 and 5 is 15." },
-          { "say": "2 for the fifteen, and 2 more from the augment! Play on, until the hands are counted.", "scores": [4, 0],
+            "no": "Play Lucky Fifteen first. Tap its name, then tap Play it now." },
+          { "say": "Now make 15 with your 5.", "play": "5H", "no": "Play the 5, because 10 and 5 make 15." },
+          { "say": "That fifteen was worth 4 points with your augment! Keep playing until the hands are counted.", "scores": [4, 0],
             "free": true, "until": { "type": "counted", "what": "hand", "player": 0 } },
-          { "say": "The starter is a spade, and so is your queen. Look for Her Ears in the count.", "count": true },
-          { "say": "The House Rule paid 2, and it will pay in every hand from now on. Your opponent's too!", "next": "Got it" }
+          { "say": "The top card is a spade, and so is your queen. Look for Her Ears in the count.", "count": true },
+          { "say": "Her Ears gave you 2 points. It works in every hand from now on, and in your opponent's hands too.", "next": "Got it" }
         ]
       }
     ]

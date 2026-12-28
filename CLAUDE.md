@@ -51,6 +51,7 @@ site plus a Firebase project.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
 - Nothing locked is hidden: it can be looked at anywhere it is shown, with what it takes to get it (`Preview.tsx`).
+- Every word a player reads follows `docs/writing.md`: whole natural sentences, never clipped "words words, words words". Read it before adding or changing text, and before designing an augment.
 - Every word a player reads goes through `tr()` and is in every language's file. After adding or changing text, translate it: `npm run text`, and `docs/translating.md` for how. A test fails until it is whole.
 - Every screen has a way back: a button marked `data-back`, which the phone's Back button presses. A test checks this.
 - No colours or fonts in `styles.css` or components. A test checks this.

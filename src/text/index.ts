@@ -82,9 +82,9 @@ export const trData = (english: string): string => tr(english);
 export const LABELS = [
   msg('Fifteen'), msg('Ace-high fifteen'), msg('Thirty-one'), msg('Flush'), msg('All reds'), msg('Go'), msg('Last card'), msg('His heels'), msg('His nobs'), msg('Her ears'),
   msg('Double run'), msg('Triple run'), msg('Quadruple run'), msg('Double double run'), msg('Double triple run'), msg('Double double double run'), msg('Double double run of {n}'), msg('Run of {n}'), msg('Double run of {n}'), msg('Triple run of {n}'), msg('Flush of {n}'),
-  msg('Pair of aces'), msg('Pair of twos'), msg('Pair of threes'), msg('Pair of fours'), msg('Pair of fives'), msg('Pair of sixes'), msg('Pair of sevens'),
-  msg('Pair of eights'), msg('Pair of nines'), msg('Pair of tens'), msg('Pair of jacks'), msg('Pair of queens'), msg('Pair of kings'), msg('Three of a kind'), msg('Four of a kind'),
-  msg('{name}: flush of {n}'), msg('{name} missed: the hand scores nothing'), msg('{name}: a hand of {n} pays'), msg('{name}: {rank} matches the starter'), msg('{name}: all four suits'),
+  msg('Pair of aces'), msg('Pair of 2s'), msg('Pair of 3s'), msg('Pair of 4s'), msg('Pair of 5s'), msg('Pair of 6s'), msg('Pair of 7s'),
+  msg('Pair of 8s'), msg('Pair of 9s'), msg('Pair of 10s'), msg('Pair of jacks'), msg('Pair of queens'), msg('Pair of kings'), msg('Three of a kind'), msg('Four of a kind'),
+  msg('{name}: flush of {n}'), msg('{name} missed: the hand scores nothing'), msg('{name}: a hand worth {n}'), msg('{name}: {rank} matches the top card'), msg('{name}: all four suits'),
   msg('Game finished'), msg('You won'), msg('Ahead of {n}'),
   msg('ace'), msg('two'), msg('three'), msg('four'), msg('five'), msg('six'), msg('seven'), msg('eight'), msg('nine'), msg('ten'), msg('jack'), msg('queen'), msg('king'),
   msg('spades'), msg('hearts'), msg('diamonds'), msg('clubs'),
