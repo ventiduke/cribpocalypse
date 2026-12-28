@@ -1,8 +1,8 @@
 {
   "id": "mitosis",
   "name": "Mitosis",
-  "text": "Play after the cut. A second starter is cut, and every hand and the crib count with both.",
-  "summary": "A second starter is cut. Everyone counts with both.",
+  "text": "Play after the cut. A second top card is cut. Every hand and the crib count with both.",
+  "summary": "A second top card is cut. Everyone counts with both.",
   "window": "afterCut",
   "duration": "instant",
   "effect": {

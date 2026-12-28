@@ -656,7 +656,7 @@ describe('Twinsies and Suit Up', () => {
 
   test('Twinsies pays half the number, rounded up, for each card that matches the starter', () => {
     const [mine, theirs, crib] = count('twinsies', '7S 7D 2H KC', '7H');
-    expect(paid(mine)).toEqual(['Twinsies: 7 matches the starter for 4', 'Twinsies: 7 matches the starter for 4']);
+    expect(paid(mine)).toEqual(['Twinsies: 7 matches the top card for 4', 'Twinsies: 7 matches the top card for 4']);
     expect(mine.breakdown.total).toBe(mine.natural + 8);
     // Nobody else, and not the crib.
     expect(paid(theirs)).toEqual([]);
@@ -664,14 +664,14 @@ describe('Twinsies and Suit Up', () => {
   });
 
   test('Twinsies: an ace pays 1, a face card 5, and no match pays nothing', () => {
-    expect(paid(count('twinsies', 'AS 4D 8H QC', 'AD')[0])).toEqual(['Twinsies: A matches the starter for 1']);
-    expect(paid(count('twinsies', 'AS 4D 8H QC', 'QD')[0])).toEqual(['Twinsies: Q matches the starter for 5']);
+    expect(paid(count('twinsies', 'AS 4D 8H QC', 'AD')[0])).toEqual(['Twinsies: A matches the top card for 1']);
+    expect(paid(count('twinsies', 'AS 4D 8H QC', 'QD')[0])).toEqual(['Twinsies: Q matches the top card for 5']);
     expect(paid(count('twinsies', 'AS 4D 8H QC', '3D')[0])).toEqual([]);
   });
 
   test('Twinsies counts a second starter too', () => {
     expect(paid(count('twinsies', '3S 4D 9H QC', '3D', '9C')[0])).toEqual([
-      'Twinsies: 3 matches the starter for 2', 'Twinsies: 9 matches the starter for 5',
+      'Twinsies: 3 matches the top card for 2', 'Twinsies: 9 matches the top card for 5',
     ]);
   });
 

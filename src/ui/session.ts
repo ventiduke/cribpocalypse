@@ -170,14 +170,14 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'cutForDeal':
         log({
           kind: 'info',
-          text: e.dealer === me ? tr('Cut for deal: you {card}, opponent {card2}. You deal first.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) })
-            : tr('Cut for deal: you {card}, opponent {card2}. Opponent deals first.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) }),
+          text: e.dealer === me ? tr('You cut the {card} and your opponent cut the {card2}. You deal first.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) })
+            : tr('You cut the {card} and your opponent cut the {card2}. Your opponent deals first.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) }),
         });
         break;
       case 'cutTie':
         log({
           kind: 'info',
-          text: tr('Cut for deal: you {card}, opponent {card2}. A tie: cut again.', { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) }),
+          text: tr("You cut the {card} and your opponent cut the {card2}. It's a tie, so cut again.", { card: cardText(e.cuts[me]), card2: cardText(e.cuts[them]) }),
         });
         break;
       case 'dealt':
@@ -194,7 +194,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
         });
         break;
       case 'cribTopUp':
-        log({ kind: 'info', text: tr('The crib is made up with a card from the pack.') });
+        log({ kind: 'info', text: tr('The crib gets a random card from the deck.') });
         break;
       case 'cribOwner':
         if (step.played) {
@@ -227,27 +227,27 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'starter':
         if (e.extra) {
           if (step.played) {
-            s.announcement = step.played = { ...step.played, detail: tr('A second starter: {card}.', { card: cardText(e.card) }) };
+            s.announcement = step.played = { ...step.played, detail: tr('There is a second top card: {card}.', { card: cardText(e.card) }) };
           }
-          log({ kind: 'info', text: tr('Second starter: {card}', { card: cardText(e.card) }) });
+          log({ kind: 'info', text: tr('Second top card: {card}', { card: cardText(e.card) }) });
         } else if (e.redraw) {
           // Tell the table exactly what the recut changed.
           if (step.played) {
             s.announcement = step.played = {
               ...step.played,
               detail: e.cribOnly
-                ? tr("The crib's starter is now {card}.", { card: cardText(e.card) })
-                : tr('The starter is now {card}, not {card2}.', { card: cardText(e.card), card2: cardText(e.replaced!) }),
+                ? tr("The crib's top card is now {card}.", { card: cardText(e.card) })
+                : tr('The top card changed from {card2} to {card}.', { card: cardText(e.card), card2: cardText(e.replaced!) }),
             };
           }
           log({
             kind: 'info',
             text: e.cribOnly
-              ? tr('New starter for the crib: {card}', { card: cardText(e.card) })
-              : tr('New starter: {card} replaces {card2}', { card: cardText(e.card), card2: cardText(e.replaced!) }),
+              ? tr('New top card for the crib: {card}', { card: cardText(e.card) })
+              : tr('New top card: {card} replaces {card2}', { card: cardText(e.card), card2: cardText(e.replaced!) }),
           });
         } else {
-          log({ kind: 'info', text: tr('Starter: {card}', { card: cardText(e.card) }) });
+          log({ kind: 'info', text: tr('Top card: {card}', { card: cardText(e.card) }) });
         }
         break;
       case 'augmentDrawn': {
@@ -304,7 +304,7 @@ function absorb(s: Session, events: MatchEvent[], before: Session): void {
       case 'cribShown':
         log({
           kind: 'info', player: e.player,
-          text: tr('{whose}: {list}, with one card hidden.', { whose: cribOf(e.player, me), list: e.cards.map(cardText).join(' ') }),
+          text: tr('{whose}: {list} and one hidden card.', { whose: cribOf(e.player, me), list: e.cards.map(cardText).join(' ') }),
         });
         break;
       case 'hiddenCard': {

@@ -1,7 +1,7 @@
 {
   "id": "all-reds",
   "name": "All Reds",
-  "text": "For the rest of the game, all red cards count as one suit for flushes. Four in a hand are worth 4, or 5 with a red starter.",
+  "text": "For the rest of the game, all red cards count as one suit for flushes. Four in a hand are worth 4 points, or 5 with a red top card.",
   "summary": "All red cards count as one suit for flushes.",
   "window": "discard",
   "duration": "wholeGame",

@@ -130,7 +130,7 @@ export const HANDLERS: Record<string, EffectHandler> = {
       const own = totalOf(award.items);
       const paid = table[String(own)];
       if (paid === undefined) return [augmentItem(def, 0, `${def.name} missed: the hand scores nothing`)];
-      return [augmentItem(def, paid, `${def.name}: a hand of ${own} pays`)];
+      return [augmentItem(def, paid, `${def.name}: a hand worth ${own}`)];
     },
   },
 
@@ -243,7 +243,7 @@ export const HANDLERS: Record<string, EffectHandler> = {
       return [
         ...award.items,
         ...twins.map((card) => augmentItem(
-          def, twinPoints(card), `${def.name}: ${rankLabel(card.rank)} matches the starter`,
+          def, twinPoints(card), `${def.name}: ${rankLabel(card.rank)} matches the top card`,
           [card, ...starters.filter((starter) => starter.rank === card.rank)],
         )),
       ];

@@ -1,7 +1,7 @@
 {
   "id": "twinsies",
   "name": "Twinsies",
-  "text": "Play after the cut. This round, each card in your hand with the same number as the starter pays half that number, rounded up, on top of the pair. Face cards count as 10, so they pay 5.",
+  "text": "Play after the cut. This round, each card in your hand with the same number as the top card is worth half that number, rounded up. This is on top of the pair. Face cards count as 10, so they are worth 5.",
   "summary": "Each card in hand that matches the top card is worth half its number, rounded up.",
   "window": "afterCut",
   "duration": "thisRound",

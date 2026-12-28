@@ -77,14 +77,14 @@ export function CutPanel({ me, cuts, tied, dealer, pack, onPick, onDeal }: {
       {cuts && !tied ? (
         <>
           {shown}
-          <p>{dealer === me ? tr('Low card deals. The first crib is yours.') : tr("Low card deals. The first crib is your opponent's.")}</p>
+          <p>{dealer === me ? tr('The lowest card deals, so the first crib is yours.') : tr("The lowest card deals, so the first crib is your opponent's.")}</p>
           <button type="button" className="btn primary" onClick={onDeal}>{tr('Deal')}</button>
         </>
       ) : (
         <>
           {tied && shown}
-          <p>{tied ? tr('A tie. Cut again: tap any card.') : tr('Low card deals first and gets the first crib. Tap any card to cut.')}</p>
-          <CutLine key={cuts ? cuts.map((c) => c.id).join() : 'first'} count={pack} onPick={onPick} label={tr('The pack, face down')} />
+          <p>{tied ? tr("It's a tie. Tap any card to cut again.") : tr('The player with the lowest card deals first and gets the first crib. Tap any card to cut.')}</p>
+          <CutLine key={cuts ? cuts.map((c) => c.id).join() : 'first'} count={pack} onPick={onPick} label={tr('The deck, face down')} />
         </>
       )}
     </Sheet>
@@ -94,10 +94,10 @@ export function CutPanel({ me, cuts, tied, dealer, pack, onPick, onDeal }: {
 /** The non-dealer cuts the starter: the undealt cards spread face down. */
 export function StarterCut({ count, onPick }: { count: number; onPick: (index: number) => void }) {
   return (
-    <Sheet label={tr('Cut the starter')} className="cut-panel">
-      <h2>{tr('Cut the starter')}</h2>
-      <p>{tr('Your cut. Tap any card to turn it up.')}</p>
-      <CutLine count={count} onPick={onPick} label={tr('The pack, face down')} />
+    <Sheet label={tr('Cut the deck')} className="cut-panel">
+      <h2>{tr('Cut the deck')}</h2>
+      <p>{tr("It's your turn to cut. Tap any card to turn it up.")}</p>
+      <CutLine count={count} onPick={onPick} label={tr('The deck, face down')} />
     </Sheet>
   );
 }
@@ -154,8 +154,8 @@ export function CountPanel({ me, event, stepMs, recut, onRevealed, onContinue }:
             <span>{done ? tr('Total') : tr('So far')}</span>
             <b key={running}>{done ? event.breakdown.total : running}</b>
           </div>
-          {recut && <p className="recut-note">{tr('Counted with its own starter, cut by Recut.')}</p>}
-          {event.starters.length === 0 && <p className="recut-note">{tr('Five cards kept, so no starter.')}</p>}
+          {recut && <p className="recut-note">{tr('Recut gave the crib its own top card.')}</p>}
+          {event.starters.length === 0 && <p className="recut-note">{tr('This hand kept five cards, so the top card does not count.')}</p>}
         </div>
         <div className="count-row">
           {event.cards.map((card) => (
@@ -336,7 +336,7 @@ export function TableOver({ code, why, scores, round, onHome }: {
       <h2>{tr('Game ended')}</h2>
       <p role="status">{why}</p>
       {round > 0 && <p className="final">{scores[0]} – {scores[1]}</p>}
-      {round > 0 && <p className="muted small">{trn(round, 'You – opponent, after {n} round. The game is not counted.', 'You – opponent, after {n} rounds. The game is not counted.')}</p>}
+      {round > 0 && <p className="muted small">{trn(round, 'Your score is first. The game ended after {n} round and is not counted.', 'Your score is first. The game ended after {n} rounds and is not counted.')}</p>}
       <button type="button" data-back="" className="btn primary" onClick={onHome}>{tr('Title screen')}</button>
     </Sheet>
   );
@@ -361,9 +361,9 @@ export function Menu({ settings, onChange, onClose, onNew, onHome, onFeedback, t
       <h2>{table ? tr('Table {table}', { table }) : tr('Menu')}</h2>
       <SettingsFields settings={settings} onChange={onChange} online={fixedLevel || table !== undefined} />
       {table !== undefined && onEnd && (
-        <p className="muted small">{tr('Title screen keeps your seat: come back with Play a friend. End game stops it for both of you.')}</p>
+        <p className="muted small">{tr('If you go to the title screen, you can come back to your seat with Play a friend. End game stops the game for both players.')}</p>
       )}
-      {onLeave && <p className="muted small">{tr('Title screen keeps your seat: come back with Friends. If you leave, the computer plays on for you.')}</p>}
+      {onLeave && <p className="muted small">{tr('If you go to the title screen, you can come back to your seat with Friends. If you leave, the computer plays for you.')}</p>}
       <div className="row">
         <button type="button" className="btn" onClick={onHome}>{tr('Title screen')}</button>
         <button type="button" className="btn" onClick={onFeedback}>{tr('Send feedback')}</button>
@@ -415,7 +415,7 @@ export function LogDrawer({ log, onClose }: { log: LogEntry[]; onClose: () => vo
 // ------------------------------------------------------------ augments
 
 const WINDOW_TEXT: Record<WindowId, string> = {
-  draft: msg('While choosing which card to keep'),
+  draft: msg('While choosing which augment to keep'),
   roundStart: msg('At the start of a round'),
   discard: msg('Before you throw to the crib'),
   beforeCut: msg('Before the cut'),
@@ -490,7 +490,7 @@ export function AugmentSheet({ held, playable, onPlay, onClose }: {
     <Sheet label={trData(def.name)} className="aug-sheet" onClose={onClose}>
       <AugmentCard def={def} />
       <p className="muted small">
-        {playable ? tr('You can play this now.') : tr('Not now. When you can play it: {when}.', { when: windowsText(def) })}
+        {playable ? tr('You can play this now.') : tr("You can't play this now. When to play it: {when}.", { when: windowsText(def) })}
       </p>
       <div className="row">
         <button type="button" className="btn" onClick={onClose}>{tr('Close')}</button>
@@ -576,7 +576,7 @@ export function RuleSheet({ me, rules, limit, names, onClose }: {
   return (
     <Sheet label={tr('House Rules')} className="rule-sheet" onClose={onClose}>
       <h2>{tr('House Rules')}</h2>
-      <p className="muted small">{names ? tr('They last all game, and bind everyone.') : tr('They last all game, and bind both players.')} {tr('At most {n} at once.', { n: limit })}</p>
+      <p className="muted small">{tr('They last all game and apply to every player.')} {tr('Up to {n} can be in force at once.', { n: limit })}</p>
       <ul>
         {rules.map((rule) => (
           <li key={rule.uid}>
@@ -631,7 +631,7 @@ export function TurnPanel({ me, owner, crib, starters, thrown, result, onChoose,
           {mine ? (
             <div className="row">
               <button type="button" className="btn" onClick={() => onChoose(false)}>{tr('Keep it')}</button>
-              <button type="button" className="btn primary" onClick={() => onChoose(true)}>{tr('Swap it, unseen')}</button>
+              <button type="button" className="btn primary" onClick={() => onChoose(true)}>{tr('Swap without looking')}</button>
             </div>
           ) : <p className="muted small">{tr('{name} is deciding whether to swap the hidden card…', { name: name ?? tr('Your opponent') })}</p>}
         </>

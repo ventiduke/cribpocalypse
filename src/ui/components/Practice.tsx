@@ -135,7 +135,7 @@ function Results({ drill, results, best, max, onAgain, onExit }: {
         <p className="eyebrow">{trData(DRILL_NAMES[drill])}</p>
         <h2>{score} <span>/ {max}</span></h2>
         {record
-          ? <p className="new-best">{best > 0 ? tr('New best, up from {best}!', { best }) : tr('New best!')}</p>
+          ? <p className="new-best">{best > 0 ? tr("That's a new best! Your old best was {best}.", { best }) : tr('New best!')}</p>
           : <p className="muted">{tr('Your best is {best}.', { best })}</p>}
         <table>
           <tbody>
@@ -241,15 +241,15 @@ export function SpeedCount({ sound, best, onBest, onExit }: DrillProps) {
           <span className="count-plus" aria-hidden="true">+</span>
           <figure className="drill-starter">
             <CardView card={puzzle.starter} flip={false} />
-            <figcaption className="label">{tr('Starter')}</figcaption>
+            <figcaption className="label">{tr('Top card')}</figcaption>
           </figure>
         </div>
         <div className="drill-feedback" aria-live="polite">
           {answer === null && <p className="muted">{tr('How many points is this hand worth?')}</p>}
-          {answer !== null && correct && <p className="verdict good">{tr('{n}. Right!', { n: total })} <b>+{last?.points}</b></p>}
+          {answer !== null && correct && <p className="verdict good">{tr("Right! It's {n}.", { n: total })} <b>+{last?.points}</b></p>}
           {answer !== null && !correct && (
             <>
-              <p className="verdict bad">{trx('Not {answer}. It is {total}.', { answer, total: <b>{total}</b> })}</p>
+              <p className="verdict bad">{trx("It isn't {answer}. This hand is worth {total}.", { answer, total: <b>{total}</b> })}</p>
               <ul className="drill-items">
                 {grouped(puzzle.breakdown.items).map((line) => (
                   <li key={line.label}>{line.label} <b>{line.points}</b></li>
@@ -382,7 +382,7 @@ export function DiscardTrainer({ sound, best, onBest, onExit }: DrillProps) {
               <p className="muted small">
                 {grade.grade === 'best'
                   ? tr('No throw from this hand is worth more on average.')
-                  : tr('Number {place} of 15 throws. It gives up {points} points on average.', { place: grade.place, points: grade.loss.toFixed(1) })}
+                  : tr('This is number {place} of the 15 possible throws. It gives up {points} points on average.', { place: grade.place, points: grade.loss.toFixed(1) })}
               </p>
             </>
           )}

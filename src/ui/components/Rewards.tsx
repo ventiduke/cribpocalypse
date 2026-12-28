@@ -88,7 +88,7 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
         <Meter done={next?.done ?? 1} of={next?.of ?? 1} />
       </header>
       <div className="decks-body">
-        {openAll && <p className="muted small">{tr('Everything is unlocked on this device, for testing. To play for it like a new player, turn that off in Settings.')}</p>}
+        {openAll && <p className="muted small">{tr('Everything is unlocked on this device for testing. Turn that off in Settings to earn rewards like a new player.')}</p>}
         <ol className="track" ref={row} aria-label={tr('The track')}>
           {TRACK.map((step) => {
             const { name, kind } = rewardText(step);

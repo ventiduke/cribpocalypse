@@ -63,3 +63,4 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-28 | All Reds makes red one suit wherever a flush is looked for: hands, cribs, Courtesy Flush in pegging, Flush with Points. `flushSuit` in `src/engine/rules.ts` is the one place that says so | Designer. Cards that change flushes should work together |
 | 2026-12-28 | Stepping Stones doubles the next run, in place of 3 more. Second Thoughts swaps for a random card, not the top one | Designer |
 | 2026-12-28 | The Learn screen shows names only, with no line under each lesson and drill | Designer |
+| 2026-12-28 | How the game's text is written, and three rules for designing augments: `docs/writing.md` | Designer, drawn from their own edits. The turned-up card is the "top card" everywhere; other languages keep the word they had |

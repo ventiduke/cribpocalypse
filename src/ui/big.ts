@@ -59,8 +59,8 @@ export function tell(state: BigState, before: BigState, me: number, nameOf: (sea
       case 'augmentDrawn': if (seatOf(e.player) === me) said = { seat: me, text: tr('Drew {name}', { name: trData(augmentDef(e.id).name) }), tone: 'augment' }; break;
       case 'cribOwner': detail(seatOf(e.player) === me ? tr('The crib counts for you this round.') : tr('The crib counts for {name} this round.', { name: nameOf(seatOf(e.player)) })); break;
       case 'starter':
-        if (e.extra) detail(tr('A second starter: {card}.', { card: cardText(e.card) }));
-        else if (e.redraw) detail(tr('The starter here is now {card}, not {card2}.', { card: cardText(e.card), card2: cardText(e.replaced!) }));
+        if (e.extra) detail(tr('There is a second top card: {card}.', { card: cardText(e.card) }));
+        else if (e.redraw) detail(tr('The top card here changed from {card2} to {card}.', { card: cardText(e.card), card2: cardText(e.replaced!) }));
         break;
       case 'peeked': detail(seatOf(e.player) === me ? tr('You saw the {card}.', { card: cardText(e.card) }) : seatOf(e.of) === me ? tr('They saw one of your cards.') : tr('They saw a card.')); break;
       case 'cardSwapped': if (seatOf(e.player) === me) detail(tr('You swapped the {card} for the {card2}.', { card: cardText(e.from), card2: cardText(e.to) })); break;

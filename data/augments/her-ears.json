@@ -1,8 +1,8 @@
 {
   "id": "her-ears",
   "name": "Her Ears",
-  "text": "For the rest of the game, a queen of the starter's suit in a hand or crib is worth 2. A queen cut as the starter pays the dealer 3.",
-  "summary": "A queen of the starter's suit is worth 2. A queen cut gives the dealer 3.",
+  "text": "For the rest of the game, a queen of the top card's suit in a hand or crib is worth 2 points. If the top card is a queen, the dealer gets 3 points.",
+  "summary": "A queen of the top card's suit is worth 2 points. If the top card is a queen, the dealer gets 3 points.",
   "window": "discard",
   "duration": "wholeGame",
   "effect": {

@@ -1,8 +1,8 @@
 {
   "id": "photo-finish",
   "name": "Photo Finish",
-  "text": "For the rest of the game, nobody wins by reaching 121 first: that round is counted to the end, and the higher total wins. Making exactly 31 pays 4.",
-  "summary": "Rounds are counted out before anyone wins. Making 31 pays 4.",
+  "text": "For the rest of the game, nobody wins by reaching 121 first. That round is counted to the end and the highest total wins. Making exactly 31 is worth 4 points.",
+  "summary": "Rounds are counted to the end before anyone wins. Making 31 is worth 4 points.",
   "window": "discard",
   "duration": "wholeGame",
   "effect": {

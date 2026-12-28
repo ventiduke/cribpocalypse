@@ -56,7 +56,7 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
               onClick={() => { setOpen(false); setEmptying(false); setSaved((s) => ({ ...s, active: i })); }}>{tr('Deck {n}', { n: i + 1 })}</button>
           ))}
           {!openAll && (
-            <button type="button" role="radio" aria-checked={open} className={open ? 'on' : ''} onClick={() => { setOpen(true); setEmptying(false); }}>{tr('All cards')}</button>
+            <button type="button" role="radio" aria-checked={open} className={open ? 'on' : ''} onClick={() => { setOpen(true); setEmptying(false); }}>{tr('All augments')}</button>
           )}
         </div>
         <p className={`deck-count ${ready ? 'ready' : ''}`} role="status">{trx('{n} of {all}', { n: <b>{deck.length}</b>, all: DECK_SIZE })}</p>
@@ -73,9 +73,9 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
       </header>
       <div className="decks-body">
         <p className="muted small">
-          {open ? tr('This deck may use every card. It is for playing a friend, at a table where all cards are unlocked.')
-            : barred > 0 ? trn(barred, 'This deck has {n} locked card, so the First deck is used until you take it out.', 'This deck has {n} locked cards, so the First deck is used until you take them out.')
-            : tr('Each round you draw three cards from your deck and keep one. Tap a card to add it.')}
+          {open ? tr('This deck can use every augment. It is for playing a friend at a table where all augments are unlocked.')
+            : barred > 0 ? trn(barred, 'This deck has {n} locked augment, so the First deck is used until you take it out.', 'This deck has {n} locked augments, so the First deck is used until you take them out.')
+            : tr('Each round you draw three augments from your deck and keep one. Tap an augment to add it.')}
         </p>
         {groups.map((group) => (
           <section key={group.name} aria-label={trData(group.name)}>

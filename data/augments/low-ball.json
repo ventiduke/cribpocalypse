@@ -1,8 +1,8 @@
 {
   "id": "low-ball",
   "name": "Low Ball",
-  "text": "Play after the cut. If the starter is a 5 or lower, peg 2 points.",
-  "summary": "A low card was cut: 2 points.",
+  "text": "Play after the cut. If the top card is a 5 or lower, peg 2 points.",
+  "summary": "2 points if the top card is a 5 or lower.",
   "window": "afterCut",
   "duration": "instant",
   "effect": {

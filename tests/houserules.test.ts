@@ -139,7 +139,7 @@ describe('Aces High or Low', () => {
   test('in a hand or crib an ace makes fifteen as 1 or as 11, and as both in different fifteens', () => {
     const rules = withRules('aces-high-or-low');
     // A+4 as 11+4, and A+4+K as 1+4+10.
-    expect(hand('AS 4D 8C 8H', 'KD', rules)).toEqual(['Ace-high fifteen for 2', 'Fifteen for 2', 'Pair of eights for 2']);
+    expect(hand('AS 4D 8C 8H', 'KD', rules)).toEqual(['Ace-high fifteen for 2', 'Fifteen for 2', 'Pair of 8s for 2']);
     expect(hand('AS 4D 8C 8H', 'KD', rules, true)).toContain('Ace-high fifteen for 2');
     // Two aces and a 3: one is 11, the other 1.
     expect(hand('AS AD 3C 9H', '9D', rules)).toContain('Ace-high fifteen for 2');

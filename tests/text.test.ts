@@ -33,6 +33,19 @@ describe('translations', () => {
   });
 });
 
+describe('the writing rules, docs/writing.md', () => {
+  const said = [...all].flatMap(([english, entry]) => [english, entry.one ?? '']).map((text) => text.split('|')[0].replace(/\{\w+\}/g, ''));
+  test('the words the designer chose are the ones used', () => {
+    // "Starter" is taught once, in the lesson about the cut.
+    expect(said.filter((text) => /\bstarters?\b/i.test(text) && !text.includes('"starter" or "top card"'))).toEqual([]);
+    expect(said.filter((text) => /\b(pack|pays?|paid|neighbour|favour|colour|centre)\b/i.test(text))).toEqual([]);
+  });
+  test('what augments, lessons and feats say ends as a sentence does', () => {
+    const sentences = [...all].filter(([, entry]) => /^(rules text|said when|how to do|lesson)/.test(entry.where) && !entry.where.endsWith('button'));
+    expect(sentences.map(([text]) => text).filter((text) => / .* /.test(text) && !/[.!?]$/.test(text) && text !== 'A short game')).toEqual([]);
+  });
+});
+
 describe('a whole game', () => {
   test('says nothing in English when another language is on', () => {
     // A made-up language: every piece of text becomes a mark and its gaps. What is still letters was never translated.
