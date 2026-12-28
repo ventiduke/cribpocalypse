@@ -707,6 +707,10 @@ button.card:disabled { opacity: 1; }
 .home.title { grid-template-rows: auto minmax(0, 1fr); padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 .home-corner { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); display: flex; }
 .home-corner .icon-btn { min-width: 44px; min-height: 44px; font-size: 1.35rem; color: var(--accent); }
+.home-corner { align-items: center; }
+.install-button { min-height: 44px; margin-right: 4px; padding: 0 14px; border-radius: 14px; font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; background: var(--panel); border: 1px solid var(--panel-line); color: var(--text); }
+.install-button:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+.install-sheet ol { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; text-align: left; }
 .title-top { display: grid; justify-items: center; text-align: center; }
 .title-top .btn { min-height: 48px; padding: 0 30px; font-size: 1.05rem; }
 .menu-hand { display: grid; }

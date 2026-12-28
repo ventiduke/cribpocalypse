@@ -6,11 +6,11 @@ import { BigGameSaved } from '../big';
 import { Session } from '../session';
 import { BUILD } from '../build';
 import { PracticeBest, Settings, deckPlays, loadDecks, loadLearned, loadNotesReader } from '../storage';
-import { install, useUpdates } from '../update';
 import { CardView } from './Card';
 import { Drift } from './Drift';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
+import { InstallButton } from './Install';
 import { AUGMENT_OPTIONS, LEVEL_OPTIONS, Segmented, SettingsFields, Sheet } from './panels';
 import { LESSONS } from '../lessons';
 import { cardsOwned } from '../progress';
@@ -62,7 +62,6 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
   const table = settings.players > 2;
   const [open, setOpen] = useState<Open>(learning ? 'learn' : null);
   const [friend, setFriend] = useState(false);
-  const { installable, byHand } = useUpdates();
   const [mine] = useState(loadDecks);
   const [learned] = useState(loadLearned);
   const taught = LESSONS.filter((lesson) => learned.includes(lesson.id)).length;
@@ -80,6 +79,7 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
       {settings.motion && <Drift />}
       <RewardsButton onClick={onRewards} />
       <div className="home-corner">
+        <InstallButton />
         <button type="button" className="icon-btn" onClick={() => setOpen('settings')} aria-label={tr('Settings')}>⚙{'\uFE0E'}</button>
         <FullscreenButton />
       </div>
@@ -157,11 +157,9 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
             <button type="button" className="link" onClick={onStats}>{tr('Stats and boards')}</button>
             <button type="button" className="link" onClick={() => setOpen('feedback')}>{tr('Send feedback')}</button>
             {loadNotesReader() && <button type="button" className="link" onClick={onNotes}>{tr('Playtest notes')}</button>}
-            {installable && <button type="button" className="link" onClick={() => { void install(); }}>{tr('Install app')}</button>}
             <TestingLink onClick={() => setOpen('testing')} />
           </p>
           <p className="muted small row">
-            {byHand && `${tr('To install on this device: tap Share, then Add to Home Screen.')} `}
             {tr('Your game is saved on this device.')}
             {settings.shareStats && ` ${tr('Finished games and practice bests go to the playtest stats and boards, without your name unless you add one there.')}`}
             {' '}{tr('Version {build}', { build: BUILD })}
