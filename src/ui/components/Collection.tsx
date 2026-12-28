@@ -1,13 +1,16 @@
 // The collection: every look there is, shown with the game's own cards and
-// boards in that look's colours. Tapping one puts it in use at once.
+// boards in that look's colours. Tapping one puts it in use at once. One that is
+// still locked is tried on: the screen wears it until another is tapped, or the
+// player leaves, and nothing is saved.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BOARDS, Look, SLOTS, SlotId, THEMES, Theme, choicesFor, lookOf, wholeOf, wholeThemes } from '../../theme';
 import { stepFor } from '../../progress';
-import { resolve, sharedPicture } from '../look';
+import { applyLook, resolve, sharedPicture } from '../look';
 import { loadProgress, mayUse } from '../progress';
 import { sfx } from '../sound';
 import { DRIFT_NAMES } from './Drift';
+import { ComesAt, LookPreview } from './Preview';
 import { Scene, Tab } from './Scene';
 
 interface Props { look: Look; sound: boolean; openAll: boolean; onLook: (look: Look) => void; onExit: () => void }
@@ -37,8 +40,22 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   // Themes that share a part give it together.
   const mine = (theme: Theme) => isOn(theme) || (tab === 'whole' ? mayUse(openAll, points, theme.id)
     : choicesFor(THEMES, tab).some((other) => JSON.stringify(other[tab]) === JSON.stringify(theme[tab]) && mayUse(openAll, points, other.id, tab)));
+  /** The locked look being tried on. */
+  const [trying, setTrying] = useState<Theme | null>(null);
+  const [closer, setCloser] = useState(false);
+  const wearing = (theme: Theme): Look => (tab === 'whole' ? lookOf(theme.id) : { ...inUse, [tab]: theme.id });
+  const show: Tab = trying ? tab : 'whole';
+  const shown = trying ? wearing(trying) : look;
+  useEffect(() => {
+    if (!trying) return undefined;
+    applyLook(shown);
+    return () => { applyLook(look); };
+    // The look tried on is made anew each time, so it is not listed.
+  }, [trying, tab, look]);
   const pick = (theme: Theme) => {
-    onLook(tab === 'whole' ? lookOf(theme.id) : { ...inUse, [tab]: theme.id });
+    if (!mine(theme)) { setTrying(theme); return; }
+    setTrying(null);
+    onLook(wearing(theme));
     // The new sounds are in place once the look has been applied.
     if (tab === 'sounds') window.setTimeout(() => sfx.score(12), 60);
   };
@@ -48,23 +65,26 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
         <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
         <div className="segmented" role="tablist" aria-label="What to change">
           {tabs.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{TAB_NAMES[t]}</button>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => { setTrying(null); setTab(t); }}>{TAB_NAMES[t]}</button>
           ))}
         </div>
       </header>
       <div className="collection-body">
         <section className="your-look" aria-label="Your look">
-          <Scene look={look} show="whole" />
-          <p role="status">{whole ? THEMES.get(whole)?.name : 'Your own mix'}</p>
-          <p className="muted small">
+          <button type="button" className="closer" onClick={() => setCloser(true)} aria-label="Look closer"><Scene look={shown} show={show} /></button>
+          <p role="status">{trying ? <>Trying on <b>{nameOf(trying)}</b></> : whole ? THEMES.get(whole)?.name : 'Your own mix'}</p>
+          {trying ? <>
+            <ComesAt step={stepFor(trying.id, tab)} points={points} />
+            <button type="button" className="btn" onClick={() => setTrying(null)}>Back to mine</button>
+          </> : <p className="muted small">
             {tab === 'whole' ? 'A theme changes everything. Mix your own with the other tabs.' : 'This changes one part and keeps the rest.'}
             {tab === 'sounds' && !sound && ' Sound is off: turn it on in Settings to hear them.'}
-          </p>
+          </p>}
         </section>
         <div className={`looks looks-${tab}`} role="radiogroup" aria-label={TAB_NAMES[tab]}>
           {choices.map((theme) => (
-            <button key={theme.id} type="button" role="radio" aria-checked={isOn(theme)} disabled={!mine(theme)}
-              className={`look-tile ${isOn(theme) ? 'on' : ''} ${mine(theme) ? '' : 'locked'}`} onClick={() => pick(theme)}>
+            <button key={theme.id} type="button" role="radio" aria-checked={isOn(theme)}
+              className={`look-tile ${isOn(theme) ? 'on' : ''} ${trying === theme ? 'trying' : ''}`} onClick={() => pick(theme)}>
               <Scene look={lookOf(theme.id)} show={tab} />
               <b>{nameOf(theme)}</b>
               {isOn(theme) && <em aria-hidden="true">✓</em>}
@@ -73,6 +93,11 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
           ))}
         </div>
       </div>
+      {closer && (
+        <LookPreview look={shown} show={show} name={trying ? nameOf(trying) : whole ? THEMES.get(whole)!.name : 'Your own mix'} onClose={() => setCloser(false)}>
+          {trying && <ComesAt step={stepFor(trying.id, tab)} points={points} />}
+        </LookPreview>
+      )}
     </main>
   );
 }
