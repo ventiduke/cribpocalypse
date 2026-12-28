@@ -8,7 +8,7 @@ import {
 } from '../src/progress';
 import { DEFAULT_THEME, SLOTS, THEMES } from '../src/theme';
 import { LESSONS } from '../src/ui/lessons';
-import { cardsOwned, factsOf, loadProgress, payGame, payLesson, rewardText } from '../src/ui/progress';
+import { cardsOwned, factsOf, loadProgress, mayUse, partsOf, payGame, payLesson, rewardText, wholeStep } from '../src/ui/progress';
 import { newSession } from '../src/ui/session';
 import { OPEN_SLOT, loadApp, openDeck, playDeck, saveApp, saveDecks } from '../src/ui/storage';
 
@@ -16,9 +16,9 @@ const end = TRACK[TRACK.length - 1].at;
 const game = (progress: Progress, id: string, facts: Facts) => earn(progress, { type: 'game', id, facts });
 
 describe('the track', () => {
-  test('gives every augment and every theme, and nothing twice', () => {
+  test('gives every augment and every part of every theme one by one, and nothing twice', () => {
     expect([...augmentsOwned(end)].sort()).toEqual([...ALL_AUGMENT_IDS].sort());
-    for (const theme of THEMES.keys()) for (const slot of SLOTS) expect(lookOwned(end, theme, slot), `${theme} ${slot}`).toBe(true);
+    for (const theme of THEMES.keys()) for (const slot of SLOTS) expect(mayUse(false, end, THEMES.get(theme)!, slot), `${theme} ${slot}`).toBe(true);
     const given = TRACK.map(({ reward }) => `${reward.kind} ${reward.id}`);
     expect(new Set(given).size).toBe(given.length);
     for (const { reward } of TRACK) {
@@ -33,7 +33,7 @@ describe('the track', () => {
       const before = i > 0 ? TRACK[i - 1].at : 0;
       expect(step.at).toBeGreaterThan(before);
       expect(rewardText(step).name).toBeTruthy();
-      if (reward.kind !== 'augment' && reward.kind !== 'theme') expect(lookOwned(before, reward.id, reward.kind), `step ${step.number}`).toBe(false);
+      if (reward.kind !== 'augment') expect(mayUse(false, before, THEMES.get(reward.id)!, reward.kind), `step ${step.number}`).toBe(false);
     });
   });
 
@@ -44,13 +44,18 @@ describe('the track', () => {
     for (let seed = 0; seed < 20; seed++) expect(deckReady(fillDeck([], seed, [...mine]))).toBe(true);
   });
 
-  test('a theme comes with all its parts, and a part comes alone', () => {
+  test('a part comes alone, and a theme is whole with the last of its parts', () => {
     const board = TRACK.find((step) => step.reward.kind === 'board')!;
-    expect(lookOwned(board.at, board.reward.id, 'board')).toBe(true);
-    expect(lookOwned(board.at, board.reward.id, 'cards')).toBe(false);
-    expect(lookOwned(board.at, board.reward.id)).toBe(false);
-    expect(stepFor(board.reward.id, 'board')).toBe(board);
-    expect(stepFor(board.reward.id, 'table')!.reward.kind).toBe('theme');
+    const theme = THEMES.get(board.reward.id)!;
+    expect(lookOwned(board.at, theme.id, 'board')).toBe(true);
+    expect(lookOwned(board.at, theme.id, 'cards')).toBe(false);
+    expect(stepFor(theme.id, 'board')).toBe(board);
+    expect(partsOf(theme)).toEqual(['table', 'cards', 'board', 'effects']);
+    const whole = wholeStep(theme)!;
+    expect(partsOf(theme).every((part) => mayUse(false, whole.at, theme, part))).toBe(true);
+    expect(partsOf(theme).every((part) => mayUse(false, whole.at - 1, theme, part))).toBe(false);
+    // The sounds are the same everywhere, so nobody waits for them.
+    expect(mayUse(false, 0, theme, 'sounds')).toBe(true);
   });
 
   test('how far to go adds up', () => {

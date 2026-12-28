@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BOARDS, Look, SLOTS, SlotId, THEMES, Theme, choicesFor, lookOf, wholeOf, wholeThemes } from '../../theme';
 import { stepFor } from '../../progress';
 import { applyLook, resolve, sharedPicture } from '../look';
-import { loadProgress, mayUse } from '../progress';
+import { loadProgress, mayUse, partsOf, wholeStep } from '../progress';
 import { sfx } from '../sound';
 import { DRIFT_NAMES } from './Drift';
 import { trx } from '../words';
@@ -40,9 +40,10 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
   const nameOf = (theme: Theme) => trData(tab === 'effects' ? DRIFT_NAMES[theme.effects!.drift] : tab === 'board' ? BOARDS.get(theme.board!['board-shape'])?.name ?? theme.name : theme.name);
   const mineName = whole ? trData(THEMES.get(whole)!.name) : tr('Your own mix');
   const [{ points }] = useState(loadProgress);
-  // Themes that share a part give it together.
-  const mine = (theme: Theme) => isOn(theme) || (tab === 'whole' ? mayUse(openAll, points, theme.id)
-    : choicesFor(THEMES, tab).some((other) => JSON.stringify(other[tab]) === JSON.stringify(theme[tab]) && mayUse(openAll, points, other.id, tab)));
+  /** How many parts of a theme there are to collect, and how many are the player's. A theme is theirs once they have them all. */
+  const partsHad = (theme: Theme) => partsOf(theme).filter((part) => mayUse(openAll, points, theme, part)).length;
+  const mine = (theme: Theme) => isOn(theme) || (tab === 'whole' ? partsHad(theme) === partsOf(theme).length : mayUse(openAll, points, theme, tab));
+  const comesAt = (theme: Theme) => (tab === 'whole' ? wholeStep(theme) : stepFor(theme.id, tab));
   /** The locked look being tried on. */
   const [trying, setTrying] = useState<Theme | null>(null);
   const [closer, setCloser] = useState(false);
@@ -77,7 +78,8 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
           <button type="button" className="closer" onClick={() => setCloser(true)} aria-label={tr('Look closer')}><Scene look={shown} show={show} /></button>
           <p role="status">{trying ? trx('Trying on {name}', { name: <b>{nameOf(trying)}</b> }) : mineName}</p>
           {trying ? <>
-            <ComesAt step={stepFor(trying.id, tab)} points={points} />
+            <ComesAt step={comesAt(trying)} points={points} />
+            {tab === 'whole' && <p className="muted small">{tr('A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.')}</p>}
             <button type="button" className="btn" onClick={() => setTrying(null)}>{tr('Back to mine')}</button>
           </> : <p className="muted small">
             {tab === 'whole' ? tr('A theme changes everything. Mix your own with the other tabs.') : tr('This changes one part and keeps the rest.')}
@@ -91,14 +93,14 @@ export function Collection({ look, sound, openAll, onLook, onExit }: Props) {
               <Scene look={lookOf(theme.id)} show={tab} />
               <b>{nameOf(theme)}</b>
               {isOn(theme) && <em aria-hidden="true">✓</em>}
-              {!mine(theme) && <small className="lock"><img className="pin" src={sharedPicture('lock')} alt={tr('Locked.')} /> {tr('Step {n}', { n: stepFor(theme.id, tab)?.number ?? '' })}</small>}
+              {!mine(theme) && <small className="lock"><img className="pin" src={sharedPicture('lock')} alt={tr('Locked.')} /> {tab === 'whole' ? tr('{n} of {all} parts', { n: partsHad(theme), all: partsOf(theme).length }) : tr('Step {n}', { n: comesAt(theme)?.number ?? '' })}</small>}
             </button>
           ))}
         </div>
       </div>
       {closer && (
         <LookPreview look={shown} show={show} name={trying ? nameOf(trying) : mineName} onClose={() => setCloser(false)}>
-          {trying && <ComesAt step={stepFor(trying.id, tab)} points={points} />}
+          {trying && <ComesAt step={comesAt(trying)} points={points} />}
         </LookPreview>
       )}
     </main>

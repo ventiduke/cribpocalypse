@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "En las mesas que abras cada cual usa su mazo. Cámbialo en la pantalla de inicio.",
  "A table you open plays without augments. Change that on the title screen.": "En las mesas que abras se juega sin aumentos. Cámbialo en la pantalla de inicio.",
  "A theme changes everything. Mix your own with the other tabs.": "Un tema lo cambia todo. Haz tu propia mezcla en las otras pestañas.",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "Un tema es tuyo cuando tienes su tablero, sus cartas, su mesa y su efecto. Cada uno es una recompensa aparte.",
  "A tie. Cut again: tap any card.": "Empate. Corta otra vez: toca una carta.",
  "Abandon this game?": "¿Abandonar esta partida?",
  "Aces High or Low": "As de doble filo",
@@ -192,6 +193,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "En cada ronda robas tres cartas de tu mazo y te quedas con una. Toca una carta para añadirla.",
  "Easy": "Fácil",
  "Easy AI": "IA fácil",
+ "Effect": "Efecto",
  "Effects": "Efectos",
  "Empty": "Vaciar",
  "Empty it?": "¿Vaciarlo?",
@@ -656,7 +658,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "El servicio de mesas no aceptó el tiempo por turno: hay que actualizar sus reglas. Pon el tiempo en No, o publica las reglas más recientes.",
  "The track": "El recorrido",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "El crib es de tu rival. Guarda tus cuatro mejores e intenta no echar un cinco ni un par.",
- "Theme": "Tema",
  "Themes": "Temas",
  "They have {n} seconds": {
   "one": "A tu rival le queda {n} segundo",
@@ -949,6 +950,7 @@
  "{n} of {all}": "{n} de {all}",
  "{n} of {all} in the deck": "{n} de {all} en el mazo",
  "{n} of {all} lessons": "{n} de {all} lecciones",
+ "{n} of {all} parts": "{n} de {all} partes",
  "{n} of {all}: the First deck is used until it is full": "{n} de {all}: se usa el Mazo inicial hasta completarlo",
  "{n} players": {
   "one": "{n} jugador",

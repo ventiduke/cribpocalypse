@@ -4,8 +4,9 @@
 import { ALL_AUGMENT_IDS, STARTER_DECK, augmentDef } from '../augments';
 import { BigState, standings } from '../big';
 import { skunkLevel } from '../engine/game';
-import { Earned, Facts, Progress, Step, augmentsOwned, earn, lookOwned, newProgress } from '../progress';
-import { BOARDS, THEMES } from '../theme';
+import { Earned, Facts, Progress, START, Step, augmentsOwned, earn, lookOwned, newProgress, stepFor } from '../progress';
+import { BOARDS, SLOTS, SlotId, THEMES, Theme, choicesFor } from '../theme';
+import { DRIFT_NAMES } from './components/Drift';
 import { Session } from './session';
 import { playDeck } from './storage';
 import { tr, trData } from '../text';
@@ -81,16 +82,27 @@ export const payDrill = (facts: Facts): Earned | null => pay({ type: 'drill', fa
 /** The augments that may go in a deck. */
 export const cardsOwned = (openAll: boolean): Set<string> => (openAll ? new Set(ALL_AUGMENT_IDS) : augmentsOwned(loadProgress().points));
 
-/** Whether a theme, or one part of it, may be used. */
-export const mayUse = (openAll: boolean, points: number, theme: string, part?: string): boolean => openAll || lookOwned(points, theme, part);
+const same = (a: Theme, b: Theme, part: SlotId): boolean => JSON.stringify(a[part]) === JSON.stringify(b[part]);
+
+/** Whether this part of a theme may be used. Themes that share a part give it together. */
+export const mayUse = (openAll: boolean, points: number, theme: Theme, part: SlotId): boolean => openAll
+  || choicesFor(THEMES, part).some((other) => same(other, theme, part) && lookOwned(points, other.id, part));
+
+/** The parts that make a theme what it is: those a new player does not have already. */
+export const partsOf = (theme: Theme): SlotId[] => SLOTS.filter((part) => !same(theme, THEMES.get(START.theme)!, part));
+
+/** The step that completes a theme: the last of those that give its parts. */
+export const wholeStep = (theme: Theme): Step | undefined => partsOf(theme).map((part) => stepFor(theme.id, part))
+  .reduce((last, step) => (step && step.at > (last?.at ?? 0) ? step : last), undefined);
 
 /** A step's reward in words. */
 export function rewardText({ reward }: Step): { name: string; kind: string } {
   const theme = THEMES.get(reward.id);
   switch (reward.kind) {
     case 'augment': return { name: trData(augmentDef(reward.id).name), kind: tr('Augment') };
-    case 'theme': return { name: trData(theme?.name ?? reward.id), kind: tr('Theme') };
     case 'cards': return { name: trData(theme?.name ?? reward.id), kind: tr('Cards') };
     case 'board': return { name: trData(BOARDS.get(theme?.board?.['board-shape'] ?? '')?.name ?? theme?.name ?? reward.id), kind: tr('Board') };
+    case 'table': return { name: trData(theme?.name ?? reward.id), kind: tr('Table') };
+    case 'effects': return { name: trData(DRIFT_NAMES[theme?.effects?.drift ?? ''] ?? reward.id), kind: tr('Effect') };
   }
 }

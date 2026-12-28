@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "開くテーブルでは各自のデッキを使います。タイトル画面で変更できます。",
  "A table you open plays without augments. Change that on the title screen.": "開くテーブルはオーグメントなしです。タイトル画面で変更できます。",
  "A theme changes everything. Mix your own with the other tabs.": "テーマを選ぶと全部変わります。ほかのタブで自由に組み合わせることもできます。",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "ボード、カード、テーブル、演出がそろうと、そのテーマが手に入ります。それぞれが別々のごほうびです。",
  "A tie. Cut again: tap any card.": "引き分け。もう一度、好きなカードをタップ。",
  "Abandon this game?": "このゲームをやめますか？",
  "Aces High or Low": "二刀流エース",
@@ -189,6 +190,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "毎ラウンド、デッキから3枚引いて1枚残します。カードをタップすると追加できます。",
  "Easy": "よわい",
  "Easy AI": "AI（よわい）",
+ "Effect": "演出",
  "Effects": "演出",
  "Empty": "空にする",
  "Empty it?": "空にする？",
@@ -651,7 +653,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "テーブルのサーバーが制限時間に対応していません。ルールの更新が必要です。制限時間をオフにするか、最新のルールを公開してください。",
  "The track": "ごほうびの道",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "今回は相手のクリブです。一番いい4枚を残し、5やペアは捨てないようにしましょう。",
- "Theme": "テーマ",
  "Themes": "テーマ",
  "They have {n} seconds": {
   "other": "相手の残り時間は{n}秒"
@@ -933,6 +934,7 @@
  "{n} of {all}": "{n} / {all}",
  "{n} of {all} in the deck": "デッキに{n} / {all}枚",
  "{n} of {all} lessons": "レッスン {n} / {all}",
+ "{n} of {all} parts": "{all}個中{n}個",
  "{n} of {all}: the First deck is used until it is full": "{n} / {all}枚：そろうまで初期デッキを使います",
  "{n} players": {
   "other": "{n}人"

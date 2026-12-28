@@ -45,7 +45,8 @@ site plus a Firebase project.
 - Never edit `index.html`, `assets/`, `themes/` or `sw.js` at the top level: the build writes them.
 - A new augment needs: its JSON file, a line in `src/augments/registry.ts`, an AI value in
   `src/ai/augments.ts`, tests, a simulator run, a picture (`scripts/augment-art.py`), its line in
-  `docs/theme-prompt.md`, and a step on the track in `data/progress.json`. A new theme needs a step too.
+  `docs/theme-prompt.md`, and a step on the track in `data/progress.json`. A new theme needs a step for each
+  of its parts (board, cards, table, effect): a step never gives a whole theme.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
 - Nothing locked is hidden: it can be looked at anywhere it is shown, with what it takes to get it (`Preview.tsx`).

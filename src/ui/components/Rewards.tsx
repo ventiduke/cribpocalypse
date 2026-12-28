@@ -15,7 +15,7 @@ import { tr, trData, trLabel } from '../../text';
 function RewardArt({ step }: { step: Step }) {
   const { kind, id } = step.reward;
   if (kind === 'augment') return <span className="reward-art"><AugmentArt id={id} /></span>;
-  return <span className="reward-art"><Scene look={lookOf(id)} show={kind === 'theme' ? 'whole' : kind} /></span>;
+  return <span className="reward-art"><Scene look={lookOf(id)} show={kind} /></span>;
 }
 
 /** A reward, seen large. */
@@ -24,7 +24,7 @@ function RewardPreview({ step, points, onClose }: { step: Step; points: number; 
   const { name, kind: what } = rewardText(step);
   const note = step.at <= points ? <p className="muted">{what} · {tr('Yours')}</p> : <><p className="muted">{what}</p><ComesAt step={step} points={points} /></>;
   if (kind === 'augment') return <AugmentPreview id={id} onClose={onClose}>{note}</AugmentPreview>;
-  return <LookPreview look={lookOf(id)} show={kind === 'theme' ? 'whole' : kind} name={name} onClose={onClose}>{note}</LookPreview>;
+  return <LookPreview look={lookOf(id)} show={kind} name={name} onClose={onClose}>{note}</LookPreview>;
 }
 
 const Pin = ({ name }: { name: 'star' | 'lock' | 'chest' }) => <img className="pin" src={sharedPicture(name)} alt="" />;

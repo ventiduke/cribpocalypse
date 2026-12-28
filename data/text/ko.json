@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "내가 여는 테이블은 각자 자기 덱으로 해요. 타이틀 화면에서 바꿀 수 있어요.",
  "A table you open plays without augments. Change that on the title screen.": "내가 여는 테이블은 증강 없이 해요. 타이틀 화면에서 바꿀 수 있어요.",
  "A theme changes everything. Mix your own with the other tabs.": "테마는 전부를 바꿔요. 다른 탭에서 나만의 조합을 만들어 보세요.",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "보드, 카드, 테이블, 효과를 모두 모으면 테마가 완성돼요. 각각 따로 받는 보상이에요.",
  "A tie. Cut again: tap any card.": "비겼어요. 아무 카드나 눌러 다시 컷하세요.",
  "Abandon this game?": "이 게임을 그만둘까요?",
  "Aces High or Low": "에이스 맘대로",
@@ -189,6 +190,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "라운드마다 덱에서 세 장을 뽑아 한 장을 가져요. 카드를 누르면 덱에 들어가요.",
  "Easy": "쉬움",
  "Easy AI": "쉬움 AI",
+ "Effect": "효과",
  "Effects": "효과",
  "Empty": "비우기",
  "Empty it?": "비울까요?",
@@ -651,7 +653,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "테이블 서버가 차례 타이머를 받아 주지 않았어요. 서버 규칙을 업데이트해야 해요. 타이머를 끄거나 최신 규칙을 게시하세요.",
  "The track": "보상 트랙",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "이번 라운드는 상대 크립이에요. 가장 좋은 네 장을 갖고, 5나 페어는 버리지 마세요.",
- "Theme": "테마",
  "Themes": "테마",
  "They have {n} seconds": {
   "other": "상대에게 {n}초 남았어요"
@@ -933,6 +934,7 @@
  "{n} of {all}": "{n} / {all}",
  "{n} of {all} in the deck": "덱에 {n}/{all}장",
  "{n} of {all} lessons": "레슨 {n}/{all}",
+ "{n} of {all} parts": "{all}개 중 {n}개",
  "{n} of {all}: the First deck is used until it is full": "{n}/{all}장: 다 찰 때까지 첫 덱을 써요",
  "{n} players": {
   "other": "{n}명"

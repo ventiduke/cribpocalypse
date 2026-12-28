@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "Ai tavoli che apri ognuno usa il proprio mazzo. Puoi cambiarlo nella schermata iniziale.",
  "A table you open plays without augments. Change that on the title screen.": "Ai tavoli che apri si gioca senza poteri. Puoi cambiarlo nella schermata iniziale.",
  "A theme changes everything. Mix your own with the other tabs.": "Un tema cambia tutto. Con le altre schede crei il tuo mix.",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "Un tema è tuo quando hai il suo segnapunti, le carte, il tavolo e l'effetto. Ognuno è una ricompensa a sé.",
  "A tie. Cut again: tap any card.": "Pari. Taglia di nuovo: tocca una carta.",
  "Abandon this game?": "Abbandonare la partita?",
  "Aces High or Low": "Asso nella manica",
@@ -192,6 +193,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "A ogni round peschi tre carte dal tuo mazzo e ne tieni una. Tocca una carta per aggiungerla.",
  "Easy": "Facile",
  "Easy AI": "IA facile",
+ "Effect": "Effetto",
  "Effects": "Effetti",
  "Empty": "Svuota",
  "Empty it?": "Svuotarlo?",
@@ -656,7 +658,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "Il servizio dei tavoli non accetta il timer del turno: le sue regole vanno aggiornate. Metti il timer su No, o pubblica le regole più recenti.",
  "The track": "Il percorso",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "Stavolta il crib è dell'altro. Tieni le quattro migliori, e cerca di non scartare un 5 o una coppia.",
- "Theme": "Tema",
  "Themes": "Temi",
  "They have {n} seconds": {
   "one": "All'avversario resta {n} secondo",
@@ -949,6 +950,7 @@
  "{n} of {all}": "{n} su {all}",
  "{n} of {all} in the deck": "{n} su {all} nel mazzo",
  "{n} of {all} lessons": "lezioni: {n} su {all}",
+ "{n} of {all} parts": "{n} parti su {all}",
  "{n} of {all}: the First deck is used until it is full": "{n} su {all}: finché non è pieno si usa il Primo mazzo",
  "{n} players": {
   "one": "{n} giocatore",

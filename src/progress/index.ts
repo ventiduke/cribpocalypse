@@ -4,8 +4,8 @@
 
 import data from '../../data/progress.json';
 
-/** What a step gives: an augment, a whole theme, or one part of a theme. */
-export type Reward = { kind: 'augment' | 'theme' | 'board' | 'cards'; id: string };
+/** What a step gives: an augment, or one part of a theme. Never a whole theme: its parts are collected one by one. */
+export type Reward = { kind: 'augment' | 'board' | 'cards' | 'table' | 'effects'; id: string };
 
 export interface Step {
   /** 1 for the first. */
@@ -69,7 +69,7 @@ export interface Earned {
 export const FEATS = data.feats as unknown as Feat[];
 export const START = data.start;
 
-const KINDS = ['augment', 'theme', 'board', 'cards'] as const;
+const KINDS = ['augment', 'board', 'cards', 'table', 'effects'] as const;
 
 let sum = 0;
 export const TRACK: Step[] = (data.track as unknown as ({ cost: number } & Partial<Record<Reward['kind'], string>>)[]).map((step, i) => {
@@ -100,14 +100,14 @@ export function augmentsOwned(points: number): Set<string> {
   return new Set([...START.augments, ...rewards(points).filter((r) => r.kind === 'augment').map((r) => r.id)]);
 }
 
-/** Whether a player with these points may use a theme, or this one part of it. */
-export function lookOwned(points: number, theme: string, part?: string): boolean {
-  return theme === START.theme || rewards(points).some((r) => r.id === theme && (r.kind === 'theme' || r.kind === part));
+/** Whether a player with these points may use this part of a theme. */
+export function lookOwned(points: number, theme: string, part: string): boolean {
+  return theme === START.theme || rewards(points).some((r) => r.id === theme && r.kind === part);
 }
 
-/** The first step that gives this: an augment, a theme, or a part that comes alone or with its theme. */
-export function stepFor(id: string, part?: string): Step | undefined {
-  return TRACK.find(({ reward }) => reward.id === id && (reward.kind === 'augment' || reward.kind === 'theme' || reward.kind === part));
+/** The step that gives this: an augment, or a part of a theme. */
+export function stepFor(id: string, part = 'augment'): Step | undefined {
+  return TRACK.find(({ reward }) => reward.id === id && reward.kind === part);
 }
 
 function holds(test: Test, fact: unknown): boolean {

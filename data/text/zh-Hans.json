@@ -32,6 +32,7 @@
  "A table you open plays with your own decks. Change that on the title screen.": "你开的牌桌各用自己的卡组。可以在主界面更改。",
  "A table you open plays without augments. Change that on the title screen.": "你开的牌桌不用强化卡。可以在主界面更改。",
  "A theme changes everything. Mix your own with the other tabs.": "主题会改变整体外观。用其他标签可以自己混搭。",
+ "A theme is yours once you have its board, cards, table and effect. Each is a reward of its own.": "集齐一个主题的计分板、牌面、桌面和特效，主题就归你了。每一样都是单独的奖励。",
  "A tie. Cut again: tap any card.": "平手。再切一次：点任意一张牌。",
  "Abandon this game?": "放弃这一局？",
  "Aces High or Low": "可大可小",
@@ -189,6 +190,7 @@
  "Each round you draw three cards from your deck and keep one. Tap a card to add it.": "每轮从卡组抽三张，留下一张。点一张卡把它加进来。",
  "Easy": "简单",
  "Easy AI": "简单电脑",
+ "Effect": "特效",
  "Effects": "特效",
  "Empty": "清空",
  "Empty it?": "确定清空？",
@@ -651,7 +653,6 @@
  "The table service would not take a turn timer: its rules need updating. Set the timer to Off, or publish the latest rules.": "牌桌服务不接受出牌限时：它的规则需要更新。请把限时设为“关”，或发布最新规则。",
  "The track": "奖励之路",
  "Their crib this round. Keep your best four, and try not to throw a five or a pair.": "这轮底牌是对手的。留下最好的四张，尽量别扣 5 或对子。",
- "Theme": "主题",
  "Themes": "主题",
  "They have {n} seconds": {
   "other": "对手还有 {n} 秒"
@@ -933,6 +934,7 @@
  "{n} of {all}": "{n} / {all}",
  "{n} of {all} in the deck": "卡组中 {n} / {all}",
  "{n} of {all} lessons": "已学 {n} / {all} 课",
+ "{n} of {all} parts": "{n}/{all} 件",
  "{n} of {all}: the First deck is used until it is full": "{n} / {all}：补满之前使用初始卡组",
  "{n} players": {
   "other": "{n} 名玩家"
