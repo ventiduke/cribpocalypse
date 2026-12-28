@@ -11,9 +11,10 @@ import { Settings, loadTables, randomSeed, saveTables, withEnded } from '../stor
 import { BigGame, BigNet } from './BigGame';
 import { FullscreenButton } from './Fullscreen';
 import { tableLink } from './Lobby';
+import { msg, tr, trData } from '../../text';
 
 const KINDS: Record<string, string> = {
-  decks: 'Everyone plays their own deck', open: 'Own decks, with all cards unlocked', quick: 'Everyone gets a random deck', off: 'No augments',
+  decks: msg('Everyone plays their own deck'), open: msg('Own decks, with all cards unlocked'), quick: msg('Everyone gets a random deck'), off: msg('No augments'),
 };
 
 export function BigTableGame({ code, settings, onSettings, onHome }: {
@@ -139,15 +140,15 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
       <FullscreenButton className="home-fullscreen" />
       <div className="home-card">
         <div className="lobby-lead">
-          <h1>Table of {info?.size ?? '…'}</h1>
+          <h1>{tr('Table of {n}', { n: info?.size ?? '…' })}</h1>
           {failed || closed || started ? (
             <p className="tagline" role="status">
-              {failed ? 'The table could not be reached. Check your connection and try again.' : closed ? 'This table has closed.' : 'The game began without you.'}
+              {failed ? tr('The table could not be reached. Check your connection and try again.') : closed ? tr('This table has closed.') : tr('The game began without you.')}
             </p>
           ) : (
             <>
-              <p className="table-code" aria-label={`Table code ${code.split('').join(' ')}`}>{code}</p>
-              <p className="tagline">Friends join with this code, or the link.</p>
+              <p className="table-code" aria-label={tr('Table code {code}', { code: code.split('').join(' ') })}>{code}</p>
+              <p className="tagline">{tr('Friends join with this code, or the link.')}</p>
             </>
           )}
         </div>
@@ -156,7 +157,7 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
             <ol className="seat-list">
               {Array.from({ length: info.size }, (_, seat) => (
                 <li key={seat} className={seat < people.length ? 'taken' : ''}>
-                  {seat < people.length ? `${people[seat] || `Player ${seat + 1}`}${seat === me ? ' (you)' : ''}` : 'Computer'}
+                  {seat < people.length ? seat === me ? tr('{name} (you)', { name: people[seat] || tr('Player {n}', { n: seat + 1 }) }) : people[seat] || tr('Player {n}', { n: seat + 1 }) : tr('Computer')}
                 </li>
               ))}
             </ol>
@@ -164,7 +165,7 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
           <div className="home-actions">
             {me === 0 && !started && !closed && (
               <button type="button" className="btn primary" disabled={outgoing !== null || people.length < 2} onClick={() => send({ type: 'start', people: people.length })}>
-                {people.length < 2 ? 'Waiting for a friend…' : outgoing ? 'Starting…' : people.length === info!.size ? 'Start' : `Start with ${people.length} people`}
+                {people.length < 2 ? tr('Waiting for a friend…') : outgoing ? tr('Starting…') : people.length === info!.size ? tr('Start') : tr('Start with {n} people', { n: people.length })}
               </button>
             )}
             {info && !started && <CopyLink code={code} />}
@@ -173,11 +174,11 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
         <div className="lobby-foot">
           {info && !started && (
             <p className="muted small">
-              {KINDS[info.kind]}. {me === 0 ? 'Empty seats are played by the computer.' : `Waiting for ${people[0] || 'whoever opened the table'} to start.`}
+              {trData(KINDS[info.kind])} · {me === 0 ? tr('Empty seats are played by the computer.') : tr('Waiting for {name} to start.', { name: people[0] || tr('Player {n}', { n: 1 }) })}
             </p>
           )}
-          {slow && <p className="lobby-error" role="status">Trouble reaching the table. Still trying…</p>}
-          <p className="home-links"><button type="button" data-back="" className="link" onClick={onHome}>‹ Title screen</button></p>
+          {slow && <p className="lobby-error" role="status">{tr('Trouble reaching the table. Still trying…')}</p>}
+          <p className="home-links"><button type="button" data-back="" className="link" onClick={onHome}>{tr('‹ Title screen')}</button></p>
         </div>
       </div>
     </main>
@@ -187,5 +188,5 @@ export function BigTableGame({ code, settings, onSettings, onHome }: {
 function CopyLink({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => { navigator.clipboard.writeText(tableLink(code)).then(() => setCopied(true), () => setCopied(false)); };
-  return <button type="button" className="btn" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button>;
+  return <button type="button" className="btn" onClick={copy}>{copied ? tr('Link copied') : tr('Copy the link')}</button>;
 }

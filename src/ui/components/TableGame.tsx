@@ -11,6 +11,7 @@ import { SessionAction, matchOf } from '../session';
 import { Settings, loadTables, markReported, openDeck, playDeck, randomSeed, saveTables, wasReported, withEnded } from '../storage';
 import { Table, defaultMove, nextMove, openTable, owing, reduceTable, setupOwed, tableReady } from '../table';
 import { GameScreen, TableLink } from './GameScreen';
+import { tr } from '../../text';
 
 interface Props {
   table: Table;
@@ -163,7 +164,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
       const move = defaultMove(session, table.me);
       if (!move) return;
       setOutgoing((waiting) => waiting ?? move);
-      setNote('You ran out of time, so the game played for you.');
+      setNote(tr('You ran out of time, so the game played for you.'));
     }, Math.max(0, mineSince + limit + ahead.current - Date.now()));
     return () => clearTimeout(timer);
   }, [mineSince, limit, busyNow, session, table.me]);
@@ -184,7 +185,7 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
   const timedOut = state.timedOut;
   useEffect(() => {
     if (timedOut && timedOut.seat === them && timedOut.move === shown - 1) {
-      setNote(`${table.opponent || 'Your opponent'} ran out of time, so the game played for them.`);
+      setNote(tr('{name} ran out of time, so the game played for them.', { name: table.opponent || tr('Your opponent') }));
     }
   }, [timedOut, shown, them, table.opponent]);
   useEffect(() => {
@@ -289,13 +290,13 @@ export function TableGame({ table, settings, onSettings, onHome }: Props) {
     return (
       <main className="home lobby">
         <div className="home-card">
-          <h1>Table {table.code}</h1>
+          <h1>{tr('Table {code}', { code: table.code })}</h1>
           <p className="tagline" role="status">
-            {failed ? 'The table could not be reached. Check your connection and try again.'
-              : !state.live ? 'Finding your seat…' : `Waiting for ${setupOwed(state) === table.me ? 'your' : `${table.opponent || 'your opponent'}'s`} deck…`}
+            {failed ? tr('The table could not be reached. Check your connection and try again.')
+              : !state.live ? tr('Finding your seat…') : tr('Waiting for the decks…')}
           </p>
           <div className="home-actions">
-            <button type="button" data-back="" className="btn" onClick={onHome}>Title screen</button>
+            <button type="button" data-back="" className="btn" onClick={onHome}>{tr('Title screen')}</button>
           </div>
         </div>
       </main>

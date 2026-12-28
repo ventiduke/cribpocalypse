@@ -28,6 +28,8 @@ import {
   AppState, Settings, loadApp, loadBest, markReported, randomSeed, playDeck, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
 } from './storage';
 import { Table } from './table';
+import { language, tr } from '../text';
+import { speak } from './speak';
 
 type Screen = 'home' | 'decks' | 'collection' | 'rewards' | 'game' | 'big' | 'bigtable' | 'stats' | 'notes' | 'lobby' | 'table' | 'lesson' | Drill;
 
@@ -77,6 +79,10 @@ export function App() {
   useEffect(() => setBuzz(state.settings.buzz), [state.settings.buzz]);
   const look = state.settings.look;
   useEffect(() => { applyLook(look); }, [look]);
+  // Everything on the screen is said again once the words are here.
+  const wanted = state.settings.language;
+  const [, setSpoken] = useState(language());
+  useEffect(() => { void speak(wanted).then(() => setSpoken(language())); }, [wanted]);
 
   // Notes written without a connection go out when the game next opens, or comes back online.
   useEffect(() => {
@@ -128,7 +134,7 @@ export function App() {
     const seed = randomSeed();
     const { settings } = state;
     setBig({
-      id: newId(), names: ['You', ...computerNames(seed, settings.players - 1)],
+      id: newId(), names: [tr('You'), ...computerNames(seed, settings.players - 1)],
       state: createBig(soloConfig(settings, seed, playDeck(cardsOwned(settings.openAll)))),
     });
     setScreen('big');

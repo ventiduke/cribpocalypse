@@ -13,6 +13,7 @@ const ALLOWED: Record<string, string[]> = {
   online: ['online', 'engine', 'augments', 'big'],
   theme: ['theme'],
   progress: ['progress'],
+  text: ['text'],
   big: ['big', 'engine', 'augments'],
 };
 

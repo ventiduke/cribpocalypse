@@ -8,6 +8,7 @@ import { Look } from '../../theme';
 import { sharedPicture } from '../look';
 import { Scene, Tab } from './Scene';
 import { AugmentCard, Sheet } from './panels';
+import { tr, trData } from '../../text';
 
 /** How far along something is, without numbers to read. */
 export function Meter({ done, of }: { done: number; of: number }) {
@@ -19,8 +20,8 @@ export function Meter({ done, of }: { done: number; of: number }) {
 export function ComesAt({ step, points }: { step: Step | undefined; points: number }) {
   if (!step) return null;
   return (
-    <p className="comes-at"><img className="pin" src={sharedPicture('lock')} alt="Locked." />
-      <span>Step {step.number}</span><Meter done={points} of={step.at} />
+    <p className="comes-at"><img className="pin" src={sharedPicture('lock')} alt={tr('Locked.')} />
+      <span>{tr('Step {n}', { n: step.number })}</span><Meter done={points} of={step.at} />
     </p>
   );
 }
@@ -28,11 +29,11 @@ export function ComesAt({ step, points }: { step: Step | undefined; points: numb
 export function AugmentPreview({ id, children, onClose }: { id: string; children?: ReactNode; onClose: () => void }) {
   const def = augmentDef(id);
   return (
-    <Sheet label={def.name} className="aug-sheet" onClose={onClose}>
+    <Sheet label={trData(def.name)} className="aug-sheet" onClose={onClose}>
       <AugmentCard def={def} />
       <div className="preview-note">
         {children}
-        <button type="button" className="btn" onClick={onClose}>Close</button>
+        <button type="button" className="btn" onClick={onClose}>{tr('Close')}</button>
       </div>
     </Sheet>
   );
@@ -45,7 +46,7 @@ export function LookPreview({ look, show, name, children, onClose }: { look: Loo
       <div className="preview-note">
         <h2>{name}</h2>
         {children}
-        <button type="button" className="btn" onClick={onClose}>Close</button>
+        <button type="button" className="btn" onClick={onClose}>{tr('Close')}</button>
       </div>
     </Sheet>
   );

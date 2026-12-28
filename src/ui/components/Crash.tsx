@@ -2,6 +2,7 @@
 // empty page. The game is saved after every move, so little or nothing is lost.
 
 import { Component, ReactNode } from 'react';
+import { tr } from '../../text';
 
 export class Crash extends Component<{ children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null };
@@ -15,9 +16,9 @@ export class Crash extends Component<{ children: ReactNode }, { error: string | 
     return (
       <main className="overlay">
         <div className="sheet" role="alert">
-          <h2>Something broke</h2>
-          <p>Your game is saved. Reload to carry on from the title screen.</p>
-          <button type="button" className="btn primary" onClick={() => location.reload()}>Reload</button>
+          <h2>{tr('Something broke')}</h2>
+          <p>{tr('Your game is saved. Reload to carry on from the title screen.')}</p>
+          <button type="button" className="btn primary" onClick={() => location.reload()}>{tr('Reload')}</button>
           <p className="muted small">{this.state.error.slice(0, 200)}</p>
         </div>
       </main>

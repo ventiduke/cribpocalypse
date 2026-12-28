@@ -49,3 +49,7 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | Planets: every card is navy with a silver edge, and the board is one loop with its numbers and planets inside | Designer: white number cards clashed with black picture cards, dark cards vanished on the table, and the ringed board was confusing |
 | 2026-12-27 | Capacitor 8, not 9. The app's id is `io.github.ventiduke.cribpocalypse` | 8 runs on the Node already here. The id can change until the first store release, and never after |
 | 2026-12-27 | Locked things can be previewed: a locked look is tried on by the whole Collection screen, and any reward or augment opens large | Designer. Seeing it is the reason to play for it. Nothing is saved, and a game never starts in a locked look |
+| 2026-12-27 | Rewards show a meter towards the next step, not how many points are left | Designer |
+| 2026-12-27 | Ten languages: English, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Japanese, Korean, Simplified Chinese. The phone's own is used until one is chosen in Settings | The usual set for games. Hindi is a file to add; Arabic also needs the layout turned round |
+| 2026-12-27 | The English text is the key to its translations. Changing the English makes the old translations count as missing, and a test fails | Nothing can be shown half translated or out of date without somebody noticing |
+| 2026-12-27 | Rules engine labels stay English and are matched when shown | Phones at one table may use different languages, and must hold the same game |

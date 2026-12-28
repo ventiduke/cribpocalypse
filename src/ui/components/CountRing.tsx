@@ -1,5 +1,7 @@
 // The running count during pegging, as a ring that fills from 0 to 31.
 
+import { tr } from '../../text';
+
 const R = 40;
 const CIRC = 2 * Math.PI * R;
 
@@ -13,7 +15,7 @@ export function CountRing({ count, active }: { count: number; active: boolean })
   const fifteenIn = onRing(15, R - 6);
   const fifteenOut = onRing(15, R + 6);
   return (
-    <div className={`ring ${active ? 'active' : ''} ${hit ? 'hit' : ''}`} aria-label={`Count ${count}`}>
+    <div className={`ring ${active ? 'active' : ''} ${hit ? 'hit' : ''}`} aria-label={tr('Count {count}', { count })}>
       <svg viewBox="0 0 100 100">
         <circle cx="50" cy="50" r={R} className="ring-track" />
         <circle cx="50" cy="50" r={R} className="ring-fill"
@@ -26,7 +28,7 @@ export function CountRing({ count, active }: { count: number; active: boolean })
       </svg>
       <div className="ring-number">
         <b key={count}>{count}</b>
-        <span>of 31</span>
+        <span>{tr('of 31')}</span>
       </div>
     </div>
   );

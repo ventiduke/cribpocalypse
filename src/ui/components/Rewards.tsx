@@ -6,9 +6,11 @@ import { Earned, FEATS, Step, TRACK, stepsReached, towards } from '../../progres
 import { lookOf } from '../../theme';
 import { sharedPicture } from '../look';
 import { loadProgress, rewardText, saveProgress } from '../progress';
+import { trx } from '../words';
 import { AugmentPreview, ComesAt, LookPreview, Meter } from './Preview';
 import { Scene } from './Scene';
 import { AugmentArt } from './panels';
+import { tr, trData, trLabel } from '../../text';
 
 function RewardArt({ step }: { step: Step }) {
   const { kind, id } = step.reward;
@@ -20,7 +22,7 @@ function RewardArt({ step }: { step: Step }) {
 function RewardPreview({ step, points, onClose }: { step: Step; points: number; onClose: () => void }) {
   const { kind, id } = step.reward;
   const { name, kind: what } = rewardText(step);
-  const note = step.at <= points ? <p className="muted">{what}. It is yours.</p> : <><p className="muted">{what}</p><ComesAt step={step} points={points} /></>;
+  const note = step.at <= points ? <p className="muted">{what} · {tr('Yours')}</p> : <><p className="muted">{what}</p><ComesAt step={step} points={points} /></>;
   if (kind === 'augment') return <AugmentPreview id={id} onClose={onClose}>{note}</AugmentPreview>;
   return <LookPreview look={lookOf(id)} show={kind === 'theme' ? 'whole' : kind} name={name} onClose={onClose}>{note}</LookPreview>;
 }
@@ -33,13 +35,13 @@ export function EarnedLine({ earned }: { earned: Earned }) {
     <div className="earned" role="status">
       <p>
         <Pin name="star" /><b>+{earned.points}</b>
-        <span>{earned.lines.map((line) => `${line.text} ${line.points}`).join(' · ')}</span>
+        <span>{earned.lines.map((line) => `${trLabel(line.text)} ${line.points}`).join(' · ')}</span>
       </p>
       {earned.steps.length > 0 && (
         <ul>
           {earned.steps.map((step) => {
             const { name, kind } = rewardText(step);
-            return <li key={step.number}><RewardArt step={step} /><span><small>New {kind.toLowerCase()}</small><b>{name}</b></span></li>;
+            return <li key={step.number}><RewardArt step={step} /><span><small>{tr('New: {kind}', { kind })}</small><b>{name}</b></span></li>;
           })}
         </ul>
       )}
@@ -56,7 +58,7 @@ export function RewardsButton({ onClick }: { onClick: () => void }) {
     <button type="button" className="rewards-button" onClick={onClick}>
       <Pin name={fresh > 0 ? 'chest' : 'star'} />
       <span>
-        <b>{fresh > 0 ? `${fresh} new` : 'Rewards'}</b>
+        <b>{fresh > 0 ? tr('{n} new', { n: fresh }) : tr('Rewards')}</b>
         <Meter done={next?.done ?? 1} of={next?.of ?? 1} />
       </span>
     </button>
@@ -80,13 +82,13 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
   return (
     <main className="home decks rewards">
       <header className="decks-head">
-        <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
-        <p className="rewards-points"><Pin name="star" /><b>{points}</b> points</p>
+        <button type="button" data-back="" className="btn" onClick={onExit}>{tr('‹ Done')}</button>
+        <p className="rewards-points"><Pin name="star" />{trx('{n} points', { n: <b>{points}</b> })}</p>
         <Meter done={next?.done ?? 1} of={next?.of ?? 1} />
       </header>
       <div className="decks-body">
-        {openAll && <p className="muted small">Everything is unlocked on this device, for testing. To play for it like a new player, turn that off in Settings.</p>}
-        <ol className="track" ref={row} aria-label="The track">
+        {openAll && <p className="muted small">{tr('Everything is unlocked on this device, for testing. To play for it like a new player, turn that off in Settings.')}</p>}
+        <ol className="track" ref={row} aria-label={tr('The track')}>
           {TRACK.map((step) => {
             const { name, kind } = rewardText(step);
             const mine = step.number <= reached;
@@ -96,18 +98,18 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
                   <small>{step.number} · {kind}</small>
                   <RewardArt step={step} />
                   <b>{name}</b>
-                {mine ? <em aria-label="Yours">✓</em> : <span className="track-at">{step.at} points</span>}
+                {mine ? <em aria-label={tr('Yours')}>✓</em> : <span className="track-at">{tr('{n} points', { n: step.at })}</span>}
                 </button>
               </li>
             );
           })}
         </ol>
-        <section aria-label="First times">
-          <h2 className="field-label">First times <span>· each pays once. Every finished game pays too, and a win pays more</span></h2>
+        <section aria-label={tr('First times')}>
+          <h2 className="field-label">{tr('First times')} <span>· {tr('each pays once. Every finished game pays too, and a win pays more')}</span></h2>
           <ul className="feats">
             {FEATS.map((feat) => {
               const did = feats.includes(feat.id);
-              return <li key={feat.id} className={did ? 'mine' : ''}><b>{feat.name}</b><span>{feat.text}</span><em>{did ? '✓' : `+${feat.points}`}</em></li>;
+              return <li key={feat.id} className={did ? 'mine' : ''}><b>{trData(feat.name)}</b><span>{trData(feat.text)}</span><em>{did ? '✓' : `+${feat.points}`}</em></li>;
             })}
           </ul>
         </section>

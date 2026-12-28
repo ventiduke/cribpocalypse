@@ -7,15 +7,17 @@ import { stepFor } from '../../progress';
 import { sharedPicture } from '../look';
 import { cardsOwned, loadProgress } from '../progress';
 import { DECK_SLOTS, OPEN_SLOT, loadDecks, randomSeed, saveDecks } from '../storage';
+import { trx } from '../words';
 import { AugmentPreview, ComesAt } from './Preview';
 import { AugmentArt, windowsShort } from './panels';
+import { msg, tr, trData, trn } from '../../text';
 
 const GROUPS: { name: string; has: (def: AugmentDef) => boolean }[] = [
-  { name: 'Base', has: isBase },
-  { name: 'Common', has: (def) => def.rarity === 'common' && !isBase(def) },
-  { name: 'Uncommon', has: (def) => def.rarity === 'uncommon' },
-  { name: 'Rare', has: (def) => def.rarity === 'rare' && !isHouseRule(def) },
-  { name: 'House Rules', has: isHouseRule },
+  { name: msg('Base'), has: isBase },
+  { name: msg('Common'), has: (def) => def.rarity === 'common' && !isBase(def) },
+  { name: msg('Uncommon'), has: (def) => def.rarity === 'uncommon' },
+  { name: msg('Rare'), has: (def) => def.rarity === 'rare' && !isHouseRule(def) },
+  { name: msg('House Rules'), has: isHouseRule },
 ];
 
 const without = (deck: readonly string[], id: string) => {
@@ -47,38 +49,38 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
   return (
     <main className="home decks">
       <header className="decks-head">
-        <button type="button" data-back="" className="btn" onClick={onExit}>‹ Done</button>
-        <div className="segmented" role="radiogroup" aria-label="Which deck">
+        <button type="button" data-back="" className="btn" onClick={onExit}>{tr('‹ Done')}</button>
+        <div className="segmented" role="radiogroup" aria-label={tr('Which deck')}>
           {Array.from({ length: DECK_SLOTS }, (_, i) => (
             <button key={i} type="button" role="radio" aria-checked={slot === i} className={slot === i ? 'on' : ''}
-              onClick={() => { setOpen(false); setEmptying(false); setSaved((s) => ({ ...s, active: i })); }}>Deck {i + 1}</button>
+              onClick={() => { setOpen(false); setEmptying(false); setSaved((s) => ({ ...s, active: i })); }}>{tr('Deck {n}', { n: i + 1 })}</button>
           ))}
           {!openAll && (
-            <button type="button" role="radio" aria-checked={open} className={open ? 'on' : ''} onClick={() => { setOpen(true); setEmptying(false); }}>All cards</button>
+            <button type="button" role="radio" aria-checked={open} className={open ? 'on' : ''} onClick={() => { setOpen(true); setEmptying(false); }}>{tr('All cards')}</button>
           )}
         </div>
-        <p className={`deck-count ${ready ? 'ready' : ''}`} role="status"><b>{deck.length}</b> of {DECK_SIZE}</p>
+        <p className={`deck-count ${ready ? 'ready' : ''}`} role="status">{trx('{n} of {all}', { n: <b>{deck.length}</b>, all: DECK_SIZE })}</p>
         <div className="decks-tools">
           {deck.length < DECK_SIZE && (
-            <button type="button" className="btn primary" onClick={() => change(fillDeck(deck, randomSeed(), ALL_AUGMENT_IDS.filter(owned)))}>Fill it for me</button>
+            <button type="button" className="btn primary" onClick={() => change(fillDeck(deck, randomSeed(), ALL_AUGMENT_IDS.filter(owned)))}>{tr('Fill it for me')}</button>
           )}
           {deck.length === 0
-            ? <button type="button" className="btn" onClick={() => change(STARTER_DECK.cards)}>Use the First deck</button>
+            ? <button type="button" className="btn" onClick={() => change(STARTER_DECK.cards)}>{tr('Use the First deck')}</button>
             : <button type="button" className={`btn ${emptying ? 'danger' : ''}`} onClick={() => (emptying ? change([]) : setEmptying(true))}>
-              {emptying ? 'Empty it?' : 'Empty'}
+              {emptying ? tr('Empty it?') : tr('Empty')}
             </button>}
         </div>
       </header>
       <div className="decks-body">
         <p className="muted small">
-          {open ? 'This deck may use every card. It is for playing a friend, at a table where all cards are unlocked.'
-            : barred > 0 ? `This deck has ${barred} locked ${barred === 1 ? 'card' : 'cards'}, so the First deck is used until you take ${barred === 1 ? 'it' : 'them'} out.`
-            : 'Each round you draw three cards from your deck and keep one. Tap a card to add it.'}
+          {open ? tr('This deck may use every card. It is for playing a friend, at a table where all cards are unlocked.')
+            : barred > 0 ? trn(barred, 'This deck has {n} locked card, so the First deck is used until you take it out.', 'This deck has {n} locked cards, so the First deck is used until you take them out.')
+            : tr('Each round you draw three cards from your deck and keep one. Tap a card to add it.')}
         </p>
         {groups.map((group) => (
-          <section key={group.name} aria-label={group.name}>
+          <section key={group.name} aria-label={trData(group.name)}>
             <h2 className="field-label">
-              {group.name} <span>· up to {copiesAllowed(augmentDef(group.ids[0]))} of each{group.name === 'House Rules' ? `, ${rules} of ${DECK_HOUSE_RULES} in the deck` : ''}</span>
+              {trData(group.name)} <span>· {tr('up to {n} of each', { n: copiesAllowed(augmentDef(group.ids[0])) })}{group.has === isHouseRule ? ` · ${tr('{n} of {all} in the deck', { n: rules, all: DECK_HOUSE_RULES })}` : ''}</span>
             </h2>
             <div className="deck-grid">
               {group.ids.map((id) => {
@@ -88,16 +90,16 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
                 return (
                   <div key={id} className={`deck-card rarity-${def.rarity} ${copies > 0 ? 'in' : ''}`}>
                     <button type="button" className="deck-add" disabled={!locked && !canAdd(deck, id)} onClick={() => (locked ? setCloser(id) : change([...deck, id]))}
-                      aria-label={`${locked ? 'Locked. Look at' : 'Add'} ${def.name}. ${copies} in the deck. ${def.text}`}>
+                      aria-label={`${locked ? tr('Locked. Look at {name}', { name: trData(def.name) }) : tr('Add {name}', { name: trData(def.name) })}. ${tr('{n} in the deck.', { n: copies })} ${trData(def.text)}`}>
                       <AugmentArt id={id} />
-                      <b>{def.name}</b>
+                      <b>{trData(def.name)}</b>
                       <small>{windowsShort(def)}</small>
-                      <span>{def.text}</span>
+                      <span>{trData(def.text)}</span>
                     </button>
                     {locked && copies === 0 ? (
-                      <div className="deck-lock"><img className="pin" src={sharedPicture('lock')} alt="" /><small>Step {stepFor(id)?.number}</small></div>
+                      <div className="deck-lock"><img className="pin" src={sharedPicture('lock')} alt="" /><small>{tr('Step {n}', { n: stepFor(id)?.number ?? '' })}</small></div>
                     ) : <div className="deck-copies">
-                      <button type="button" disabled={copies === 0} onClick={() => change(without(deck, id))} aria-label={`Take out ${def.name}`}>−</button>
+                      <button type="button" disabled={copies === 0} onClick={() => change(without(deck, id))} aria-label={tr('Take out {name}', { name: trData(def.name) })}>−</button>
                       <b>{copies}</b>
                     </div>}
                   </div>

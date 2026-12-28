@@ -35,6 +35,7 @@ npm install
 npm run dev        # local dev server
 npm test           # unit tests
 npm run sim        # AI-vs-AI simulation (add -- --augments to play with augments)
+npm run text       # what each language still needs translated: see docs/translating.md
 npm run check      # types, tests and build; run before pushing to main
 ```
 

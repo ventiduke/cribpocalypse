@@ -10,6 +10,7 @@
 import { CSSProperties, useId, useMemo } from 'react';
 import { BOARDS, DEFAULT_BOARD, boxOf, holeOf, pictureOf, trackSpots } from '../../theme';
 import { useArt } from '../look';
+import { tr } from '../../text';
 
 interface Props {
   scores: number[];
@@ -65,7 +66,7 @@ export function Board({ scores, backPegs, colors, crowd }: Props) {
 
   return (
     <svg className="board" style={{ '--board-w': W, '--board-h': H } as CSSProperties} viewBox={`0 0 ${W} ${H}`} role="img"
-      aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
+      aria-label={tr('Board: {list}', { list: scores.map((s, i) => `${i === 0 ? tr('You') : tr('Opponent')} ${s}`).join(', ') })}>
       <defs>
         <linearGradient id={`wood${name}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" className="board-wood-1" />
