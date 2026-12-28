@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8');
 
 describe('installing the game on a phone', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest')) as {
-    start_url: string; scope: string; display: string; icons: { src: string; sizes: string; type: string; purpose?: string }[];
+    start_url: string; scope: string; display: string; orientation: string; icons: { src: string; sizes: string; type: string; purpose?: string }[];
   };
 
   test('the manifest opens the game where it lives, without the browser\'s bars', () => {
@@ -16,6 +16,11 @@ describe('installing the game on a phone', () => {
     expect(manifest.start_url).toBe('./');
     expect(manifest.scope).toBe('./');
     expect(['fullscreen', 'standalone']).toContain(manifest.display);
+  });
+
+  test('it is held sideways, on a home screen and in the phone app', () => {
+    expect(manifest.orientation).toBe('landscape');
+    expect(read('android/app/src/main/AndroidManifest.xml')).toContain('android:screenOrientation="sensorLandscape"');
   });
 
   test('every icon it names is there, in the sizes a phone asks for', () => {

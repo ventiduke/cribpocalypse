@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { inApp } from '../native';
 
 type Doc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+/** Not every browser can turn the screen, so TypeScript does not list it. */
+type Turnable = { lock?: (way: 'landscape') => Promise<void> };
 type Root = HTMLElement & { webkitRequestFullscreen?: () => void };
 
 const current = () => document.fullscreenElement ?? (document as Doc).webkitFullscreenElement ?? null;
@@ -11,6 +13,20 @@ export function canFullscreen(): boolean {
   if (inApp()) return false;
   const root = document.documentElement as Root;
   return Boolean(root.requestFullscreen ?? root.webkitRequestFullscreen);
+}
+
+/**
+ * Fills the screen with the game, and holds it sideways: a browser will only
+ * turn a page that fills the screen. Says no more if the browser refuses, since
+ * the game plays the same in a window.
+ */
+export async function fillScreen(): Promise<void> {
+  const root = document.documentElement as Root;
+  try {
+    if (root.requestFullscreen) await root.requestFullscreen({ navigationUI: 'hide' });
+    else root.webkitRequestFullscreen?.();
+    await (screen.orientation as Turnable | undefined)?.lock?.('landscape');
+  } catch { /* A computer has nothing to turn, and an iPhone will not. */ }
 }
 
 /** Fills the screen with the game, or leaves full screen. Renders nothing where the browser cannot. */
@@ -30,15 +46,9 @@ export function FullscreenButton({ className = '' }: { className?: string }) {
   if (!canFullscreen()) return null;
 
   const toggle = () => {
-    const root = document.documentElement as Root;
     const doc = document as Doc;
-    try {
-      if (current()) void (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.call(doc);
-      else if (root.requestFullscreen) void root.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
-      else root.webkitRequestFullscreen?.();
-    } catch {
-      // A browser that refuses is not worth an error: the game plays the same in a window.
-    }
+    if (current()) void (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.call(doc);
+    else void fillScreen();
   };
 
   return (
