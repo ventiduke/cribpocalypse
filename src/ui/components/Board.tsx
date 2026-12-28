@@ -3,25 +3,13 @@
 // to the front peg so the standing reads at a glance.
 //
 // What shape the board is comes from the theme (data/boards). It stands upright
-// beside the table, and lies on its side above it when the phone is upright. A
-// board may come with a finished picture of itself, holes and all (scripts/board.py);
+// beside the table. A board may come with a finished picture of itself, holes and all (scripts/board.py);
 // otherwise it is drawn here, on the theme's wood or its picture of a surface. The
 // pegs and all that shows the score are always drawn here, on top.
 
-import { CSSProperties, useId, useMemo, useSyncExternalStore } from 'react';
+import { CSSProperties, useId, useMemo } from 'react';
 import { BOARDS, DEFAULT_BOARD, boxOf, holeOf, pictureOf, trackSpots } from '../../theme';
 import { useArt } from '../look';
-
-/** When the board stands beside the table. The stylesheet asks the same question. */
-const BESIDE = '(orientation: landscape) and (max-height: 560px), (min-aspect-ratio: 13/10) and (min-width: 760px)';
-
-function useBeside(): boolean {
-  return useSyncExternalStore((tell) => {
-    const query = matchMedia(BESIDE);
-    query.addEventListener('change', tell);
-    return () => query.removeEventListener('change', tell);
-  }, () => matchMedia(BESIDE).matches);
-}
 
 interface Props {
   scores: number[];
@@ -30,13 +18,10 @@ interface Props {
   colors: string[];
   /** At a big table: everyone else, each with a peg on the outside lane. The first is the leader, whose trail is drawn. */
   crowd?: { score: number; color: string }[];
-  /** Standing up, however the phone is held. */
-  upright?: boolean;
 }
 
-export function Board({ scores, backPegs, colors, crowd, upright }: Props) {
+export function Board({ scores, backPegs, colors, crowd }: Props) {
   const { board: picture, shape: wanted } = useArt();
-  const beside = useBeside() || upright === true;
   const name = useId().replace(/\W/g, '');
   const teams = crowd ? 2 : scores.length;
   const shape = BOARDS.get(wanted) ?? BOARDS.get(DEFAULT_BOARD)!;
@@ -72,14 +57,14 @@ export function Board({ scores, backPegs, colors, crowd, upright }: Props) {
           const far = shape.numbers! + (n > 99 && !bend && !shape.numbersInside ? 3 : 0);
           const x = p.x + p.nx * side * far;
           const y = p.y + p.ny * side * far;
-          return <text key={n} x={x} y={y} className="board-number" style={{ fill: shape.ink }} transform={beside ? undefined : `rotate(-90 ${x} ${y})`}>{n}</text>;
+          return <text key={n} x={x} y={y} className="board-number" style={{ fill: shape.ink }}>{n}</text>;
         })}
       </>
     );
-  }, [shape, spots, teams, beside, finished, W, H]);
+  }, [shape, spots, teams, finished, W, H]);
 
   return (
-    <svg className="board" style={{ '--board-w': W, '--board-h': H } as CSSProperties} viewBox={beside ? `0 0 ${W} ${H}` : `0 0 ${H} ${W}`} role="img"
+    <svg className="board" style={{ '--board-w': W, '--board-h': H } as CSSProperties} viewBox={`0 0 ${W} ${H}`} role="img"
       aria-label={`Board: ${scores.map((s, i) => `${i === 0 ? 'you' : 'opponent'} ${s}`).join(', ')}`}>
       <defs>
         <linearGradient id={`wood${name}`} x1="0" y1="0" x2="1" y2="1">
@@ -93,7 +78,7 @@ export function Board({ scores, backPegs, colors, crowd, upright }: Props) {
         </linearGradient>
         <clipPath id={`shape${name}`}><path d={shape.outline} clipRule="evenodd" /></clipPath>
       </defs>
-      <g transform={beside ? undefined : `translate(${H} 0) rotate(90)`}>
+      <g>
         {finished && <image href={finished} width={W} height={H} />}
         {!finished && <path d={shape.outline} fill={`url(#wood${name})`} fillRule="evenodd" />}
         {!finished && picture && (

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Crash } from './components/Crash';
+import { Turn } from './components/Turn';
 import { UpdateNotice } from './components/UpdateNotice';
 import { applyLook } from './look';
 import { startApp } from './native';
@@ -18,5 +19,6 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Crash><App /></Crash>
     <UpdateNotice />
+    <Turn />
   </StrictMode>,
 );

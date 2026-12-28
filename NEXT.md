@@ -6,7 +6,7 @@ The plan is [docs/plans/03-next-plan.md](docs/plans/03-next-plan.md).
 2. Step 1b: House Rules. Done 2026-12-27. Needs a playtest on real phones.
 3. Step 2: decks of 30, draw 3 and keep 1, base cards. Done 2026-12-27. Needs a playtest: is the choice each round fun, or slow?
 4. Pilot theme: Cigars and Whiskey. Done 2026-12-27 for $0.37. Its board is an oak barrel stave.
-5. Step 3: the new table. Layout B is built, with board shapes as data. Each theme has its own board, made in Blender after real ones. The menu is a hand of cards, and the Collection is where looks are chosen. Every screen was checked with a pretend camera notch, sideways and upright, 2026-12-27.
+5. Step 3: the new table. Layout B is built, with board shapes as data. Each theme has its own board, made in Blender after real ones. The menu is a hand of cards, and the Collection is where looks are chosen. Every screen was checked with a pretend camera notch, 2026-12-27. The game is only played sideways: an upright page asks for the phone to be turned.
 6. Step 4: themes. All twelve are in, each with a moving effect (`drift`), 2026-12-27. No sounds of their own, by choice. All 33 augments have a picture: one set every theme shares, and one of its own for Quantum Resonance.
 7. Step 5: learning. Seven lessons on the real table, the last one about augments. Done 2026-12-27. Needs someone who has never played: can they finish a game alone afterwards?
 8. Step 6: progression. A track of 40 rewards, 15 first-time feats, locks in the Deck and the Collection. Done 2026-12-27. Needs a playtest: does it come too fast or too slow? The numbers are in `data/progress.json`. "Unlock everything" in Settings is for testing: take it out before the app stores.

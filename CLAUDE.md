@@ -48,7 +48,7 @@ site plus a Firebase project.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
 - Every screen has a way back: a button marked `data-back`, which the phone's Back button presses. A test checks this.
 - No colours or fonts in `styles.css` or components. A test checks this.
-- Every screen must work at 844 x 390. Touch targets at least 44 px.
+- The game is only played sideways. An upright page asks for the phone to be turned (`Turn.tsx`). Every screen must work at 844 x 390. Touch targets at least 44 px.
 - This repo is public. No keys, no private details.
 - `GEMINI_API_KEY` is never printed or saved. Do not pass the agreed limit (DECISIONS.md) without asking.
 - `firestore.rules` is not deployed by anything. The owner pastes it into the Firebase console, so say

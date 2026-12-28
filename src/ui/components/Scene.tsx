@@ -26,7 +26,7 @@ export function Scene({ look, show }: { look: Look; show: Tab }) {
             {cards.map((id) => <CardView key={id} card={parseCard(id)} flip={false} />)}
           </span>
         )}
-        {(show === 'whole' || show === 'board') && <Board upright scores={[52, 41]} backPegs={[46, 37]} colors={PEGS} />}
+        {(show === 'whole' || show === 'board') && <Board scores={[52, 41]} backPegs={[46, 37]} colors={PEGS} />}
         {show === 'table' && (
           <span className="scene-table"><i style={{ background: 'var(--you)' }} /><i style={{ background: 'var(--opp)' }} /><b>31</b></span>
         )}
