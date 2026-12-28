@@ -5,8 +5,9 @@ import {
 } from '../../augments';
 import { stepFor } from '../../progress';
 import { sharedPicture } from '../look';
-import { cardsOwned } from '../progress';
+import { cardsOwned, loadProgress } from '../progress';
 import { DECK_SLOTS, OPEN_SLOT, loadDecks, randomSeed, saveDecks } from '../storage';
+import { AugmentPreview, ComesAt } from './Preview';
 import { AugmentArt, windowsShort } from './panels';
 
 const GROUPS: { name: string; has: (def: AugmentDef) => boolean }[] = [
@@ -31,6 +32,8 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
   /** Looking at the deck for tables where all cards are unlocked. It is never the one in use elsewhere. */
   const [open, setOpen] = useState(false);
   const [mine] = useState(() => cardsOwned(openAll));
+  /** The locked card being looked at. */
+  const [closer, setCloser] = useState<string | null>(null);
   const owned = (id: string) => open || mine.has(id);
   const slot = open ? OPEN_SLOT : saved.active;
   const deck = saved.decks[slot];
@@ -83,9 +86,9 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
                 const copies = countOf(deck, id);
                 const locked = !owned(id);
                 return (
-                  <div key={id} className={`deck-card rarity-${def.rarity} ${copies > 0 ? 'in' : ''} ${locked ? 'locked' : ''}`}>
-                    <button type="button" className="deck-add" disabled={locked || !canAdd(deck, id)} onClick={() => change([...deck, id])}
-                      aria-label={`${locked ? 'Locked:' : 'Add'} ${def.name}. ${copies} in the deck. ${def.text}`}>
+                  <div key={id} className={`deck-card rarity-${def.rarity} ${copies > 0 ? 'in' : ''}`}>
+                    <button type="button" className="deck-add" disabled={!locked && !canAdd(deck, id)} onClick={() => (locked ? setCloser(id) : change([...deck, id]))}
+                      aria-label={`${locked ? 'Locked. Look at' : 'Add'} ${def.name}. ${copies} in the deck. ${def.text}`}>
                       <AugmentArt id={id} />
                       <b>{def.name}</b>
                       <small>{windowsShort(def)}</small>
@@ -104,6 +107,9 @@ export function Decks({ openAll, onExit }: { openAll: boolean; onExit: () => voi
           </section>
         ))}
       </div>
+      {closer && (
+        <AugmentPreview id={closer} onClose={() => setCloser(null)}><ComesAt step={stepFor(closer)} points={loadProgress().points} /></AugmentPreview>
+      )}
     </main>
   );
 }

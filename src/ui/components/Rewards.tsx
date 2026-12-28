@@ -6,6 +6,7 @@ import { Earned, FEATS, Step, TRACK, stepsReached, towards } from '../../progres
 import { lookOf } from '../../theme';
 import { sharedPicture } from '../look';
 import { loadProgress, rewardText, saveProgress } from '../progress';
+import { AugmentPreview, ComesAt, LookPreview } from './Preview';
 import { Scene } from './Scene';
 import { AugmentArt } from './panels';
 
@@ -13,6 +14,15 @@ function RewardArt({ step }: { step: Step }) {
   const { kind, id } = step.reward;
   if (kind === 'augment') return <span className="reward-art"><AugmentArt id={id} /></span>;
   return <span className="reward-art"><Scene look={lookOf(id)} show={kind === 'theme' ? 'whole' : kind} /></span>;
+}
+
+/** A reward, seen large. */
+function RewardPreview({ step, points, onClose }: { step: Step; points: number; onClose: () => void }) {
+  const { kind, id } = step.reward;
+  const { name, kind: what } = rewardText(step);
+  const note = step.at <= points ? <p className="muted">{what}. It is yours.</p> : <><p className="muted">{what}</p><ComesAt step={step} points={points} /></>;
+  if (kind === 'augment') return <AugmentPreview id={id} onClose={onClose}>{note}</AugmentPreview>;
+  return <LookPreview look={lookOf(id)} show={kind === 'theme' ? 'whole' : kind} name={name} onClose={onClose}>{note}</LookPreview>;
 }
 
 const Pin = ({ name }: { name: 'star' | 'lock' | 'chest' }) => <img className="pin" src={sharedPicture(name)} alt="" />;
@@ -60,6 +70,7 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
   const next = towards(points);
   // Looking at them is what makes them no longer new.
   useEffect(() => { if (progress.seen < reached) saveProgress({ ...progress, seen: reached }); }, [progress, reached]);
+  const [closer, setCloser] = useState<Step | null>(null);
   const row = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const list = row.current;
@@ -84,10 +95,12 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
             const mine = step.number <= reached;
             return (
               <li key={step.number} className={mine ? 'mine' : step === next?.step ? 'next' : ''}>
-                <small>{step.number} · {kind}</small>
-                <RewardArt step={step} />
-                <b>{name}</b>
+                <button type="button" onClick={() => setCloser(step)}>
+                  <small>{step.number} · {kind}</small>
+                  <RewardArt step={step} />
+                  <b>{name}</b>
                 {mine ? <em aria-label="Yours">✓</em> : <span className="track-at">{step.at} points</span>}
+                </button>
               </li>
             );
           })}
@@ -102,6 +115,7 @@ export function Rewards({ openAll, onExit }: { openAll: boolean; onExit: () => v
           </ul>
         </section>
       </div>
+      {closer && <RewardPreview step={closer} points={points} onClose={() => setCloser(null)} />}
     </main>
   );
 }

@@ -46,6 +46,7 @@ site plus a Firebase project.
   `docs/theme-prompt.md`, and a step on the track in `data/progress.json`. A new theme needs a step too.
 - Two phones must always agree. Anything random comes from the seeded generators in the game state.
 - Changing what a saved game holds: raise `VERSION` in `src/ui/storage.ts`.
+- Nothing locked is hidden: it can be looked at anywhere it is shown, with what it takes to get it (`Preview.tsx`).
 - Every screen has a way back: a button marked `data-back`, which the phone's Back button presses. A test checks this.
 - No colours or fonts in `styles.css` or components. A test checks this.
 - The game is only played sideways. An upright page asks for the phone to be turned (`Turn.tsx`). Every screen must work at 844 x 390. Touch targets at least 44 px.
