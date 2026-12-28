@@ -1254,6 +1254,10 @@ button.card:disabled { opacity: 1; }
 .sheet { padding: 14px; gap: 8px; }
 .sheet.menu { max-width: 640px; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
 .sheet.menu h2, .sheet.menu .row { grid-column: 1 / -1; }
+.sheet.menu .test-row { grid-template-columns: 1fr; gap: 4px; }
+.test-choices { display: flex; gap: 6px; }
+.test-choices .btn { flex: 1 1 auto; min-height: 44px; padding: 0 10px; font-size: 0.86rem; }
+.test-choices .pick { flex: 3 1 0; min-width: 0; }
 .count-panel {
   --cw: clamp(34px, 15dvh, 64px);
   max-width: 700px;

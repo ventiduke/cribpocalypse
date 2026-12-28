@@ -51,7 +51,8 @@ export function EarnedLine({ earned }: { earned: Earned }) {
 
 /** The way to the rewards, on the title screen: the step being worked towards, and how near it is. */
 export function RewardsButton({ onClick }: { onClick: () => void }) {
-  const [{ points, seen }] = useState(loadProgress);
+  // Read each time: the testing tools change it while this is on screen.
+  const { points, seen } = loadProgress();
   const next = towards(points);
   const fresh = stepsReached(points) - seen;
   return (

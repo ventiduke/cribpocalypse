@@ -16,6 +16,7 @@ import { LESSONS } from '../lessons';
 import { cardsOwned } from '../progress';
 import { RewardsButton } from './Rewards';
 import { DRILL_NAMES, Drill } from './Practice';
+import { Testing, TestingLink } from './Testing';
 import { msg, tr, trData } from '../../text';
 
 const DRILL_BLURB: Record<Drill, string> = {
@@ -44,15 +45,18 @@ interface Props {
   onDecks: () => void;
   onCollection: () => void;
   onRewards: () => void;
+  /** Opens a game the testing tools have made. */
+  onTestGame: (made: Session) => void;
+  onTestBig: (made: BigGameSaved) => void;
 }
 
 /** Two is the ordinary game; three or more is a big table. */
 const PLAYER_OPTIONS = Array.from({ length: MAX_SEATS - 1 }, (_, i) => [String(i + 2), String(i + 2)] as const);
 
-type Open = 'play' | 'learn' | 'settings' | 'feedback' | null;
+type Open = 'play' | 'learn' | 'settings' | 'feedback' | 'testing' | null;
 
 /** The title screen: the four places to go are a hand of cards, drawn in the theme in use. */
-export function Home({ settings, saved, big, onContinueBig, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection, onRewards }: Props) {
+export function Home({ settings, saved, big, onContinueBig, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection, onRewards, onTestGame, onTestBig }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver' ? saved : null;
   const bigOn = big && big.state.phase !== 'over' ? big.state : null;
   const table = settings.players > 2;
@@ -149,13 +153,12 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
         <Sheet label={tr('Settings')} className="menu" onClose={close}>
           <SheetHead title={tr('Settings')} onClose={close} />
           <SettingsFields settings={settings} onChange={onSettings} online />
-          <Segmented label={tr('Unlock everything')} value={settings.openAll ? 'on' : 'off'} options={[['on', tr('On')], ['off', tr('Off')]] as const}
-            onChange={(v) => onSettings({ openAll: v === 'on' })} />
           <p className="home-links row">
             <button type="button" className="link" onClick={onStats}>{tr('Stats and boards')}</button>
             <button type="button" className="link" onClick={() => setOpen('feedback')}>{tr('Send feedback')}</button>
             {loadNotesReader() && <button type="button" className="link" onClick={onNotes}>{tr('Playtest notes')}</button>}
             {installable && <button type="button" className="link" onClick={() => { void install(); }}>{tr('Install app')}</button>}
+            <TestingLink onClick={() => setOpen('testing')} />
           </p>
           <p className="muted small row">
             {byHand && `${tr('To install on this device: tap Share, then Add to Home Screen.')} `}
@@ -165,12 +168,13 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
           </p>
         </Sheet>
       )}
+      {open === 'testing' && <Testing settings={settings} onSettings={onSettings} onGame={onTestGame} onBig={onTestBig} onClose={close} />}
       {open === 'feedback' && <FeedbackSheet where="home" session={null} settings={settings} onClose={close} />}
     </main>
   );
 }
 
-function SheetHead({ title, note, onClose }: { title: string; note?: string; onClose: () => void }) {
+export function SheetHead({ title, note, onClose }: { title: string; note?: string; onClose: () => void }) {
   return (
     <header className="sheet-head">
       <h2>{title}</h2>

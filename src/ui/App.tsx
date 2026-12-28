@@ -23,7 +23,7 @@ import { flushOutbox, newId, outboxWaiting, reportGame } from '../cloud';
 import { cleanCode, isCode } from '../online';
 import { Earned } from '../progress';
 import { Rewards } from './components/Rewards';
-import { HUMAN, SessionAction, newSession, reduceSession } from './session';
+import { HUMAN, Session, SessionAction, newSession, reduceSession } from './session';
 import {
   AppState, Settings, loadApp, loadBest, markReported, randomSeed, playDeck, saveApp, saveBest, saveTables, wasReported, withTable, loadTables,
 } from './storage';
@@ -46,6 +46,7 @@ function firstScreen(): Screen {
 
 type AppAction =
   | { type: 'new'; seed: number; id: string; at: number; deck: string[] }
+  | { type: 'load'; session: Session }
   | { type: 'session'; action: SessionAction }
   | { type: 'settings'; patch: Partial<Settings> };
 
@@ -57,6 +58,8 @@ function reduce(state: AppState, a: AppAction): AppState {
       const own = decks ? [a.deck, houseDeck(level, a.seed).cards] : null;
       return { ...state, session: newSession(a.seed, augments, a.id, a.at, HUMAN, false, own) };
     }
+    case 'load':
+      return { ...state, session: a.session };
     case 'session': {
       if (!state.session) return state;
       const session = reduceSession(state.session, a.action);
@@ -201,7 +204,8 @@ export function App() {
         big={savedBig} onContinueBig={() => { setBig(savedBig); setScreen('big'); }} onPractice={setScreen}
         learning={lesson !== ''} onLesson={(id) => { setLesson(id); setScreen('lesson'); }}
         onStats={() => setScreen('stats')} onNotes={() => setScreen('notes')} onFriend={() => setScreen('lobby')}
-        onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} onRewards={() => setScreen('rewards')} />
+        onDecks={() => setScreen('decks')} onCollection={() => setScreen('collection')} onRewards={() => setScreen('rewards')}
+        onTestGame={(made) => { dispatch({ type: 'load', session: made }); setScreen('game'); }} onTestBig={(made) => { setBig(made); setScreen('big'); }} />
     );
   }
   return (
