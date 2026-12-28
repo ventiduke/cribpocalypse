@@ -1,8 +1,8 @@
 {
   "id": "the-burner",
   "name": "The Burner",
-  "text": "Play while choosing which card to keep. Your three cards are swapped for three new ones.",
-  "summary": "Three cards are swapped for three new ones.",
+  "text": "Play while choosing which augment to keep. Your three augments are swapped for three new ones.",
+  "summary": "Three augments are swapped for three new ones.",
   "window": "draft",
   "duration": "instant",
   "effect": {

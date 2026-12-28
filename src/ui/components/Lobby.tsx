@@ -250,7 +250,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
             <p className="tagline">{tr('Your table is open. Give your friend this code, or send them the link.')}</p>
           ) : (
             <>
-              <p className="tagline">{big ? tr('A table of {players}. One of you opens it, the others join with its code. The computer takes any empty seats.', { players: settings.players }) : tr('Two phones, one game. One of you opens a table, the other joins with its code.')}</p>
+              <p className="tagline">{big ? tr('A table of {players}. One of you opens it, the others join with its code. The computer takes any empty seats.', { players: settings.players }) : tr('Open up a new table and send the code to your friend. Or join your friend with their code.')}</p>
               <div className="home-fields">
                 <label className="field-label" htmlFor="lobby-name">{tr('Your name (optional)')}</label>
                 <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}

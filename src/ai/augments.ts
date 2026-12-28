@@ -4,7 +4,7 @@
 
 import {
   AugmentDef, HeldAugment, Match, MatchAction, augmentDef, dropNeed, flushBonusPoints, hasAllSuits, handlerFor, isBase, isHouseRule,
-  longestSuit, offerFor, pegKinds, playWindow, playableAugments, rulesFor, rulesFull, twinPoints, twinsOf, windowBlockers,
+  longestSuit, nextPegPoints, offerFor, pegKinds, playWindow, playableAugments, rulesFor, rulesFull, twinPoints, twinsOf, windowBlockers,
 } from '../augments';
 import { Card, fullDeck } from '../engine/cards';
 import { GameState, cribOwnerOf, seatsFromDealer, startersFor, teamOf } from '../engine/game';
@@ -96,7 +96,7 @@ function bestKeep(cards: readonly Card[], size: number, starters: readonly Card[
 }
 
 /** What each rule adds to an average hand: a hand has to do better than this to gain by it. */
-const AVERAGE_FROM_RULE = { redFlush: 0.5, queenNobs: 0.15 };
+const AVERAGE_FROM_RULE = { redFlush: 0.5, queenNobs: 0.15, aceHigh: 0.5 };
 
 /**
  * What a House Rule is worth to the player who brings it in now. It binds both
@@ -108,14 +108,15 @@ function houseRuleGain(match: Match, player: number, def: AugmentDef): number {
   const changes = (def.effect.rules ?? {}) as Partial<TableRules>;
   const view = viewFor(g, player);
   let gain = 0;
-  if (changes.redFlush || changes.queenNobs) {
+  const counted = (Object.keys(AVERAGE_FROM_RULE) as (keyof typeof AVERAGE_FROM_RULE)[]).find((rule) => changes[rule]);
+  if (counted) {
     const after = rulesFor([...match.aug.rules.map((rule) => augmentDef(rule.id)), def]);
     const best = (rules: TableRules) => rankDiscards({ ...view, rules })[0].value;
-    gain += best(after) - best(g.rules) - (changes.redFlush ? AVERAGE_FROM_RULE.redFlush : AVERAGE_FROM_RULE.queenNobs);
+    gain += best(after) - best(g.rules) - AVERAGE_FROM_RULE[counted];
   }
   if (changes.hiddenCrib) gain += ownsCrib(g, player) ? 0.5 : -0.5;
-  if (changes.pegFlush) gain += longestSuit(view.hand).length >= 4 ? 0.5 : -0.2;
-  if (changes.aceHigh) gain += view.hand.filter((c) => c.rank === 1).length > 0 ? 0.5 : -0.2;
+  if (changes.pegFlush) gain += longestSuit(view.hand, g.rules).length >= 4 ? 0.5 : -0.2;
+  if (changes.aceHigh) gain += view.hand.some((c) => c.rank === 1) ? 0.3 : -0.1;
   if (changes.playOut) gain += Math.max(0, playOutGain(g, player));
   return gain;
 }
@@ -214,7 +215,7 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
     case 'flushBonus': {
       const starters = startersFor(g, player);
       const natural = scoreCards(hand, starters, false, g.rules).items.filter((i) => i.kind === 'flush');
-      const paid = flushBonusPoints(def, longestSuit([...hand, ...starters]).length);
+      const paid = flushBonusPoints(def, longestSuit([...hand, ...starters], g.rules).length);
       const gain = paid - natural.reduce((sum, i) => sum + i.points, 0);
       // A little more when the crib is ours: it may hold a short flush too.
       return paid > 0 ? gain + (ownsCrib(g, player) ? 0.7 : 0) : -Infinity;
@@ -241,18 +242,18 @@ export function estimateGain(match: Match, player: number, held: HeldAugment): n
       // Points for certain, or as good as.
       return Number(def.effect.points ?? 1);
     case 'nextPeg': {
-      const points = Number(def.effect.points ?? 1);
       const view = viewFor(g, player);
       const kinds = pegKinds(def);
-      if (kinds.includes('lastCard')) return points * (g.hands[player].length >= 3 ? 0.8 : 0.5);
+      if (kinds.includes('lastCard')) return nextPegPoints(def, 1) * (g.hands[player].length >= 3 ? 0.8 : 0.5);
       // Wait for the turn it pays on.
-      const ready = legalOptions(view).some((o) => immediateItems(view, o.card, o.high).some((i) => kinds.includes(i.kind)));
-      return ready ? points : -Infinity;
+      const pays = legalOptions(view).flatMap((o) => immediateItems(view, o.card, o.high))
+        .filter((i) => kinds.includes(i.kind)).map((i) => nextPegPoints(def, i.points));
+      return Math.max(-Infinity, ...pays);
     }
     case 'peek':
       // Worth more the more there is still to play.
       return Math.max(...g.hands.map((h, seat) => (seat === player ? 0 : h.length))) >= 3 ? def.worth : -Infinity;
-    case 'swapForTop':
+    case 'swapForRandom':
       return bestSwap(match, player).gain;
     case 'keepAllNext': {
       // Two cards more than usual, as far as there is room to hold them.
@@ -293,7 +294,7 @@ function offerWorth(match: Match, player: number): { mean: number; best: number 
   return { mean: worth.reduce((a, b) => a + b, 0) / n, best };
 }
 
-/** The card to put back for the top of the pack, and what that is likely to add to the hand. */
+/** The card to put back for a random one from the pack, and what that is likely to add to the hand. */
 function bestSwap(match: Match, player: number): { card: string; gain: number } {
   const g = match.game;
   const hand = g.hands[player];

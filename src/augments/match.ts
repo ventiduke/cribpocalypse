@@ -97,7 +97,7 @@ export function hooksFor(aug: AugmentState): Hooks | undefined {
         const def = augmentDef(effect.id);
         const modify = handlerFor(def).modifyScore;
         if (modify) {
-          items = modify(def, effect, { ...award, items }, state.config)
+          items = modify(def, effect, { ...award, items }, state.config, state.rules)
             .map((item) => (item.augment === def.id && item.by === undefined ? { ...item, by: effect.player } : item));
         }
       }

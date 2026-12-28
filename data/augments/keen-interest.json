@@ -1,8 +1,8 @@
 {
   "id": "keen-interest",
   "name": "Keen Interest",
-  "text": "Play before you throw. Next round you keep all three cards you draw, not one.",
-  "summary": "All three cards are kept next round.",
+  "text": "Play before you throw. Next round you keep all three augments you draw, not one.",
+  "summary": "All three augments are kept next round.",
   "window": "discard",
   "duration": "instant",
   "effect": {

@@ -1,7 +1,7 @@
 {
   "id": "recut",
   "name": "Recut",
-  "text": "Play after the cut to replace the starter.",
+  "text": "Play after the cut to replace the top card.",
   "summary": "A new starter is cut.",
   "window": "afterCut",
   "duration": "instant",

@@ -4,7 +4,7 @@ import {
   AUGMENTS, Match, MatchAction, MatchEvent, applyMatchAction, createMatch, isHouseRule, nextMatchAuto,
   pendingInMatch, playableAugments, rulesFor,
 } from '../src/augments';
-import { fullDeck, parseCard, parseCards } from '../src/engine/cards';
+import { Card, fullDeck, parseCard, parseCards } from '../src/engine/cards';
 import { GameEvent, GameState, legalPlays, setRules } from '../src/engine/game';
 import { scorePegPlay } from '../src/engine/pegging';
 import { seedRng, shuffle } from '../src/engine/rng';
@@ -136,10 +136,32 @@ describe('Aces High or Low', () => {
     expect(() => apply(start(['AS 9H', '9C 9D'], 4, []), [{ type: 'play', player: 0, card: 'AS', high: true }])).toThrow(/high/);
   });
 
-  test('a run still takes an ace as an ace, and a hand counts it as 1', () => {
+  test('in a hand or crib an ace makes fifteen as 1 or as 11, and as both in different fifteens', () => {
+    const rules = withRules('aces-high-or-low');
+    // A+4 as 11+4, and A+4+K as 1+4+10.
+    expect(hand('AS 4D 8C 8H', 'KD', rules)).toEqual(['Ace-high fifteen for 2', 'Fifteen for 2', 'Pair of eights for 2']);
+    expect(hand('AS 4D 8C 8H', 'KD', rules, true)).toContain('Ace-high fifteen for 2');
+    // Two aces and a 3: one is 11, the other 1.
+    expect(hand('AS AD 3C 9H', '9D', rules)).toContain('Ace-high fifteen for 2');
+    // An ace is still next to a two, never next to a king.
+    expect(hand('AS QD KC 7H', '9D', rules).join()).not.toMatch(/run/i);
+  });
+
+  test('the quick count agrees with the full one under every House Rule', () => {
+    const rules = withRules('aces-high-or-low', 'all-reds', 'her-ears');
+    let rng = seedRng(5);
+    for (let n = 0; n < 3000; n++) {
+      let cards: Card[];
+      [cards, rng] = shuffle(fullDeck().filter((c) => n % 2 === 0 || c.rank < 5 || c.rank > 11), rng);
+      const starters = cards.slice(4, 4 + (n % 3));
+      const isCrib = n % 5 === 0;
+      expect(scoreCardsTotal(cards.slice(0, 4), starters, isCrib, rules)).toBe(scoreCards(cards.slice(0, 4), starters, isCrib, rules).total);
+    }
+  });
+
+  test('a run still takes an ace as an ace', () => {
     expect(scorePegPlay(parseCards('2S 3H'), parseCard('AC'), { before: 5, high: true, rules: withRules('aces-high-or-low') })
       .map(itemText)).toEqual(['Run of 3 for 3']);
-    expect(hand('AS 4D 6C 8H', 'KD', withRules('aces-high-or-low'))).toEqual(hand('AS 4D 6C 8H', 'KD', STANDARD_RULES));
   });
 
   test('the AI plays an ace high when that scores', () => {
@@ -168,6 +190,29 @@ describe('All Reds', () => {
     expect(hand('2H 6H 9H KH', 'QH', rules).filter((i) => /reds|Flush/.test(i))).toEqual(['Flush for 5']);
     expect(hand('2H 6H 9H KH', 'QS', rules).filter((i) => /reds|Flush/.test(i))).toEqual(['Flush for 4']);
     expect(hand('2H 6H 9H KH', 'QD', rules).filter((i) => /reds|Flush/.test(i))).toEqual(['All reds for 5']);
+  });
+});
+
+describe('All Reds with other flushes', () => {
+  test('three red cards in a row are a flush in pegging, with Courtesy Flush', () => {
+    const peg = (...inForce: string[]) => scorePegPlay(parseCards('2H 9D'), parseCard('KH'), { rules: withRules(...inForce) }).map(itemText);
+    expect(peg('courtesy-flush', 'all-reds')).toEqual(['Flush of 3 for 3']);
+    expect(peg('courtesy-flush')).toEqual([]);
+    expect(peg('all-reds')).toEqual([]);
+    expect(scorePegPlay(parseCards('2S 9C'), parseCard('KS'), { rules: withRules('courtesy-flush', 'all-reds') })).toEqual([]);
+  });
+
+  test('red cards are one suit for Flush with Points', () => {
+    const paid = (cards: string, starter: string, inForce: string[]) => {
+      const m = match(peggingState([cards, '5H 5D 5C JS'], { dealer: 1, starter }), [[], []], inForce);
+      m.aug.active = [{ id: 'flush-with-points', player: 0 } as (typeof m.aug.active)[number]];
+      m.game.phase = 'count';
+      m.game.countIndex = 0;
+      return items(applyMatchAction(m, { type: 'count' }).events).filter((i) => /flush|reds/i.test(i));
+    };
+    expect(paid('2H 6D 9H KS', '4S', ['all-reds'])).toEqual(['Flush with Points: flush of 3 for 3']);
+    expect(paid('2H 6D 9H KD', '4H', ['all-reds'])).toEqual(['Flush with Points: flush of 5 for 15']);
+    expect(paid('2H 6D 9H KS', '4S', [])).toEqual([]);
   });
 });
 

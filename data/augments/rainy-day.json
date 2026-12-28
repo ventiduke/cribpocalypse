@@ -1,8 +1,8 @@
 {
   "id": "rainy-day",
   "name": "Rainy Day",
-  "text": "Play after the cut, if your hand is worth 4 or less. It scores 3 more.",
-  "summary": "A poor hand scores 3 more.",
+  "text": "Play after the cut. If your hand is worth 4 or less, get an extra +3 points.",
+  "summary": "A poor hand gets +3 points.",
   "window": "afterCut",
   "duration": "thisRound",
   "effect": {

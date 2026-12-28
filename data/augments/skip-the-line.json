@@ -2,7 +2,7 @@
   "id": "skip-the-line",
   "name": "Skip the Line",
   "text": "Play on your turn during pegging. After your next card you play again straight away, if you have a card that fits.",
-  "summary": "Two cards in a row: the next card is followed by another.",
+  "summary": "You play two cards in a row.",
   "window": "pegging",
   "duration": "instant",
   "effect": {

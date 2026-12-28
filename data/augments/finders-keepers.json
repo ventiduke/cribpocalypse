@@ -1,7 +1,7 @@
 {
   "id": "finders-keepers",
   "name": "Finders Keepers",
-  "text": "Play before you throw. Throw one card fewer and keep the extra. The crib gets a random card from the pack instead. Your hand counts without the starter.",
+  "text": "Play before you throw. Throw one card fewer and keep the extra. The crib gets a random card from the deck instead. Your hand counts without the top card.",
   "summary": "One card fewer goes to the crib, which gets a random card instead. That hand counts without the starter.",
   "window": "discard",
   "duration": "instant",

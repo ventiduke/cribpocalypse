@@ -24,7 +24,7 @@ import {
   RuleSheet, RuleStrip, StarterCut, TableOver, TurnPanel, distinctAugments, windowsShort,
 } from './panels';
 import { trx } from '../words';
-import { tr, trData, trn } from '../../text';
+import { GAME_NAME, tr, trData, trn } from '../../text';
 
 /** Lets a mouse wheel move a row that scrolls sideways. */
 function wheelSideways(e: WheelEvent<HTMLDivElement>) {
@@ -516,7 +516,7 @@ export function GameScreen({ net, coach, earned, session, settings, dispatch, on
           <RuleStrip rules={session.aug.rules} onOpen={() => setShowRules(true)} />
         </div>
         <div className="title">
-          {game.round > 0 ? <>{tr('Round {round}', { round: game.round })} <span>· {cribIsMine ? tr('Your crib') : tr("Opponent's crib")}</span></> : 'Cribpocalypse'}
+          {game.round > 0 ? <>{tr('Round {round}', { round: game.round })} <span>· {cribIsMine ? tr('Your crib') : tr("Opponent's crib")}</span></> : GAME_NAME}
         </div>
         <div className="top-right">
           {!coach && <FullscreenButton />}

@@ -43,7 +43,7 @@ by far is a "**skunk**".
 - Keep every gap, such as `{n}` or `{card}`, spelled the same. Move it where the grammar wants it. Names and cards
   in gaps cannot be bent, so write round them. Keep `·`, `‹`, `›`, `✦`, `×`, `…` and line-end marks.
 - Cards are shown with their usual signs: A 2-10 J Q K, with ♠ ♥ ♦ ♣. Say jack, queen, king and ace in the language's own words.
-- The note after a bar is for you. Leave it out. Never translate "Cribpocalypse".
+- The note after a bar is for you. Leave it out. Never translate the game's name.
 - Players are "they" where the language allows. Avoid words that say whether the player is a man or a woman.
 - Where a tag ends in a form (`.one`, `.few`, `.many`, `.other`), write the text for numbers of that kind.
   Every form keeps `{n}`, except where the English for one leaves it out.
