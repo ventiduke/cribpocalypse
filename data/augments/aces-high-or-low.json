@@ -7,13 +7,12 @@
   "duration": "wholeGame",
   "effect": {
     "handler": "tableRule",
-    "bonus": 2,
     "rules": {
       "aceHigh": 11
     }
   },
   "rarity": "rare",
-  "worth": 2,
+  "worth": 1,
   "tags": [
     "house-rule",
     "pegging"

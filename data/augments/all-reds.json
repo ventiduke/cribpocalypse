@@ -7,7 +7,6 @@
   "duration": "wholeGame",
   "effect": {
     "handler": "tableRule",
-    "bonus": 2,
     "rules": {
       "redFlush": true
     }
