@@ -3,15 +3,16 @@ import { CloudError, RoomInfo, Rooms, classify, rooms, tables } from '../../clou
 import { encodeDeck } from '../../augments';
 import { cardsOwned } from '../progress';
 import {
-  CODE_LENGTH, NAME_LIMIT, TABLE_LIFE_MS, TURN_TIMERS, cleanCode, cleanName, cleanTimer, isCode, tableClosed, tableCode,
+  CODE_LENGTH, TABLE_LIFE_MS, TURN_TIMERS, cleanCode, cleanName, cleanTimer, isCode, tableClosed, tableCode,
 } from '../../online';
 import { RULES } from '../build';
 import {
-  Settings, closedTables, loadName, loadTables, openDeck, openTableOf, playDeck, randomSeed, saveName, saveTables, withEnded, withTable,
+  Settings, closedTables, loadName, loadTables, openDeck, openTableOf, playDeck, randomSeed, saveTables, withEnded, withTable,
 } from '../storage';
 import { Table } from '../table';
 import { FullscreenButton } from './Fullscreen';
 import { webAddress } from '../native';
+import { NameButton, NameSheet } from './Name';
 import { Segmented } from './panels';
 import { tr, trn } from '../../text';
 
@@ -55,6 +56,7 @@ interface Props {
 /** Where two players find each other: one opens a table and shares its code, the other types it in. */
 export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onExit }: Props) {
   const [name, setName] = useState(loadName);
+  const [naming, setNaming] = useState(false);
   const [code, setCode] = useState(() => cleanCode(given));
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -106,7 +108,6 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
   const deckFor = (kind: string) => (kind === 'decks' ? encodeDeck(playDeck(cardsOwned(settings.openAll)))
     : kind === 'open' ? encodeDeck(settings.openAll ? playDeck(cardsOwned(true)) : openDeck()) : '');
   const openBig = () => run(tr('Opening a table…'), async () => {
-    saveName(name);
     const service = await tables();
     const kind = !settings.augments ? 'off' : !settings.decks ? 'quick' : settings.allCards ? 'open' : 'decks';
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -141,7 +142,6 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
   };
 
   const open = () => run(tr('Opening a table…'), async (service) => {
-    saveName(name);
     for (let attempt = 0; attempt < 6; attempt++) {
       const fresh = tableCode();
       const room = { hostName: cleanName(name), seed: randomSeed(), augments: settings.augments, build: RULES, timer };
@@ -166,7 +166,6 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
   });
 
   const join = (wanted: string) => run(tr('Finding the table…'), async (service) => {
-    saveName(name);
     const room = await service.find(wanted);
     if (!alive.current) return;
     if (!room) {
@@ -243,6 +242,7 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
   return (
     <main className="home lobby">
       <FullscreenButton className="home-fullscreen" />
+      {naming && <NameSheet onClose={() => { setName(loadName()); setNaming(false); }} />}
       <div className="home-card">
         <div className="lobby-lead">
           <h1>{big ? tr('Play with friends') : tr('Play a friend')}</h1>
@@ -252,9 +252,8 @@ export function Lobby({ settings, onSettings, code: given, onSeated, onBig, onEx
             <>
               <p className="tagline">{big ? tr('Open up a new table and send the code to your friends. Or join a friend with their code. The computer plays any empty seats.') : tr('Open up a new table and send the code to your friend. Or join your friend with their code.')}</p>
               <div className="home-fields">
-                <label className="field-label" htmlFor="lobby-name">{tr('Your name (optional)')}</label>
-                <input id="lobby-name" className="note-name" type="text" maxLength={NAME_LIMIT} value={name}
-                  autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+                <span className="field-label">{tr('Your name')}</span>
+                <NameButton name={name} onClick={() => setNaming(true)} />
                 {settings.augments && settings.decks && (
                   <Segmented label={tr('Decks at a table you open')} value={settings.allCards ? 'all' : 'own'}
                     options={[['own', tr('Augments you have')], ['all', tr('All augments')]] as const} onChange={(v) => onSettings({ allCards: v === 'all' })} />

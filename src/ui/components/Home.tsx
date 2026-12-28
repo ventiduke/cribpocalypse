@@ -1,18 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DECK_SIZE } from '../../augments';
 import { parseCard } from '../../engine/cards';
 import { MAX_SEATS } from '../../big';
 import { BigGameSaved } from '../big';
 import { Session } from '../session';
 import { BUILD } from '../build';
-import { PracticeBest, Settings, deckPlays, loadDecks, loadLearned, loadNotesReader } from '../storage';
+import { PracticeBest, Settings, deckPlays, loadDecks, loadLearned, loadName, loadNotesReader, nameAsked } from '../storage';
 import { CardView } from './Card';
 import { Drift } from './Drift';
 import { FeedbackSheet } from './Feedback';
 import { FullscreenButton } from './Fullscreen';
+import { GuideLink } from './Guide';
 import { InstallButton } from './Install';
-import { AUGMENT_OPTIONS, LEVEL_OPTIONS, Segmented, SettingsFields, Sheet } from './panels';
+import { NameButton, NameSheet } from './Name';
+import { AUGMENT_OPTIONS, LevelPicker, Segmented, SettingsFields, Sheet } from './panels';
 import { LESSONS } from '../lessons';
+import { levelFor } from '../levels';
 import { cardsOwned } from '../progress';
 import { RewardsButton } from './Rewards';
 import { DRILL_NAMES, Drill } from './Practice';
@@ -31,8 +34,11 @@ interface Props {
   onContinue: () => void;
   onPractice: (drill: Drill) => void;
   onLesson: (id: string) => void;
-  /** Opens with the lessons showing, on coming back from one. */
-  learning: boolean;
+  /** What it opens with: the lessons, on coming back from one, or whatever the testers' guide has sent the player to. */
+  start: HomeOpen;
+  onGuide: () => void;
+  /** The player has chosen a name. */
+  onNamed: () => void;
   onStats: () => void;
   /** Opens the playtest notes. Only offered on a device that has been allowed to read them. */
   onNotes: () => void;
@@ -48,14 +54,18 @@ interface Props {
 /** Two is the ordinary game; three or more is a big table. */
 const PLAYER_OPTIONS = Array.from({ length: MAX_SEATS - 1 }, (_, i) => [String(i + 2), String(i + 2)] as const);
 
-type Open = 'play' | 'learn' | 'settings' | 'feedback' | 'testing' | null;
+export type HomeOpen = 'play' | 'learn' | 'settings' | 'feedback' | 'testing' | 'name' | null;
 
 /** The title screen: the four places to go are a hand of cards, drawn in the theme in use. */
-export function Home({ settings, saved, big, onContinueBig, best, onSettings, onNew, onContinue, onPractice, onLesson, learning, onStats, onNotes, onFriend, onDecks, onCollection, onRewards, onTestGame, onTestBig }: Props) {
+export function Home({ settings, saved, big, onContinueBig, best, onSettings, onNew, onContinue, onPractice, onLesson, start, onGuide, onNamed, onStats, onNotes, onFriend, onDecks, onCollection, onRewards, onTestGame, onTestBig }: Props) {
   const resumable = saved && saved.game.phase !== 'gameOver' ? saved : null;
   const bigOn = big && big.state.phase !== 'over' ? big.state : null;
   const table = settings.players > 2;
-  const [open, setOpen] = useState<Open>(learning ? 'learn' : null);
+  const [open, setOpen] = useState<HomeOpen>(start ?? (nameAsked() ? null : 'name'));
+  const [name, setName] = useState(loadName);
+  // A level that is no longer open, after the testing tools or with an old save, gives way to one that is.
+  const level = levelFor(settings.level, settings.openAll);
+  useEffect(() => { if (level !== settings.level) onSettings({ level }); }, [level, settings.level, onSettings]);
   const [friend, setFriend] = useState(false);
   const [mine] = useState(loadDecks);
   const [learned] = useState(loadLearned);
@@ -73,6 +83,8 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
     <main className="home title">
       {settings.motion && <Drift />}
       <RewardsButton onClick={onRewards} />
+      <NameButton name={name} className="home-name" onClick={() => setOpen('name')} />
+      <GuideLink onClick={onGuide} />
       <div className="home-corner">
         <InstallButton />
         <button type="button" className="icon-btn" onClick={() => setOpen('settings')} aria-label={tr('Settings')}>⚙{'\uFE0E'}</button>
@@ -100,7 +112,7 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
         <Sheet label={tr('Play')} className="play-sheet" onClose={close}>
           <SheetHead title={tr('Play')} onClose={close} note={friend ? '' : table ? bigOn ? tr('This replaces your table of {n}', { n: bigOn.scores.length }) : ''
             : resumable ? tr('This replaces your game at {score}', { score: `${resumable.game.scores[0]}–${resumable.game.scores[1]}` }) : ''} />
-          <Segmented label={tr('Who with')} value={friend ? 'friend' : settings.level} options={[...LEVEL_OPTIONS, ['friend', tr('Friends')]] as const}
+          <LevelPicker label={tr('Who with')} value={friend ? 'friend' : level} openAll={settings.openAll} extra={[['friend', tr('Friends')]] as const} always={!friend}
             onChange={(v) => { setFriend(v === 'friend'); if (v !== 'friend') onSettings({ level: v }); }} />
           <Segmented label={tr('Players')} value={String(settings.players)} options={PLAYER_OPTIONS} onChange={(v) => onSettings({ players: Number(v) })} />
           <Segmented label={tr('Augments')} value={!settings.augments ? 'off' : settings.decks ? 'decks' : 'quick'} options={AUGMENT_OPTIONS}
@@ -154,12 +166,13 @@ export function Home({ settings, saved, big, onContinueBig, best, onSettings, on
           </p>
           <p className="muted small row">
             {tr('Your game is saved on this device.')}
-            {settings.shareStats && ` ${tr('Finished games and your best practice scores go to the playtest stats and boards. Your name is not sent unless you add it there.')}`}
+            {settings.shareStats && ` ${tr('Finished games, your best practice scores and your name go to the playtest stats and leaderboards.')}`}
             {' '}{tr('Version {build}', { build: BUILD })}
           </p>
         </Sheet>
       )}
       {open === 'testing' && <Testing settings={settings} onSettings={onSettings} onGame={onTestGame} onBig={onTestBig} onClose={close} />}
+      {open === 'name' && <NameSheet onClose={() => { setName(loadName()); onNamed(); close(); }} />}
       {open === 'feedback' && <FeedbackSheet where="home" session={null} settings={settings} onClose={close} />}
     </main>
   );

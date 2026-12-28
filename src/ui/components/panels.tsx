@@ -1,4 +1,4 @@
-import { Earned } from '../../progress';
+import { Earned, levelLock } from '../../progress';
 import { EarnedLine } from './Rewards';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AI_LEVELS, AiLevel } from '../../ai';
@@ -7,9 +7,12 @@ import { Card, cardText } from '../../engine/cards';
 import { GameState, skunkLevel } from '../../engine/game';
 import { cssUrl, sharedPicture, useArt } from '../look';
 import { CountedEvent, LogEntry, PlayerStats, RoundStats, countOf, cribOf, nameOf } from '../session';
+import { LEVEL_NAMES, LEVEL_OPTIONS, levelsOpen } from '../levels';
 import { inApp } from '../native';
+import { loadProgress } from '../progress';
 import { Settings, Speed } from '../storage';
 import { CardView } from './Card';
+import { Meter } from './Preview';
 import { LANGUAGES, LanguageCode, language, msg, tr, trData, trLabel, trn } from '../../text';
 
 export function Sheet({ children, className, onClose, label }: {
@@ -270,24 +273,55 @@ export function GameOver({ me, earned, game, stats, augments, again = tr('Play a
 
 // ------------------------------------------------------------ settings
 
-export function Segmented<T extends string>({ label, value, options, onChange }: {
+export function Segmented<T extends string>({ label, value, options, onChange, locked, note }: {
   label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void;
+  /** Choices shown with a lock. They can still be tapped, to be told what opens them. */
+  locked?: ReadonlySet<T>;
+  /** Something to say beside the label. */
+  note?: ReactNode;
 }) {
   return (
     <div className="field">
       <span className="field-label">{label}</span>
+      {note}
       <div className="segmented" role="radiogroup" aria-label={label}>
         {options.map(([v, text]) => (
           <button key={v} type="button" role="radio" aria-checked={v === value}
-            className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{trData(text)}</button>
+            className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+            {locked?.has(v) && <img className="pin" src={sharedPicture('lock')} alt={tr('Locked.')} />}{trData(text)}
+          </button>
         ))}
       </div>
     </div>
   );
 }
 
-const LEVEL_NAMES: Record<AiLevel, string> = { easy: msg('Easy'), medium: msg('Medium'), hard: msg('Hard') };
-export const LEVEL_OPTIONS = AI_LEVELS.map((l) => [l, LEVEL_NAMES[l]] as const);
+/** How strong the computer is. The harder levels are opened by winning, and `extra` choices can stand beside them. */
+export function LevelPicker<T extends string = never>({ label, value, openAll, extra = [], always = false, onChange }: {
+  label: string; value: AiLevel | T; openAll: boolean; extra?: readonly (readonly [T, string])[];
+  /** Says what opens the next level without being asked. */
+  always?: boolean;
+  onChange: (value: AiLevel | T) => void;
+}) {
+  const [asked, setAsked] = useState<AiLevel | null>(null);
+  const open = levelsOpen(openAll);
+  const locked = new Set<AiLevel | T>(AI_LEVELS.filter((level) => !open.has(level)));
+  const about = asked && locked.has(asked) ? asked : always ? AI_LEVELS.find((level) => locked.has(level)) : undefined;
+  const lock = about && levelLock(about, loadProgress().wins);
+  return (
+    <Segmented<AiLevel | T> label={label} value={value} options={[...LEVEL_OPTIONS, ...extra]} locked={locked}
+      note={lock && (
+        <span className="field-note" role="status">
+          {trn(lock.wins, 'Beat {level} {n} time to unlock {next}', 'Beat {level} {n} times to unlock {next}', { level: trData(LEVEL_NAMES[lock.beat as AiLevel]), next: trData(LEVEL_NAMES[about]) })}
+          <Meter done={lock.done} of={lock.wins} />
+        </span>
+      )}
+      onChange={(v) => {
+        if (locked.has(v)) setAsked(v as AiLevel);
+        else { setAsked(null); onChange(v); }
+      }} />
+  );
+}
 const SPEED_OPTIONS = [['slow', msg('Slow')], ['normal', msg('Normal')], ['fast', msg('Fast')]] as const;
 const ON_OFF = [['on', msg('On')], ['off', msg('Off')]] as const;
 
@@ -308,7 +342,7 @@ export function SettingsFields({ settings, onChange, online }: {
     </label>
   );
   const level = (
-    <Segmented label={tr('Opponent')} value={settings.level} options={LEVEL_OPTIONS} onChange={(level) => onChange({ level })} />
+    <LevelPicker label={tr('Opponent')} value={settings.level} openAll={settings.openAll} onChange={(level) => onChange({ level })} />
   );
   const comfort = (
     <>

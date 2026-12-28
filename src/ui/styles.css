@@ -222,6 +222,7 @@ button.card:disabled { opacity: 1; }
 }
 .badge .dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(var(--light-rgb) / 0.5); }
 .badge .who { font-size: 0.85rem; color: var(--muted); }
+.seat-you .who { max-width: calc(100% - 26px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Two phones: whether the other player is at the table, and the time left for a decision. */
 .presence { display: inline-flex; align-items: center; gap: 4px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .presence::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
@@ -434,6 +435,15 @@ button.card:disabled { opacity: 1; }
 .field-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 999px; background: rgb(var(--shade-rgb) / 0.35); border: 1px solid rgb(var(--light-rgb) / 0.08); }
 .segmented button { min-height: 38px; border: 0; border-radius: 999px; background: transparent; font-weight: 600; color: var(--muted); cursor: pointer; }
+.segmented .pin { width: 18px; height: 18px; margin-right: 6px; border-radius: 5px; vertical-align: -4px; }
+.field-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 0.78rem; line-height: 1.25; color: var(--text); }
+.field-note .meter { flex: 0 0 60px; height: 7px; }
+/* In a menu there is only room under the choices. */
+.sheet.menu .field-note { order: 1; justify-content: flex-end; }
+.sheet.menu .segmented button:has(.pin) { white-space: nowrap; padding-inline: 2px; }
+.sheet.menu .segmented:has(.pin) button { font-size: 0.76rem; }
+.sheet.menu .field:has(.pin) { grid-template-columns: auto minmax(0, 1fr); }
+.sheet.menu .segmented .pin { width: 13px; height: 13px; margin-right: 3px; border-radius: 3px; vertical-align: -2px; }
 .segmented button.on { background: var(--accent); color: var(--on-accent); }
 .pick {
   width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px;
@@ -735,6 +745,10 @@ button.card:disabled { opacity: 1; }
 .play-sheet .field, .sheet.play-sheet .segmented { width: 100%; }
 .sheet.play-sheet .field { grid-template-columns: 1fr; gap: 4px; text-align: left; }
 .sheet.play-sheet .segmented button { min-height: 44px; }
+/* What opens the next level goes beside the label, where it takes no room from the choices. */
+.sheet.play-sheet .field:has(.field-note) { grid-template-columns: auto minmax(0, 1fr); }
+.play-sheet .field:has(.field-note) .segmented { grid-column: 1 / -1; }
+.play-sheet .field-note { grid-column: 2; justify-content: flex-end; text-align: right; }
 /* On a short screen the labels go beside the choices, so that Deal is in view. */
 @media (max-height: 360px) {
   .play-sheet .field, .sheet.play-sheet .field { grid-template-columns: 104px minmax(0, 1fr); align-items: center; }
@@ -943,6 +957,55 @@ button.card:disabled { opacity: 1; }
 .comes-at span { white-space: nowrap; }
 .comes-at .meter { flex: 0 1 110px; height: 8px; border-radius: 4px; }
 .rewards-button:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+/* Under the corners of the title screen: the player's name, and the way in for testers. */
+.name-button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 14px 0 11px; border-radius: 14px;
+  font: inherit; font-size: 0.86rem; color: var(--text); background: var(--panel); border: 1px solid var(--panel-line); cursor: pointer;
+}
+.name-button svg { flex: none; color: var(--accent); }
+.name-button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-name { position: absolute; z-index: 5; top: calc(max(8px, env(safe-area-inset-top)) + 50px); left: max(10px, env(safe-area-inset-left)); max-width: min(190px, 27vw); gap: 6px; padding: 0 9px 0 8px; }
+.guide-link {
+  position: absolute; z-index: 5; top: calc(max(8px, env(safe-area-inset-top)) + 50px); right: max(10px, env(safe-area-inset-right)); min-height: 44px; padding: 0 14px; border-radius: 14px;
+  font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; background: var(--accent); color: var(--on-accent); border: 0;
+}
+.name-button:focus-visible, .guide-link:focus-visible, .guide-part:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+.name-sheet { max-width: 440px; }
+.name-sheet form { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.name-sheet .btn { min-height: 48px; padding: 0 22px; }
+.name-sheet p { margin: 0; }
+.name-sheet .link { min-height: 44px; }
+
+/* The testers' guide: its parts on the left, a page to read on the right. */
+.home.guide { height: 100dvh; min-height: 0; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); place-items: stretch; }
+.guide nav { display: grid; align-content: start; gap: 2px; width: calc(164px + env(safe-area-inset-left)); padding: max(10px, env(safe-area-inset-top)) 8px 10px max(12px, env(safe-area-inset-left)); overflow: auto; border-right: 1px solid var(--panel-line); }
+.guide nav .btn { min-height: 44px; margin-bottom: 6px; padding: 0 10px; font-size: 0.9rem; }
+.guide-part { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 0.92rem; font-weight: 600; text-align: left; color: var(--muted); cursor: pointer; }
+.guide-part[aria-current='true'] { background: rgb(var(--shade-rgb) / 0.35); color: var(--accent); }
+.guide-page { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--light-rgb) / 0.25) transparent; padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 40px 28px; text-align: left; font-size: 1rem; line-height: 1.5; outline: none; }
+.guide-page section { max-width: 620px; display: grid; gap: 14px; padding-bottom: 30px; }
+.guide-page section + section { padding-top: 24px; border-top: 1px solid var(--panel-line); }
+.guide-page p, .guide-page ol, .guide-page dl, .guide-page dd { margin: 0; }
+.home.guide h1 { font-size: 1.7rem; line-height: 1.15; }
+.guide-page h2 { font-size: 1.45rem; }
+.guide-page h3 { margin: 0 0 3px; font-family: var(--font-display); font-size: 1.12rem; color: var(--accent); }
+.guide-page ol { padding-left: 1.5em; display: grid; gap: 4px; }
+.guide-page dl { display: grid; gap: 10px; }
+.guide-page dl div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 16px; }
+.guide-page dt { font-weight: 700; }
+.guide-page .btn { min-height: 44px; padding: 0 20px; }
+.guide-page .install-button { justify-self: start; }
+.guide-try { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 18px; align-items: center; padding: 12px 14px; border-radius: 14px; background: rgb(var(--shade-rgb) / 0.28); border: 1px solid rgb(var(--light-rgb) / 0.08); }
+.guide-try h3 { grid-column: 1; }
+.guide-try p { grid-column: 1; font-size: 0.94rem; line-height: 1.42; }
+.guide-try .btn { grid-area: 1 / 2 / span 2 / 3; padding: 0 14px; font-size: 0.9rem; }
+.survey { display: grid; gap: 18px; }
+.survey-ask { display: grid; gap: 7px; }
+.survey-ask p { font-weight: 600; }
+.survey-ask .segmented button { min-height: 44px; }
+.survey-ask .note { min-height: 0; }
+.survey > .btn { justify-self: start; min-width: 200px; }
+
 .rewards-points { display: flex; align-items: center; gap: 7px; margin: 0; }
 .rewards-points b { font-family: var(--font-display); font-size: 1.4rem; }
 .track { display: flex; gap: 10px; margin: 0; padding: 4px 2px 8px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--light-rgb) / 0.25) transparent; }

@@ -17,7 +17,7 @@ import { useFlip } from '../flip';
 import { scoringWith } from '../hints';
 import { payBig } from '../progress';
 import { sfx, setSoundEnabled } from '../sound';
-import { AUGMENT_SECONDS, SPEED_FACTOR, Settings } from '../storage';
+import { AUGMENT_SECONDS, SPEED_FACTOR, Settings, loadName } from '../storage';
 import { Board } from './Board';
 import { CardView } from './Card';
 import { CountRing } from './CountRing';
@@ -108,6 +108,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
   const state = line[0].state;
   const speed = SPEED_FACTOR[settings.speed];
   const n = names.length;
+  const [myName] = useState(loadName);
   const name = useCallback((seat: number) => (seat === me ? tr('You') : names[seat]), [me, names]);
   const color = (seat: number) => seatColor(seat, me, n);
 
@@ -288,7 +289,7 @@ export function BigGame({ net, me, names, line, advance, act, settings, onSettin
   const badge = (seat: number, p: number) => (
     <div className={`badge p${seat === me ? 0 : 1}`}>
       <span className="dot" style={{ background: color(seat) }} />
-      <span className="who">{name(seat)}</span>
+      <span className="who">{seat === me && myName ? myName : name(seat)}</span>
       <b className="score" key={state.scores[seat]}>{state.scores[seat]}</b>
       {state.cribSeats.includes(seat) && <span className="chip">{tr('Crib')}</span>}
       {seat !== me && effects(p)}

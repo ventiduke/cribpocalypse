@@ -191,7 +191,7 @@ describe('on the screen', () => {
 
   test('a game for one gives every computer player a name and a proper deck', () => {
     const config = soloConfig(settings, 5, STARTER_DECK.cards);
-    expect(config.seats).toEqual(['person', ...new Array(7).fill('medium')]);
+    expect(config.seats).toEqual(['person', ...new Array(7).fill(DEFAULT_SETTINGS.level)]);
     for (const deck of config.decks!) expect(deckReady(deck)).toBe(true);
     expect(new Set(computerNames(5, 7)).size).toBe(7);
     expect(soloConfig({ ...settings, augments: false }, 5, []).decks).toBeNull();

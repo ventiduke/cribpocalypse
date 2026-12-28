@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FEEDBACK_LIMITS, FeedbackInput, FeedbackKind, sendFeedback } from '../../cloud';
 import { BUILD } from '../build';
 import { Session } from '../session';
-import { Settings, loadName, saveName } from '../storage';
+import { Settings, loadNoteName, saveNoteName } from '../storage';
 import { Sheet } from './panels';
 import { msg, tr, trData } from '../../text';
 
@@ -50,7 +50,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
 }) {
   const [kind, setKind] = useState<FeedbackKind>('idea');
   const [text, setText] = useState('');
-  const [name, setName] = useState(loadName);
+  const [name, setName] = useState(loadNoteName);
   const [state, setState] = useState<'writing' | 'sending' | 'sent' | 'saved'>('writing');
   const box = useRef<HTMLTextAreaElement>(null);
   const alive = useRef(true);
@@ -60,7 +60,7 @@ export function FeedbackSheet({ where, session, settings, onClose }: {
   const send = async () => {
     if (!text.trim() || state !== 'writing') return;
     setState('sending');
-    saveName(name);
+    saveNoteName(name);
     const input: FeedbackInput = {
       kind, text, name, writtenAt: Date.now(), ...feedbackContext(where, session, settings),
     };

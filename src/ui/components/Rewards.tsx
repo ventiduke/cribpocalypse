@@ -2,9 +2,11 @@
 // or lesson has just earned.
 
 import { useEffect, useRef, useState } from 'react';
+import { AiLevel } from '../../ai';
 import { Earned, FEATS, Step, TRACK, stepsReached, towards } from '../../progress';
 import { lookOf } from '../../theme';
 import { sharedPicture } from '../look';
+import { LEVEL_NAMES } from '../levels';
 import { loadProgress, rewardText, saveProgress } from '../progress';
 import { trx } from '../words';
 import { AugmentPreview, ComesAt, LookPreview, Meter } from './Preview';
@@ -37,8 +39,9 @@ export function EarnedLine({ earned }: { earned: Earned }) {
         <Pin name="star" /><b>+{earned.points}</b>
         <span>{earned.lines.map((line) => `${trLabel(line.text)} ${line.points}`).join(' · ')}</span>
       </p>
-      {earned.steps.length > 0 && (
+      {earned.steps.length + earned.levels.length > 0 && (
         <ul>
+          {earned.levels.map((level) => <li key={level}><Pin name="star" /><span><small>{tr('New difficulty level')}</small><b>{trData(LEVEL_NAMES[level as AiLevel])}</b></span></li>)}
           {earned.steps.map((step) => {
             const { name, kind } = rewardText(step);
             return <li key={step.number}><RewardArt step={step} /><span><small>{tr('New: {kind}', { kind })}</small><b>{name}</b></span></li>;

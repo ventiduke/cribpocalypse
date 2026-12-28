@@ -8,7 +8,7 @@ import {
 import { syncProfile } from '../profile';
 import { recordOf, sidesOf } from '../report';
 import { HUMAN } from '../session';
-import { PracticeBest, loadBoardName, loadName, saveBoardName } from '../storage';
+import { PracticeBest, loadName, saveName } from '../storage';
 import { msg, tr, trData, trn } from '../../text';
 
 type Loaded =
@@ -169,7 +169,7 @@ function Balance({ loaded }: { loaded: Extract<Loaded, { status: 'ready' }> }) {
 /** A name for a player nobody has named: the tail of their id. */
 const anonymous = (player: string) => tr('Player {n}', { n: player.slice(-4).toUpperCase() });
 
-const LEVELS: [string, string][] = [['easy', msg('Easy AI')], ['medium', msg('Medium AI')], ['hard', msg('Hard AI')], ['online', msg('Friends')]];
+const LEVELS: [string, string][] = [['easy', msg('Easy AI')], ['medium', msg('Normal AI')], ['hard', msg('Hard AI')], ['online', msg('Friends')]];
 
 interface BoardSpec {
   title: string;
@@ -298,7 +298,7 @@ function You({ totals, best, me, share, named, pending, onName }: {
   pending: boolean;
   onName: (name: string) => void;
 }) {
-  const [name, setName] = useState(() => named || loadBoardName() || loadName());
+  const [name, setName] = useState(() => named || loadName());
   const [saved, setSaved] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -419,8 +419,8 @@ export function Stats({ best, share, onExit }: { best: PracticeBest; share: bool
   /** Whether a name saved on this visit has reached the server yet. */
   const [pending, setPending] = useState(false);
   const rename = (name: string) => {
-    saveBoardName(name);
-    setRenamed(loadBoardName());
+    saveName(name);
+    setRenamed(loadName());
     setPending(false);
     void syncProfile(best, share).then((result) => setPending(result === 'waiting'));
   };

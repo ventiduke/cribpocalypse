@@ -6,7 +6,7 @@ import { AiLevel } from '../ai';
 import { BIG_BRAIN } from '../ai/big';
 import { houseDeck, nextMatchAuto, pendingInMatch } from '../augments';
 import { BigConfig, BigState, createBig, stepBig } from '../big';
-import { TRACK, stepsReached } from '../progress';
+import { LEVEL_LOCKS, TRACK, levelLock, stepsReached } from '../progress';
 import { BigGameSaved, computerNames, soloConfig } from './big';
 import { loadProgress, saveProgress } from './progress';
 import { HUMAN, Session, matchOf, newSession, reduceSession } from './session';
@@ -86,8 +86,15 @@ export function givePoints(what: 'next' | 'all' | 'none' | number): number {
   return points;
 }
 
-/** Kept when a phone is made new: notes on their way out, and who the tester is. */
-const KEEP = /:(outbox|notes|tester|reported)(:|$)/;
+/** Opens the next difficulty level, or locks them all again. */
+export function giveLevel(what: 'next' | 'none'): void {
+  const progress = loadProgress();
+  const next = LEVEL_LOCKS.find(({ level }) => levelLock(level, progress.wins));
+  saveProgress({ ...progress, wins: what === 'none' ? {} : next ? { ...progress.wins, [next.beat]: next.wins } : progress.wins });
+}
+
+/** Kept when a phone is made new: notes on their way out, the tester's answers, and who the tester is. */
+const KEEP = /:(outbox|notes|tester|survey|reported)(:|$)/;
 
 /** Forgets everything on this device: settings, points, decks, lessons, scores and saved games. The page must be loaded again after. */
 export function makeNew(storage: Storage = localStorage): void {

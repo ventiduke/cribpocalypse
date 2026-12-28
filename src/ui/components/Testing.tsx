@@ -9,8 +9,9 @@ import { BigGameSaved } from '../big';
 import { cardsOwned, loadProgress } from '../progress';
 import { Session } from '../session';
 import { Settings, playDeck, randomSeed } from '../storage';
-import { TESTING, Wanted, gameHolding, givePoints, madeBig, madeGame, makeNew } from '../testing';
-import { tr } from '../../text';
+import { TESTING, Wanted, gameHolding, giveLevel, givePoints, madeBig, madeGame, makeNew } from '../testing';
+import { tr, trData } from '../../text';
+import { LEVEL_NAMES, levelsOpen } from '../levels';
 import { SheetHead } from './Home';
 import { Segmented, Sheet } from './panels';
 
@@ -30,6 +31,8 @@ export function Testing({ settings, onSettings, onGame, onBig, onClose }: {
   const [points, setPoints] = useState(() => loadProgress().points);
   const [augment, setAugment] = useState(ALL_AUGMENT_IDS[0]);
   const [sure, setSure] = useState(false);
+  const [, redraw] = useState(0);
+  const again = () => redraw((n) => n + 1);
   const [trouble, setTrouble] = useState('');
   const deck = () => playDeck(cardsOwned(settings.openAll));
   const make = (wanted: Wanted) => {
@@ -50,6 +53,9 @@ export function Testing({ settings, onSettings, onGame, onBig, onClose }: {
       <Row label={`Points: ${points}, step ${stepsReached(points)} of ${TRACK.length}`}>
         {button('Next reward', () => give('next'))}{button('+100', () => give(100))}{button('All', () => give('all'))}{button('None', () => give('none'))}
       </Row>
+      <Row label={`Difficulty levels: ${[...levelsOpen(settings.openAll)].map((level) => trData(LEVEL_NAMES[level])).join(', ')}`}>
+        {button('Open the next', () => { giveLevel('next'); again(); })}{button('Lock them again', () => { giveLevel('none'); again(); })}
+      </Row>
       <Row label="Jump to a finished game">{button('I won', () => make('won'))}{button('I lost', () => make('lost'))}</Row>
       <Row label="Jump near the end">{button('Last hands', () => make('nearly'))}</Row>
       <Row label="Start a game holding">
@@ -62,7 +68,7 @@ export function Testing({ settings, onSettings, onGame, onBig, onClose }: {
         {button(sure ? 'Sure? Tap again' : 'Reset everything', () => { if (!sure) { setSure(true); return; } makeNew(); location.reload(); })}
       </Row>
       <p className="muted small row">
-        {trouble || `Games use what you last chose under Play: ${settings.players} players, ${settings.level} computer, augments ${settings.augments ? 'on' : 'off'}. A game made here takes the place of your saved one. It earns points, but does not go to the stats.`}
+        {trouble || `Games use what you last chose under Play: ${settings.players} players, ${trData(LEVEL_NAMES[settings.level])} computer, augments ${settings.augments ? 'on' : 'off'}. A game made here takes the place of your saved one. It earns points, but does not go to the stats.`}
       </p>
     </Sheet>
   );
