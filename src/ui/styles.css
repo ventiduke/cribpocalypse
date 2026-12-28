@@ -761,6 +761,8 @@ button.card:disabled { opacity: 1; }
 .look-tile b { font-size: 0.9rem; line-height: 1.15; }
 .look-tile em { position: absolute; top: -7px; right: -7px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 0.9rem; font-weight: 800; background: var(--accent); color: var(--on-accent); }
 .scene { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; container-type: inline-size; overflow: hidden; border-radius: 9px; background: var(--backdrop); }
+/* Darker than the table really is, so that pale things show. */
+.scene.show-effects { background: linear-gradient(rgb(var(--shade-rgb) / 0.5), rgb(var(--shade-rgb) / 0.5)), var(--backdrop); }
 .scene-cards { --cw: 25cqw; position: absolute; left: 6cqw; top: 50%; display: flex; transform: translateY(-50%); }
 .scene-cards .card-slot + .card-slot { margin-left: calc(var(--cw) * -0.55); }
 .show-cards .scene-cards { --cw: 31cqw; left: 6.5cqw; }
@@ -1289,6 +1291,10 @@ button.card:disabled { opacity: 1; }
 .sheet.gameover .row { grid-column: 1 / -1; }
 .sheet.gameover th, .sheet.gameover td { padding-block: 0; }
 .earned li .reward-art { height: 32px; }
+/* A great many at once: only their pictures and names, so that the buttons stay in view. */
+.earned ul:has(li:nth-child(5)) li small { display: none; }
+.earned ul:has(li:nth-child(5)) .reward-art { height: 24px; }
+.earned ul:has(li:nth-child(5)) .aug-art { width: 24px; }
 .earned li .aug-art { width: 32px; }
 .gameover h2 { font-size: 1.5rem; }
 

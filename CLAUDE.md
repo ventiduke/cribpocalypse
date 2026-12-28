@@ -27,7 +27,7 @@ site plus a Firebase project.
 | `data/lessons.json`, `src/ui/lessons.ts` | The lessons: cards and words, and what makes a step end |
 | `data/progress.json`, `src/progress/` | The track of rewards, points and feats |
 | `src/ai/` | Computer players. They see only what a player could see |
-| `src/text/`, `data/text/` | The words on the screen, in ten languages. The English is in the code and the data |
+| `src/text/`, `data/text/` | The words on the screen, in fourteen languages. The English is in the code and the data |
 | `src/ui/` | The React app. `session.ts` turns game events into what the screen shows |
 | `src/big/`, `data/big.json` | The big table, 3 to 8 players: deals, pairs, cribs and the score. Each pair is an ordinary match |
 | `src/online/`, `src/ui/table.ts`, `src/ui/bigTable.ts` | Two phones, or up to eight. All replay the same list of moves |
