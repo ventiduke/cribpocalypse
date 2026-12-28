@@ -82,7 +82,7 @@ export const LABELS = [
   msg('Pair of aces'), msg('Pair of twos'), msg('Pair of threes'), msg('Pair of fours'), msg('Pair of fives'), msg('Pair of sixes'), msg('Pair of sevens'),
   msg('Pair of eights'), msg('Pair of nines'), msg('Pair of tens'), msg('Pair of jacks'), msg('Pair of queens'), msg('Pair of kings'), msg('Three of a kind'), msg('Four of a kind'),
   msg('{name}: flush of {n}'), msg('{name} missed: the hand scores nothing'), msg('{name}: a hand of {n} pays'), msg('{name}: {rank} matches the starter'), msg('{name}: all four suits'),
-  msg('New House Rule'), msg('Game finished'), msg('You won'), msg('Ahead of {n}'),
+  msg('Game finished'), msg('You won'), msg('Ahead of {n}'),
   msg('ace'), msg('two'), msg('three'), msg('four'), msg('five'), msg('six'), msg('seven'), msg('eight'), msg('nine'), msg('ten'), msg('jack'), msg('queen'), msg('king'),
   msg('spades'), msg('hearts'), msg('diamonds'), msg('clubs'),
 ] as const;

@@ -222,17 +222,9 @@ export const HANDLERS: Record<string, EffectHandler> = {
   /**
    * A House Rule: changes the rules of the table for the rest of the game. The
    * match works out the rules from every House Rule in force (see `rulesFor`),
-   * so all this does is pay the player who brought it in.
-   * Params: rules, the ones it changes; bonus, points for playing it.
+   * so there is nothing to do here. Params: rules, the ones it changes.
    */
-  tableRule: {
-    onPlay(ctx) {
-      const bonus = Number(ctx.def.effect.bonus ?? 0);
-      if (bonus <= 0) return { game: ctx.game, events: [] };
-      const result = pegBonus(ctx.game, ctx.player, [augmentItem(ctx.def, bonus, 'New House Rule')]);
-      return { game: result.state, events: result.events };
-    },
-  },
+  tableRule: {},
 
   /**
    * Each card in the player's hand with the same rank as a starter pays half

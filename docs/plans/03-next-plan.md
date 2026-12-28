@@ -64,8 +64,8 @@ hints all read. The engine still knows no card by name.
 - The Turn adds about 0.5 points to a crib if its owner swaps only a card they know is bad. An ordinary
   crib is about 4.5.
 
-**The main risk:** a House Rule helps both players, but only one spent a card on it. If the simulator
-agrees, try giving 2 points to whoever plays one.
+**The main risk:** a House Rule helps both players, but only one spent a card on it. Paying 2 points to
+whoever plays one was tried, and taken out again on 2026-12-28 (DECISIONS.md).
 
 **Done when** all six work against the AI and across two phones, have tests, and have balance numbers.
 

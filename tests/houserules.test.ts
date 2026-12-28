@@ -57,12 +57,12 @@ describe('House Rules in force', () => {
     }
   });
 
-  test('one is played before the throw, pays 2, and stays from round to round', () => {
+  test('one is played before the throw, pays nothing by itself, and stays from round to round', () => {
     let m = dealt([['all-reds'], ['recut']]);
     const r = apply(m, [{ type: 'augment', player: 0, uid: uidOf(m, 0, 'all-reds') }]);
     m = r.match;
-    expect(items(r.events)).toEqual(['New House Rule for 2']);
-    expect(m.game.scores).toEqual([2, 0]);
+    expect(items(r.events)).toEqual([]);
+    expect(m.game.scores).toEqual([0, 0]);
     expect(m.game.rules.redFlush).toBe(true);
     expect(m.aug.active).toEqual([]);
     m = applyMatchAction({ ...m, game: { ...m.game, phase: 'deal' } }, { type: 'deal' }).match;
@@ -92,11 +92,14 @@ describe('House Rules in force', () => {
     expect(r.match.aug.discard).toContain('the-turn');
   });
 
-  test('the AI brings one in, and with three in force replaces the oldest', () => {
-    const m = dealt([['photo-finish'], []]);
-    expect(chooseAugmentAction(m, 0)).toEqual({ type: 'augment', player: 0, uid: uidOf(m, 0, 'photo-finish') });
-    const full = dealt([['photo-finish'], []], ['all-reds', 'the-turn', 'courtesy-flush']);
-    expect(chooseAugmentAction(full, 0)).toMatchObject({ type: 'augment', replace: full.aug.rules[0].uid });
+  test('the AI brings one in when it favours it this round, and with three in force replaces the oldest', () => {
+    // The Turn helps whoever has the crib.
+    const m = dealt([['the-turn'], ['the-turn']]);
+    const owner = m.game.dealer;
+    expect(chooseAugmentAction(m, owner)).toEqual({ type: 'augment', player: owner, uid: uidOf(m, owner, 'the-turn') });
+    expect(chooseAugmentAction(m, 1 - owner)).toBeNull();
+    const full = dealt([['the-turn'], ['the-turn']], ['all-reds', 'her-ears', 'courtesy-flush']);
+    expect(chooseAugmentAction(full, owner)).toMatchObject({ type: 'augment', replace: full.aug.rules[0].uid });
   });
 });
 

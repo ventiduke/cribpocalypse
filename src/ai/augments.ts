@@ -17,6 +17,8 @@ import { bestDoublePlay, immediateItems, immediatePoints, legalOptions } from '.
 /** Minimum expected gain, in points, before the AI spends an augment. */
 export const PLAY_THRESHOLD = 1.5;
 
+/** A House Rule helps both sides alike, so it is brought in as soon as this round's cards favour the player at all. */
+const RULE_THRESHOLD = 0.4;
 /** A base card is worth little, so it is played once it brings this share of what it is worth. */
 const BASE_SHARE = 0.75;
 /** How much better three new cards should be than the ones on offer before they are swapped. */
@@ -99,13 +101,13 @@ const AVERAGE_FROM_RULE = { redFlush: 0.5, queenNobs: 0.15 };
 /**
  * What a House Rule is worth to the player who brings it in now. It binds both
  * sides alike, so over a game it evens out: the edge is this round's cards,
- * which only the player knows, and the points for playing it.
+ * which only the player knows.
  */
 function houseRuleGain(match: Match, player: number, def: AugmentDef): number {
   const g = match.game;
   const changes = (def.effect.rules ?? {}) as Partial<TableRules>;
   const view = viewFor(g, player);
-  let gain = Number(def.effect.bonus ?? 0);
+  let gain = 0;
   if (changes.redFlush || changes.queenNobs) {
     const after = rulesFor([...match.aug.rules.map((rule) => augmentDef(rule.id)), def]);
     const best = (rules: TableRules) => rankDiscards({ ...view, rules })[0].value;
@@ -387,7 +389,7 @@ export function chooseAugmentAction(match: Match, player: number, greedy = false
   if (dropNeed(match, player) > 0) return { type: 'drop', player, uids: chooseDrop(match, player) };
   const playable = playableAugments(match, player);
   const threshold = (def: AugmentDef) => (
-    isBase(def) ? def.worth * BASE_SHARE : def.effect.handler === 'redrawOffer' ? REDRAW_MARGIN : PLAY_THRESHOLD);
+    isBase(def) ? def.worth * BASE_SHARE : def.effect.handler === 'redrawOffer' ? REDRAW_MARGIN : isHouseRule(def) ? RULE_THRESHOLD : PLAY_THRESHOLD);
   let best: HeldAugment | null = null;
   let bestGain = -Infinity;
   for (const held of playable) {

@@ -12,7 +12,6 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | Gemini: $2 for the pilot theme, $15 for everything in plan 03 | Agreed limit |
 | 2026-12-27 | One set of augment pictures for all themes | A set per theme would be about 400 pictures |
 | 2026-12-27 | Line endings are LF on every computer (`.gitattributes`) | Three tests failed on Windows without it |
-| 2026-12-27 | Playing a House Rule pays 2 points at once (`effect.bonus` in its JSON file) | It helps both sides equally, so without this the player who spent the card gains nothing. To be playtested |
 | 2026-12-27 | House Rules are played before the throw only. The quick game's deck has 2 copies of each, against 4 of other augments | Everyone chooses their throw knowing the rules |
 | 2026-12-27 | The table design is our own, not modelled on another game | Designer |
 | 2026-12-27 | An installed game keeps only the themes it has used, not all of them | Twelve themes would be about 6 MB |
@@ -58,3 +57,4 @@ Older ones are at the end of [docs/plans/02-prototype-build-plan.md](docs/plans/
 | 2026-12-27 | Phones share a table when they play by the same rules, not when they have the same build. The rules get a short name, made from the engine, augments, computer players and their numbers (`scripts/rules.ts`) | An app from a store and the website are rarely the same build. A new theme, picture or translation no longer keeps friends apart. A changed rule still does, and must |
 | 2026-12-27 | Four more languages: Hindi, Turkish, Polish, Indonesian, for fourteen in all | Designer. They read from left to right, so the layout holds |
 | 2026-12-27 | Testers are sent to the website first, which can be installed on any phone, iPhones too | One link, no accounts, and it updates itself. The app adds only vibration, the Back button and staying sideways |
+| 2026-12-28 | Playing a House Rule pays no points by itself. It did pay 2, which no card said | Designer: it looked like a mistake in the lesson. Simulated: a deck with four of them won 53.7% with the points, and wins 50.5% now. The computer brings one in only when this round's cards favour it, so it seldom keeps any but All Reds |

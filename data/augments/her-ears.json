@@ -7,14 +7,13 @@
   "duration": "wholeGame",
   "effect": {
     "handler": "tableRule",
-    "bonus": 2,
     "rules": {
       "queenNobs": 2,
       "queenHeels": 3
     }
   },
   "rarity": "rare",
-  "worth": 2,
+  "worth": 1,
   "tags": [
     "house-rule",
     "scoring"
