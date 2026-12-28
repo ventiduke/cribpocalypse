@@ -18,7 +18,7 @@ export function Scene({ look, show }: { look: Look; show: Tab }) {
   return (
     <ArtContext.Provider value={art}>
       <span className={`scene show-${show}`} style={vars as CSSProperties} aria-hidden="true">
-        {show === 'effects' && <Drift />}
+        {show === 'effects' && <Drift bold />}
         {show === 'sounds' && <span className="scene-note">♪</span>}
         {cards.length > 0 && (
           <span className="scene-cards">

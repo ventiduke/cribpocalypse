@@ -56,8 +56,8 @@ const useStill = () => useSyncExternalStore((tell) => {
 
 const FRAME = 1000 / 30;
 
-/** `stir` is the points just scored, and `at` something that changes each time any are. */
-export function Drift({ stir = 0, at = 0 }: { stir?: number; at?: number }) {
+/** `stir` is the points just scored, and `at` something that changes each time any are. `bold` is for a small picture of it: easier to see. */
+export function Drift({ stir = 0, at = 0, bold = false }: { stir?: number; at?: number; bold?: boolean }) {
   const { drift } = useArt();
   const canvas = useRef<HTMLCanvasElement>(null);
   const still = useStill();
@@ -80,7 +80,7 @@ export function Drift({ stir = 0, at = 0 }: { stir?: number; at?: number }) {
     let bits: Bit[] = [];
     const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
     const fresh = (): Bit => ({
-      x: Math.random() * w, y: Math.random() * h, size: between(kind.size) * scale,
+      x: Math.random() * w, y: Math.random() * h, size: between(kind.size) * scale * (bold && kind.shape !== 'puff' ? 2.1 : 1),
       pace: 0.6 + Math.random() * 0.8, phase: Math.random() * 7, turn: Math.random() * 6.3,
     });
     const fit = () => {
@@ -122,7 +122,7 @@ export function Drift({ stir = 0, at = 0 }: { stir?: number; at?: number }) {
           return;
         case 'streak':
           pen.strokeStyle = paint(alpha);
-          pen.lineWidth = 1.1 * scale;
+          pen.lineWidth = (bold ? 2.6 : 1.1) * scale;
           pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x + size * (kind.across / kind.down), y + size); pen.stroke();
           return;
         case 'scratch':
@@ -175,7 +175,7 @@ export function Drift({ stir = 0, at = 0 }: { stir?: number; at?: number }) {
         if (bit.x < -past) bit.x = w + past;
         const x = bit.x + Math.sin(bit.phase * 0.8) * (kind.sway ?? 0) * h;
         const glow = 1 - (kind.twinkle ?? 0) * (0.5 + 0.5 * Math.sin(bit.phase * 1.3));
-        const alpha = kind.strength * glow * (1 + gust.current * 0.6);
+        const alpha = kind.strength * glow * (1 + gust.current * 0.6) * (bold ? 2.2 : 1);
         draw(bit, x, Math.min(1, alpha));
         if (kind.joined) placed.push([x, bit.y, alpha]);
       }
@@ -211,7 +211,7 @@ export function Drift({ stir = 0, at = 0 }: { stir?: number; at?: number }) {
       watcher.disconnect();
       document.removeEventListener('visibilitychange', start);
     };
-  }, [kind]);
+  }, [kind, bold]);
 
   return kind ? <canvas ref={canvas} className="drift" aria-hidden="true" /> : null;
 }
